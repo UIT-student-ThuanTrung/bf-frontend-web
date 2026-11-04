@@ -1,46 +1,47 @@
-# Hướng Dẫn Cài Đặt & Phát Triển (Setup Guide)
+# Hướng dẫn cài đặt và phát triển
 
-## 1. Yêu Cầu Môi Trường
-- **Node.js**: `>= 18.17.0` (Đang phát triển trên Node.js v24.21 LTS).
-- **Package Manager**: `pnpm` v12.x (hoặc `npm` v11.x).
+## 1. Yêu cầu môi trường
 
----
+- Node.js 20 trở lên.
+- pnpm 9 trở lên.
 
-## 2. Cài Đặt Ban Đầu
+Repo không còn `pnpm-lock.yaml` (đã xóa cùng dự án Next.js). Chạy `pnpm install` để tạo lại lockfile và commit file mới.
 
-1. Clone repo và chuyển vào thư mục dự án:
-   ```bash
-   cd bf-frontend-web
-   ```
+## 2. Cài đặt
 
-2. Cài đặt các thư viện phụ thuộc bằng `pnpm`:
-   ```bash
-   pnpm install
-   ```
+```bash
+pnpm install
+cp .env.example .env.local
+```
 
-3. Cấu hình biến môi trường:
-   Sao chép file `.env.example` thành `.env.local`:
-   ```bash
-   cp .env.example .env.local
-   ```
+Biến môi trường (`.env.local`):
 
-   Nội dung mẫu của `.env.local`:
-   ```env
-   NEXT_PUBLIC_API_GATEWAY_URL=http://localhost:8080
-   NEXT_PUBLIC_WS_ENDPOINT=http://localhost:8080/ws-stomp
-   AUTH_COOKIE_NAME=bf_access_token
-   AUTH_REFRESH_COOKIE_NAME=bf_refresh_token
-   ```
+```env
+VITE_API_GATEWAY_URL=http://localhost:8080
+VITE_WS_ENDPOINT=http://localhost:8080/ws-stomp
+```
 
----
+Mặc định ứng dụng dùng `http://localhost:8080`, nên không cần đặt biến nếu gateway chạy ở địa chỉ này. Gateway phải cho phép CORS từ `http://localhost:3000`.
 
-## 3. Các Lệnh Phát Triển & Kiểm Thử
+## 3. Lệnh
 
 | Lệnh | Mục đích |
 | :--- | :--- |
-| `pnpm dev` | Khởi chạy máy chủ phát triển Next.js tại `http://localhost:3000` |
-| `pnpm type-check` | Kiểm tra tĩnh kiểu dữ liệu toàn bộ dự án với TypeScript strict mode |
-| `pnpm lint` | Chạy ESLint để rà soát lỗi cú pháp và quy chuẩn mã nguồn |
-| `pnpm build` | Biên dịch bản tối ưu sản phẩm (Production build) |
-| `pnpm start` | Khởi chạy ứng dụng với bản build production |
+| `pnpm dev` | Máy chủ phát triển tại `http://localhost:3000` |
+| `pnpm type-check` | Kiểm tra kiểu TypeScript (`tsc --noEmit`) |
+| `pnpm lint` | ESLint với flat config |
+| `pnpm test` | Chạy test một lần bằng Vitest |
+| `pnpm build` | Kiểm tra kiểu rồi build vào `dist/` |
+| `pnpm preview` | Chạy bản build tại cổng mặc định của Vite |
 
+## 4. Kiểm thử thủ công
+
+1. Chạy gateway và các service auth ở môi trường local.
+2. Mở `/login` và đăng nhập bằng tài khoản OWNER.
+3. Mở `/device/setup`, nhập mã gian hàng, rồi đăng nhập bằng tài khoản nhân viên ở `/device/login`.
+4. Kiểm tra mỗi vai trò chỉ vào được khu vực của mình. Ví dụ CASHIER không vào được `/admin`.
+
+## 5. Ghi chú
+
+- Dự án đã được chuyển từ Next.js sang Vite. Không dùng lại lệnh `next dev` hay `next build`.
+- Ghi chú về chuyển đổi và các thay đổi hành vi nằm trong `docs/07-refactor/`.
