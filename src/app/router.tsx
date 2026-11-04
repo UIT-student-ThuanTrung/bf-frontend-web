@@ -1,0 +1,80 @@
+import { lazy, Suspense } from "react";
+import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
+import { RequireRole } from "@/shared/auth/RequireRole";
+import { ComingSoonPage } from "@/shared/ui/ComingSoonPage";
+import { NotFoundPage } from "@/shared/ui/NotFoundPage";
+
+// Mỗi khu vực được tải riêng để bundle POS không chứa code của Web Admin và ngược lại.
+const LandingPage = lazy(() => import("@/features/landing/pages/LandingPage").then((m) => ({ default: m.LandingPage })));
+const OwnerLoginPage = lazy(() => import("@/features/auth/pages/OwnerLoginPage").then((m) => ({ default: m.OwnerLoginPage })));
+const DeviceSetupPage = lazy(() => import("@/features/auth/pages/DeviceSetupPage").then((m) => ({ default: m.DeviceSetupPage })));
+const DeviceLoginPage = lazy(() => import("@/features/auth/pages/DeviceLoginPage").then((m) => ({ default: m.DeviceLoginPage })));
+const AdminLayout = lazy(() => import("@/features/admin/AdminLayout").then((m) => ({ default: m.AdminLayout })));
+const AdminDashboardPage = lazy(() => import("@/features/admin/pages/DashboardPage").then((m) => ({ default: m.DashboardPage })));
+const PosLayout = lazy(() => import("@/features/pos/PosLayout").then((m) => ({ default: m.PosLayout })));
+const PosTablesPage = lazy(() => import("@/features/pos/pages/TablesPage").then((m) => ({ default: m.TablesPage })));
+const KdsLayout = lazy(() => import("@/features/kds/KdsLayout").then((m) => ({ default: m.KdsLayout })));
+const KitchenPage = lazy(() => import("@/features/kds/pages/KitchenPage").then((m) => ({ default: m.KitchenPage })));
+
+function Loading() {
+  return <div className="p-8 text-sm text-slate-500">Đang tải…</div>;
+}
+
+const router = createBrowserRouter([
+  { path: "/", element: <LandingPage /> },
+  { path: "/login", element: <OwnerLoginPage /> },
+  { path: "/register", element: <ComingSoonPage title="Đăng ký gian hàng" description="Luồng đăng ký chủ quán và khởi tạo gian hàng sẽ được bổ sung ở giai đoạn sau." /> },
+  { path: "/device/setup", element: <DeviceSetupPage /> },
+  { path: "/device/login", element: <DeviceLoginPage /> },
+  {
+    path: "/admin",
+    element: (
+      <RequireRole area="admin">
+        <AdminLayout />
+      </RequireRole>
+    ),
+    children: [
+      { index: true, element: <Navigate to="dashboard" replace /> },
+      { path: "dashboard", element: <AdminDashboardPage /> },
+      { path: "menu", element: <ComingSoonPage title="Thực đơn & Nhóm món" /> },
+      { path: "recipes", element: <ComingSoonPage title="Định lượng (BOM)" /> },
+      { path: "employees", element: <ComingSoonPage title="Nhân viên & Phân quyền" /> },
+      { path: "cashflow", element: <ComingSoonPage title="Sổ quỹ (Thu / Chi)" /> },
+      { path: "ai-reports", element: <ComingSoonPage title="Báo cáo thông minh (AI)" /> },
+    ],
+  },
+  {
+    path: "/pos",
+    element: (
+      <RequireRole area="pos">
+        <PosLayout />
+      </RequireRole>
+    ),
+    children: [
+      { index: true, element: <Navigate to="tables" replace /> },
+      { path: "tables", element: <PosTablesPage /> },
+    ],
+  },
+  {
+    path: "/kds",
+    element: (
+      <RequireRole area="kds">
+        <KdsLayout />
+      </RequireRole>
+    ),
+    children: [
+      { index: true, element: <Navigate to="kitchen" replace /> },
+      { path: "kitchen", element: <KitchenPage /> },
+    ],
+  },
+  { path: "*", element: <NotFoundPage /> },
+]);
+
+export function AppRouter() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <RouterProvider router={router} />
+    </Suspense>
+  );
+}
+
