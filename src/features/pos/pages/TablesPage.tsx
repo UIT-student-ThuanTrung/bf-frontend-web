@@ -2,13 +2,34 @@ import { useState } from "react";
 import { Users, Plus } from "lucide-react";
 import { mockPosTables } from "@/mocks/pos-tables";
 import { formatVnd } from "@/shared/lib/format";
+import type { PosTable } from "@/features/pos/types";
+import { OrderModal } from "@/features/pos/components/OrderModal";
 
 export function TablesPage() {
+  const [tables, setTables] = useState<PosTable[]>(mockPosTables);
   const [selectedArea, setSelectedArea] = useState<string>("Tất cả");
+  const [activeTable, setActiveTable] = useState<PosTable | null>(null);
   const areas = ["Tất cả", "Tầng 1", "Phòng VIP", "Ban công"];
 
   const filteredTables =
-    selectedArea === "Tất cả" ? mockPosTables : mockPosTables.filter((t) => t.area === selectedArea);
+    selectedArea === "Tất cả" ? tables : tables.filter((t) => t.area === selectedArea);
+
+  const handleTableClick = (table: PosTable) => {
+    if (table.status === "AVAILABLE") {
+      // Mở bàn mới
+      const updated: PosTable = { ...table, status: "SERVING", guestCount: 2, totalAmount: 110000 };
+      setTables((prev) => prev.map((t) => (t.id === table.id ? updated : t)));
+      setActiveTable(updated);
+    } else {
+      setActiveTable(table);
+    }
+  };
+
+  const handleTableUpdate = (tableId: string, updates: Partial<PosTable>) => {
+    setTables((prev) =>
+      prev.map((t) => (t.id === tableId ? { ...t, ...updates } : t)),
+    );
+  };
 
   return (
     <div className="h-full flex flex-col p-4 space-y-4">
@@ -35,6 +56,7 @@ export function TablesPage() {
           return (
             <div
               key={table.id}
+              onClick={() => handleTableClick(table)}
               className={`p-4 rounded-xl border flex flex-col justify-between cursor-pointer transition-all active:scale-95 shadow-sm min-h-[140px] ${
                 isServing
                   ? "bg-emerald-50 border-emerald-300 text-emerald-950"
@@ -75,6 +97,14 @@ export function TablesPage() {
           );
         })}
       </div>
+
+      {activeTable && (
+        <OrderModal
+          table={activeTable}
+          onClose={() => setActiveTable(null)}
+          onTableUpdate={handleTableUpdate}
+        />
+      )}
     </div>
   );
 }
