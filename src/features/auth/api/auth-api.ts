@@ -1,6 +1,7 @@
 import { apiClient } from "@/shared/api/client";
+import type { UserRole } from "@/shared/auth/roles";
+import type { BranchInfo } from "@/shared/auth/branch-context";
 
-// Hình dạng response lấy từ tài liệu auth-service (docs trong bf-backend). Chưa đối chiếu với code backend.
 export interface AccessTokenResponse {
   accessToken: string;
   tokenType?: string;
@@ -13,14 +14,28 @@ export interface OwnerLoginRequest {
   tenantId?: string;
 }
 
+export interface OwnerRegisterRequest {
+  fullName: string;
+  email: string;
+  phone: string;
+  password: string;
+  tenantName: string;
+  tenantCode: string;
+  defaultBranchName: string;
+  defaultBranchAddress: string;
+  serviceModel: "DINE_IN_TAKEAWAY" | "TAKEAWAY_ONLY" | "FULL_SERVICE";
+}
+
 export interface StaffLoginRequest {
   username: string;
-  pin: string;
+  pin?: string;
+  password?: string;
 }
 
 export interface StaffLoginResponse extends AccessTokenResponse {
   userId: string;
   tenantId: string;
+  branchId?: string;
   username: string;
   fullName: string;
   roleCode: string;
@@ -34,8 +49,50 @@ export interface TenantInfoResponse {
   status: string;
 }
 
+export interface ResetPasswordRequest {
+  token: string;
+  newPassword: string;
+}
+
+export interface StaffMember {
+  staffId: string;
+  username: string;
+  fullName: string;
+  roleCode: UserRole;
+  branchId: string;
+  branchName: string;
+  kitchenStation?: string;
+  status: "ACTIVE" | "INACTIVE";
+  phone?: string;
+}
+
+export interface CreateStaffRequest {
+  username: string;
+  fullName: string;
+  roleCode: UserRole;
+  branchId: string;
+  pin?: string;
+  password?: string;
+  kitchenStation?: string;
+}
+
+export interface BranchPaymentConfig {
+  branchId: string;
+  bankBin: string;
+  bankName: string;
+  accountNumber: string;
+  accountHolder: string;
+  vietQrEnabled: boolean;
+  verified: boolean;
+  webhookConnected: boolean;
+}
+
 export function loginOwner(body: OwnerLoginRequest): Promise<AccessTokenResponse> {
   return apiClient<AccessTokenResponse>("/api/v1/auth/login", { method: "POST", body, skipAuth: true });
+}
+
+export function registerOwner(body: OwnerRegisterRequest): Promise<AccessTokenResponse> {
+  return apiClient<AccessTokenResponse>("/api/v1/auth/register", { method: "POST", body, skipAuth: true });
 }
 
 export function resolveTenant(tenantCode: string): Promise<TenantInfoResponse> {
@@ -53,4 +110,52 @@ export function loginStaff(tenantId: string, body: StaffLoginRequest): Promise<S
     skipAuth: true,
     tenantId,
   });
+}
+
+export function resetPassword(body: ResetPasswordRequest): Promise<void> {
+  return apiClient<void>("/api/v1/auth/password/reset", { method: "POST", body, skipAuth: true });
+}
+
+export function listBranches(): Promise<BranchInfo[]> {
+  return apiClient<BranchInfo[]>("/api/v1/auth/branches");
+}
+
+export function listStaffs(branchId?: string): Promise<StaffMember[]> {
+  return apiClient<StaffMember[]>("/api/v1/auth/staffs", { params: { branchId } });
+}
+
+export function createStaff(body: CreateStaffRequest): Promise<StaffMember> {
+  return apiClient<StaffMember>("/api/v1/auth/staffs", { method: "POST", body });
+}
+
+export function assignStaffBranch(staffId: string, branchId: string): Promise<StaffMember> {
+  return apiClient<StaffMember>(`/api/v1/auth/staffs/${staffId}/branch`, {
+    method: "PUT",
+    body: { branchId },
+  });
+}
+
+export function deleteStaff(staffId: string): Promise<void> {
+  return apiClient<void>(`/api/v1/auth/staffs/${staffId}`, { method: "DELETE" });
+}
+
+export function getBranchPaymentConfig(branchId: string): Promise<BranchPaymentConfig> {
+  return apiClient<BranchPaymentConfig>(`/api/v1/auth/branches/${branchId}/payment-config`);
+}
+
+export function saveBranchPaymentConfig(
+  branchId: string,
+  body: Omit<BranchPaymentConfig, "branchId" | "verified" | "webhookConnected">,
+): Promise<BranchPaymentConfig> {
+  return apiClient<BranchPaymentConfig>(`/api/v1/auth/branches/${branchId}/payment-config`, {
+    method: "PUT",
+    body,
+  });
+}
+
+export function verifyBranchPaymentConfig(branchId: string): Promise<{ qrUrl: string; amount: number; referenceCode: string }> {
+  return apiClient<{ qrUrl: string; amount: number; referenceCode: string }>(
+    `/api/v1/auth/branches/${branchId}/payment-config/verify`,
+    { method: "POST" },
+  );
 }

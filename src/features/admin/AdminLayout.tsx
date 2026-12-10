@@ -1,80 +1,93 @@
 import { NavLink, Outlet } from "react-router";
-import { LayoutDashboard, Utensils, BookOpen, Users, Receipt, Bot, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { useLogout } from "@/shared/auth/useLogout";
 import { useSession } from "@/shared/auth/useSession";
+import { useActiveBranch } from "@/shared/auth/branch-context";
 import { ROLE_LABELS } from "@/shared/auth/roles";
 import { cn } from "@/shared/lib/utils";
 
 const NAV_ITEMS = [
-  { to: "/admin/dashboard", label: "Tổng quan", icon: LayoutDashboard },
-  { to: "/admin/menu", label: "Thực đơn & Nhóm món", icon: Utensils },
-  { to: "/admin/recipes", label: "Định lượng (BOM)", icon: BookOpen },
-  { to: "/admin/employees", label: "Nhân viên & Phân quyền", icon: Users },
-  { to: "/admin/cashflow", label: "Sổ quỹ (Thu / Chi)", icon: Receipt },
-  { to: "/admin/ai-reports", label: "Báo cáo thông minh (AI)", icon: Bot },
+  { to: "/admin/dashboard", label: "Tổng quan" },
+  { to: "/admin/menu", label: "Thực đơn" },
+  { to: "/admin/tables", label: "Sơ đồ bàn" },
+  { to: "/admin/printers", label: "Máy in" },
+  { to: "/admin/kitchen-stations", label: "Trạm KDS" },
+  { to: "/admin/employees", label: "Thanh toán & Nhân sự" },
+  { to: "/admin/orders", label: "Đơn hàng" },
+  { to: "/admin/vietqr-reconciliation", label: "Đối soát VietQR" },
+  { to: "/admin/ai-ocr", label: "AI Bill OCR" },
+  { to: "/admin/recipes", label: "Định lượng" },
+  { to: "/admin/inventory", label: "Kho" },
+  { to: "/admin/cashflow", label: "Sổ quỹ" },
+  { to: "/admin/ai-reports", label: "Báo cáo AI" },
 ] as const;
 
 export function AdminLayout() {
   const session = useSession();
   const logout = useLogout("/login");
+  const { branchId, branches, setBranchId } = useActiveBranch();
   const role = session?.claims.role;
 
   return (
-    <div className="min-h-screen bg-slate-50 flex">
-      <aside className="w-64 bg-slate-900 text-slate-100 flex flex-col justify-between shrink-0">
-        <div>
-          <div className="h-16 flex items-center px-6 border-b border-slate-800 gap-2">
-            <div className="h-8 w-8 rounded bg-indigo-500 flex items-center justify-center font-bold text-white text-sm">
-              BF
-            </div>
-            <span className="font-semibold text-sm tracking-wide">Quản Trị</span>
-          </div>
-
-          <nav className="p-4 space-y-1">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  className={({ isActive }) =>
-                    cn(
-                      "flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-colors",
-                      isActive ? "bg-indigo-600 text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white",
-                    )
-                  }
-                >
-                  <Icon className="w-4 h-4" /> {item.label}
-                </NavLink>
-              );
-            })}
+    <div className="min-h-screen bg-[var(--color-bg-canvas,#f8fafc)] flex flex-col">
+      {/* Top KiotViet-inspired Primary Header Bar (Figma WEB-01..06) */}
+      <header className="bg-[var(--color-bg-primary,#0070f4)] text-white px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="font-semibold text-lg tracking-tight mr-3 whitespace-nowrap">BF F&amp;B Admin</span>
+          <nav className="flex flex-wrap items-center gap-1">
+            {NAV_ITEMS.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) =>
+                  cn(
+                    "px-2.5 py-1.5 rounded-[var(--radius-md,8px)] text-xs font-semibold transition-colors whitespace-nowrap",
+                    isActive
+                      ? "bg-white text-[var(--color-bg-primary,#0070f4)]"
+                      : "text-white/95 hover:bg-white/15",
+                  )
+                }
+              >
+                {item.label}
+              </NavLink>
+            ))}
           </nav>
         </div>
 
-        <div className="p-4 border-t border-slate-800">
-          <button
-            type="button"
-            onClick={logout}
-            className="flex items-center gap-2 text-xs font-medium text-slate-400 hover:text-white transition-colors"
+        <div className="flex items-center gap-3 shrink-0">
+          <select
+            aria-label="Chọn chi nhánh làm việc"
+            value={branchId}
+            onChange={(e) => setBranchId(e.target.value)}
+            className="bg-[var(--color-bg-subtle,#f1f5f9)] text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-full outline-none cursor-pointer"
           >
-            <LogOut className="w-4 h-4" /> Đăng xuất
-          </button>
-        </div>
-      </aside>
+            {branches.map((b) => (
+              <option key={b.branchId} value={b.branchId}>
+                {b.branchName}
+              </option>
+            ))}
+          </select>
 
-      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
-        <header className="h-16 bg-white border-b border-slate-200 px-8 flex items-center justify-between">
-          <h1 className="text-base font-semibold text-slate-800">Cổng Quản Trị Hệ Thống</h1>
           {role && (
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800">
-              {ROLE_LABELS[role]}
+            <span className="text-xs font-semibold text-white/95 whitespace-nowrap">
+              {ROLE_LABELS[role]} ({role})
             </span>
           )}
-        </header>
-        <main className="p-8 flex-1">
-          <Outlet />
-        </main>
-      </div>
+
+          <button
+            type="button"
+            onClick={() => void logout()}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold bg-white/15 hover:bg-white/25 transition-colors"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            Đăng xuất
+          </button>
+        </div>
+      </header>
+
+      <main className="flex-1 w-full max-w-[1440px] mx-auto px-6 py-6">
+        <Outlet />
+      </main>
     </div>
   );
 }
