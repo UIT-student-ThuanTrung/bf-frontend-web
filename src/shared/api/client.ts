@@ -1,5 +1,6 @@
 import { env } from "@/shared/config/env";
 import { getAccessToken } from "@/shared/auth/session";
+import { getActiveBranchId } from "@/shared/auth/branch-context";
 import type { ApiErrorResponse } from "@/shared/api/types";
 
 export interface RequestOptions extends Omit<RequestInit, "body"> {
@@ -12,6 +13,10 @@ export interface RequestOptions extends Omit<RequestInit, "body"> {
    * Request đã xác thực lấy tenant từ JWT, không gửi header này.
    */
   tenantId?: string;
+  /** Header X-Branch-Id để chọn chi nhánh đang thao tác (Multi-branch). */
+  branchId?: string;
+  /** Header Idempotency-Key chống trùng lặp thao tác (VietQR, Refund, Payment). */
+  idempotencyKey?: string;
 }
 
 export class ApiError extends Error {
@@ -70,20 +75,24 @@ function isEnvelope(value: unknown): value is { data: unknown } {
 }
 
 export async function apiClient<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
-  const { body, params, skipAuth, tenantId, headers, ...init } = options;
+  const { body, params, skipAuth, tenantId, branchId, idempotencyKey, headers, ...init } = options;
 
   const requestHeaders = new Headers(headers);
   requestHeaders.set("Accept", "application/json");
-  if (body !== undefined) requestHeaders.set("Content-Type", "application/json");
+  const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
+  if (body !== undefined && !isFormData) requestHeaders.set("Content-Type", "application/json");
 
   const token = skipAuth ? null : getAccessToken();
   if (token) requestHeaders.set("Authorization", `Bearer ${token}`);
   if (tenantId) requestHeaders.set("X-Tenant-Id", tenantId);
+  const resolvedBranchId = branchId ?? (token ? getActiveBranchId() : undefined);
+  if (resolvedBranchId) requestHeaders.set("X-Branch-Id", resolvedBranchId);
+  if (idempotencyKey) requestHeaders.set("Idempotency-Key", idempotencyKey);
 
   const response = await fetch(buildUrl(endpoint, params), {
     ...init,
     headers: requestHeaders,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: body !== undefined ? (isFormData ? (body as FormData) : JSON.stringify(body)) : undefined,
   });
 
   if (!response.ok) {
