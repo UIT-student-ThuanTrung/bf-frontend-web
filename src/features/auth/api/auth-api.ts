@@ -14,16 +14,42 @@ export interface OwnerLoginRequest {
   tenantId?: string;
 }
 
-export interface OwnerRegisterRequest {
+export interface RegisterAccountRequest {
   fullName: string;
-  email: string;
   phone: string;
-  password: string;
-  tenantName: string;
+  email: string;
+}
+
+export interface RegisterAccountResponse {
+  userId: string;
+  fullName: string;
+  phone: string;
+  email: string;
+  status: string;
+  createdAt: string;
+  registrationProof: string;
+  registrationProofExpiresAt: string;
+}
+
+export interface CreateStoreRequest {
+  userId: string;
+  storeName: string;
   tenantCode: string;
-  defaultBranchName: string;
-  defaultBranchAddress: string;
-  serviceModel: "DINE_IN_TAKEAWAY" | "TAKEAWAY_ONLY" | "FULL_SERVICE";
+  password: string;
+}
+
+export interface CreateStoreResponse {
+  tenantId: string;
+  tenantCode: string;
+  storeName: string;
+  tenantStatus: string;
+  ownerId: string;
+  username: string;
+  email: string;
+  fullName: string;
+  roleCode: string;
+  userStatus: string;
+  createdAt: string;
 }
 
 export interface StaffLoginRequest {
@@ -91,8 +117,21 @@ export function loginOwner(body: OwnerLoginRequest): Promise<AccessTokenResponse
   return apiClient<AccessTokenResponse>("/api/v1/auth/login", { method: "POST", body, skipAuth: true });
 }
 
-export function registerOwner(body: OwnerRegisterRequest): Promise<AccessTokenResponse> {
-  return apiClient<AccessTokenResponse>("/api/v1/auth/register", { method: "POST", body, skipAuth: true });
+export function registerAccount(body: RegisterAccountRequest): Promise<RegisterAccountResponse> {
+  return apiClient<RegisterAccountResponse>("/api/v1/auth/registration/account", {
+    method: "POST",
+    body,
+    skipAuth: true,
+  });
+}
+
+export function createStore(body: CreateStoreRequest, registrationProof: string): Promise<CreateStoreResponse> {
+  return apiClient<CreateStoreResponse>("/api/v1/auth/registration/store", {
+    method: "POST",
+    body,
+    skipAuth: true,
+    headers: { "X-Registration-Proof": registrationProof },
+  });
 }
 
 export function resolveTenant(tenantCode: string): Promise<TenantInfoResponse> {
@@ -112,8 +151,16 @@ export function loginStaff(tenantId: string, body: StaffLoginRequest): Promise<S
   });
 }
 
+export function forgotPassword(email: string): Promise<void> {
+  return apiClient<void>("/api/v1/auth/forgot-password", { method: "POST", body: { email }, skipAuth: true });
+}
+
 export function resetPassword(body: ResetPasswordRequest): Promise<void> {
-  return apiClient<void>("/api/v1/auth/password/reset", { method: "POST", body, skipAuth: true });
+  return apiClient<void>("/api/v1/auth/reset-password", { method: "POST", body, skipAuth: true });
+}
+
+export function switchTenant(tenantId: string): Promise<AccessTokenResponse> {
+  return apiClient<AccessTokenResponse>("/api/v1/auth/switch-tenant", { method: "POST", body: { tenantId } });
 }
 
 export function listBranches(): Promise<BranchInfo[]> {

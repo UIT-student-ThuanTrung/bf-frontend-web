@@ -1,64 +1,125 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
-import { registerOwner } from "@/features/auth/api/auth-api";
+import { createStore, loginOwner, registerAccount } from "@/features/auth/api/auth-api";
 import { startSession } from "@/shared/auth/session";
 import { ApiError } from "@/shared/api/client";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Input } from "@/shared/ui/Input";
 
+function formatApiError(err: unknown, fallback: string): string {
+  if (err instanceof ApiError) {
+    if (err.fieldErrors) {
+      const details = Object.values(err.fieldErrors).flat().filter(Boolean);
+      if (details.length > 0) return `${err.message}: ${details.join("; ")}`;
+    }
+    return err.message;
+  }
+  if (err instanceof Error && err.message) return `${fallback} (${err.message})`;
+  return fallback;
+}
+
+/**
+ * Figma AUTH-01 & AUTH-04 — Đăng ký 2 bước khớp TenantRegistrationController (US-01):
+ * - Bước 1: POST /api/v1/auth/registration/account (fullName, phone, email) -> userId + registrationProof
+ * - Bước 2: POST /api/v1/auth/registration/store + header X-Registration-Proof (userId, storeName, tenantCode, password)
+ */
 export function RegisterPage() {
   const navigate = useNavigate();
   const [step, setStep] = useState<1 | 2>(1);
 
-  // Step 1: Owner account
+  // Step 1: Owner personal account
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [password, setPassword] = useState("");
 
-  // Step 2: Store & Branch (US-01)
-  const [tenantName, setTenantName] = useState("BF Coffee & Kitchen");
-  const [tenantCode, setTenantCode] = useState("bf-coffee-q1");
-  const [branchName, setBranchName] = useState("Chi nhánh Quận 1");
-  const [branchAddress, setBranchAddress] = useState("120 Nguyễn Huệ, Quận 1, TP.HCM");
-  const [serviceModel, setServiceModel] = useState<"DINE_IN_TAKEAWAY" | "TAKEAWAY_ONLY" | "FULL_SERVICE">(
-    "DINE_IN_TAKEAWAY",
-  );
+  // Step 1 response (needed for Step 2)
+  const [registeredUserId, setRegisteredUserId] = useState<string | null>(null);
+  const [registrationProof, setRegistrationProof] = useState<string | null>(null);
+
+  // Step 2: Store / Tenant creation
+  const [storeName, setStoreName] = useState("");
+  const [tenantCode, setTenantCode] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
 
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  function handleNextStep(e: FormEvent) {
+  async function handleStep1Submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!fullName.trim() || !email.trim() || password.length < 6) {
-      setError("Vui lòng nhập đầy đủ họ tên, email và mật khẩu (tối thiểu 6 ký tự).");
+    const cleanedPhone = phone.replace(/\s+/g, "");
+    if (!fullName.trim() || !email.trim() || !/^(0|\+84)[0-9]{9,10}$/.test(cleanedPhone)) {
+      setError("Vui lòng nhập họ tên, email hợp lệ và số điện thoại Việt Nam (ví dụ: 0901234567).");
       return;
     }
-    setStep(2);
-  }
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
     setSubmitting(true);
     try {
-      const res = await registerOwner({
+      const res = await registerAccount({
         fullName: fullName.trim(),
+        phone: cleanedPhone,
         email: email.trim(),
-        phone: phone.trim(),
-        password,
-        tenantName: tenantName.trim(),
-        tenantCode: tenantCode.trim().toLowerCase(),
-        defaultBranchName: branchName.trim(),
-        defaultBranchAddress: branchAddress.trim(),
-        serviceModel,
       });
-      startSession(res.accessToken);
-      navigate("/admin/menu", { replace: true });
+      setRegisteredUserId(res.userId);
+      setRegistrationProof(res.registrationProof);
+      setStep(2);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Không thể khởi tạo gian hàng. Kiểm tra kết nối Gateway.");
+      setError(formatApiError(err, "Không thể đăng ký tài khoản ở Bước 1. Kiểm tra API Gateway (https://localhost:28080)."));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleStep2Submit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+
+    if (!registeredUserId || !registrationProof) {
+      setError("Thiếu phiên xác thực Bước 1 (X-Registration-Proof). Vui lòng quay lại Bước 1.");
+      return;
+    }
+    const normalizedCode = tenantCode.trim().toLowerCase();
+    if (!/^[a-z0-9-]{4,30}$/.test(normalizedCode)) {
+      setError("Mã cửa hàng phải dài 4–30 ký tự, chỉ gồm chữ thường (a-z), số (0-9) và dấu gạch ngang (-).");
+      return;
+    }
+    if (password.length < 8 || password.length > 50) {
+      setError("Mật khẩu phải từ 8 đến 50 ký tự.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError("Mật khẩu nhập lại không khớp.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const store = await createStore(
+        {
+          userId: registeredUserId,
+          storeName: storeName.trim(),
+          tenantCode: normalizedCode,
+          password,
+        },
+        registrationProof,
+      );
+
+      // Tự động đăng nhập ngay sau khi khởi tạo quán thành công
+      try {
+        const loginRes = await loginOwner({
+          email: email.trim(),
+          password,
+          tenantId: store.tenantId,
+        });
+        startSession(loginRes.accessToken);
+        navigate("/admin/menu", { replace: true });
+      } catch {
+        navigate("/login", { replace: true });
+      }
+    } catch (err) {
+      setError(formatApiError(err, "Không thể khởi tạo gian hàng. Kiểm tra API Gateway (https://localhost:28080)."));
     } finally {
       setSubmitting(false);
     }
@@ -77,7 +138,7 @@ export function RegisterPage() {
           từ POS, Bếp KDS đến Kho &amp; VietQR
         </h1>
         <ul className="space-y-2 text-sm text-blue-50">
-          <li>• Thiết lập quán &amp; chi nhánh trong 2 phút (US-01)</li>
+          <li>• Thiết lập tài khoản &amp; quán trong 2 bước (US-01)</li>
           <li>• Hỗ trợ chủ sở hữu nhiều quán &amp; đa chi nhánh</li>
           <li>• Đồng bộ Realtime: Bàn ăn, KDS Bếp/Bar, Máy in &amp; VietQR</li>
         </ul>
@@ -96,11 +157,11 @@ export function RegisterPage() {
             <Badge status={step === 2 ? "success" : "info"}>
               Bước 1: Tài khoản Chủ quán {step === 2 ? "✓" : ""}
             </Badge>
-            <Badge status={step === 2 ? "info" : "neutral"}>Bước 2: Thông tin Quán &amp; Chi nhánh</Badge>
+            <Badge status={step === 2 ? "info" : "neutral"}>Bước 2: Khởi tạo Cửa hàng</Badge>
           </div>
 
           {step === 1 ? (
-            <form onSubmit={handleNextStep} className="space-y-4">
+            <form onSubmit={(e) => void handleStep1Submit(e)} className="space-y-4">
               <h2 className="text-xl font-semibold text-slate-900">Tạo tài khoản Chủ cửa hàng</h2>
               <Input
                 id="reg-fullname"
@@ -122,76 +183,55 @@ export function RegisterPage() {
               <Input
                 id="reg-phone"
                 label="Số điện thoại"
-                placeholder="0901 234 567"
+                placeholder="0901234567"
+                hint="Định dạng 0xxxxxxxxx hoặc +84xxxxxxxxx"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 required
               />
-              <Input
-                id="reg-password"
-                label="Mật khẩu"
-                type="password"
-                placeholder="Tối thiểu 6 ký tự"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
               {error && <p className="text-xs text-red-600 bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
-              <Button type="submit" className="w-full">
-                Tiếp tục sang Bước 2 →
+              <Button type="submit" disabled={submitting} className="w-full">
+                {submitting ? "Đang tạo tài khoản..." : "Tiếp tục sang Bước 2 →"}
               </Button>
             </form>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={(e) => void handleStep2Submit(e)} className="space-y-4">
               <h2 className="text-xl font-semibold text-slate-900">Khởi tạo cửa hàng đầu tiên</h2>
               <Input
-                id="reg-tenant-name"
+                id="reg-store-name"
                 label="Tên thương hiệu / Quán"
-                value={tenantName}
-                onChange={(e) => setTenantName(e.target.value)}
+                placeholder="AnLaGhien Coffee"
+                value={storeName}
+                onChange={(e) => setStoreName(e.target.value)}
                 required
               />
               <Input
                 id="reg-tenant-code"
                 label="Mã cửa hàng (Subdomain / Tenant Code)"
+                placeholder="anlaghien"
                 value={tenantCode}
                 onChange={(e) => setTenantCode(e.target.value)}
-                hint={`Địa chỉ định danh: ${tenantCode || "ten-quan"}.bfpos.vn`}
+                hint={`4–30 ký tự thường, số hoặc dấu '-': ${tenantCode.trim().toLowerCase() || "ten-quan"}.bfpos.vn`}
                 required
               />
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Input
-                  id="reg-branch-name"
-                  label="Chi nhánh mặc định"
-                  value={branchName}
-                  onChange={(e) => setBranchName(e.target.value)}
-                  required
-                />
-                <Input
-                  id="reg-branch-address"
-                  label="Địa chỉ chi nhánh"
-                  value={branchAddress}
-                  onChange={(e) => setBranchAddress(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label htmlFor="reg-model" className="block text-sm font-medium text-slate-900">
-                  Mô hình phục vụ
-                </label>
-                <select
-                  id="reg-model"
-                  value={serviceModel}
-                  onChange={(e) =>
-                    setServiceModel(e.target.value as "DINE_IN_TAKEAWAY" | "TAKEAWAY_ONLY" | "FULL_SERVICE")
-                  }
-                  className="w-full px-3.5 py-2.5 text-sm bg-white rounded-[var(--radius-md,8px)] border border-[var(--color-border-strong,#cbd5e1)] focus:border-[var(--color-bg-primary,#0070f4)] outline-none"
-                >
-                  <option value="DINE_IN_TAKEAWAY">Ăn tại chỗ (Dine-in) + Mang về (Takeaway)</option>
-                  <option value="FULL_SERVICE">Nhà hàng phục vụ tại bàn (Full Service)</option>
-                  <option value="TAKEAWAY_ONLY">Cà phê / Trà sữa mang đi (Takeaway)</option>
-                </select>
-              </div>
+              <Input
+                id="reg-password"
+                label="Mật khẩu quản trị"
+                type="password"
+                placeholder="Từ 8 đến 50 ký tự"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+              <Input
+                id="reg-confirm-password"
+                label="Nhập lại mật khẩu"
+                type="password"
+                placeholder="Nhập lại mật khẩu"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                required
+              />
               {error && <p className="text-xs text-red-600 bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
               <div className="flex gap-3 pt-1">
                 <Button variant="secondary" onClick={() => setStep(1)} className="w-32">
