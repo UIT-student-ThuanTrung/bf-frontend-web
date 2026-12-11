@@ -7372,6 +7372,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Tenant status updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponseTenantPlatformSummaryResponse"];
+                };
+            };
             /** @description Access credential, scope or status rejected */
             401: {
                 headers: {
@@ -7396,7 +7405,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["Auth_ApiResponseTenantPlatformSummaryResponse"];
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
                 };
             };
             /** @description Access authority unavailable or admission deadline exceeded */
@@ -10511,6 +10520,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Tenant lock confirmation prepared */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponseTenantLockPreparationResponse"];
+                };
+            };
             /** @description Access credential, scope or status rejected */
             401: {
                 headers: {
@@ -10535,7 +10553,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["Auth_ApiResponseTenantLockPreparationResponse"];
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
                 };
             };
             /** @description Access authority unavailable or admission deadline exceeded */
