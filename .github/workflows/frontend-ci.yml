@@ -33,7 +33,7 @@ jobs:
       - name: Record source
         run: git show -s --format='commit=%H%ntree=%T%nparents=%P' HEAD
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --allow-build=esbuild
       - name: Type-check
         run: pnpm type-check
       - name: Lint
