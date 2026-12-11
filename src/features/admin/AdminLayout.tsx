@@ -16,7 +16,7 @@ const NAV_ITEMS = [
 
 export function AdminLayout() {
   const session = useSession();
-  const logout = useLogout("/login");
+  const { logout, pending: loggingOut } = useLogout("/login");
   const role = session?.claims.role;
 
   return (
@@ -54,7 +54,7 @@ export function AdminLayout() {
         <div className="p-4 border-t border-slate-800">
           <button
             type="button"
-            onClick={logout}
+            disabled={loggingOut} onClick={() => void logout()}
             className="flex items-center gap-2 text-xs font-medium text-slate-400 hover:text-white transition-colors"
           >
             <LogOut className="w-4 h-4" /> Đăng xuất

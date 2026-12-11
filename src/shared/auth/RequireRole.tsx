@@ -5,6 +5,7 @@ import { useSession } from "@/shared/auth/useSession";
 import { canAccessArea, defaultRouteForRole, type AppArea } from "@/shared/auth/roles";
 
 const LOGIN_PATH: Record<AppArea, string> = {
+  platform: "/platform/login",
   admin: "/login",
   pos: "/device/login",
   kds: "/device/login",
