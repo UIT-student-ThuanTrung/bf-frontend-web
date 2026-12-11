@@ -1,0 +1,21 @@
+.cp4-screen { color:#0f172a; background:#f8fafc; font-size:14px; font-family:Geist,Arial,Helvetica,sans-serif; }
+.cp4-screen h1 { font-size:24px; font-weight:700; margin:16px 0; } .cp4-screen h2 { font-size:20px; font-weight:600; margin:12px 0; }
+.cp4-screen form,.cp4-screen fieldset { display:grid; gap:16px; } .cp4-screen label { display:grid; gap:8px; }
+.cp4-screen input:not([type=checkbox]),.cp4-screen select,.cp4-screen textarea { width:100%; min-height:48px; padding:10px 12px; border:1px solid #64748b; border-radius:8px; background:#fff; color:#0f172a; font-size:16px; }
+.cp4-screen input[type=checkbox] { width:24px;height:24px; margin:12px; accent-color:#4f46e5; }
+.cp4-screen button,.cp4-screen a { min-height:48px; display:inline-flex; align-items:center; justify-content:center; padding:8px 12px; border-radius:8px; gap:8px; }
+.cp4-screen button { border:1px solid #64748b; background:#fff; color:#0f172a; font-weight:600; } .cp4-screen button.primary { background:#4f46e5; color:#fff; border-color:#4f46e5; } .cp4-screen button.primary:hover { background:#4338ca; }
+.cp4-staff button.primary { background:#047857; border-color:#047857; } .cp4-staff button.primary:hover { background:#047857; }
+.cp4-screen :is(button,input,select,textarea,a):focus-visible { outline:2px solid #6366f1;outline-offset:2px; } .cp4-screen button:disabled { opacity:.6;cursor:wait; }
+.cp4-auth { min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:#f1f5f9; }
+.cp4-card { width:100%;max-width:448px;padding:32px;border:1px solid #e2e8f0;border-radius:12px;background:#fff; } .cp4-device { font-size:18px; } .cp4-device :is(input,button,label,p,a) { font-size:18px; }
+.cp4-error { color:#e11d48; margin:12px 0; } .cp4-success { color:#0f172a;border-left:4px solid #059669;padding:8px 12px;margin:12px 0; }
+.cp4-actions { display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0; } .cp4-panel { background:#fff;padding:24px;border:1px solid #e2e8f0;border-radius:12px;margin:16px 0; }
+.cp4-dialog { width:calc(100% - 32px);max-width:640px;max-height:90vh;overflow:auto;border:1px solid #64748b;border-radius:16px;padding:24px;background:#fff; } .cp4-dialog::backdrop { background:rgb(15 23 42 / .5); }
+.cp4-frame { display:flex;min-height:100vh; } .cp4-nav { width:256px;flex-shrink:0;padding:16px;background:#0f172a;color:#fff; } .cp4-nav a { color:#fff; } .cp4-main { flex:1;min-width:0;padding:32px; } .cp4-header { display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:64px;flex-wrap:wrap; }
+.cp4-table-scroll { overflow-x:auto; } .cp4-screen table { width:100%;border-collapse:collapse; } .cp4-screen th,.cp4-screen td { text-align:left;border-bottom:1px solid #e2e8f0;padding:12px;white-space:nowrap; } .cp4-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px; } .cp4-screen dt { color:#475569; } .cp4-screen dd { margin-bottom:12px;overflow-wrap:anywhere; } .cp4-menu { display:none!important; }
+@media(max-width:767px) { .cp4-frame { display:block; } .cp4-nav { width:100%; } .cp4-nav[data-open=false] nav { display:none; } .cp4-main { padding:16px; } .cp4-menu { display:inline-flex!important; } .cp4-grid { grid-template-columns:1fr; } }
+
+.cp4-dialog > button { margin-top:8px; }
+.cp4-screen [tabindex]:focus-visible { outline:2px solid #6366f1;outline-offset:2px; }
+.cp4-screen.cp4-device input:not([type=checkbox]), .cp4-screen.cp4-device select, .cp4-screen.cp4-device textarea { font-size:18px; }

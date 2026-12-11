@@ -1,5 +1,6 @@
 import { Client, type IMessage } from "@stomp/stompjs";
 import SockJS from "sockjs-client";
+import { registerSessionCleanup } from "@/shared/auth/session";
 import { env } from "@/shared/config/env";
 
 export interface StompConnectionOptions {
@@ -24,6 +25,8 @@ export function createStompClient(options: StompConnectionOptions): Client {
     heartbeatIncoming: 4000,
     heartbeatOutgoing: 4000,
   });
+
+  const unregister = registerSessionCleanup(() => { unregister(); void client.deactivate(); });
 
   client.onConnect = () => options.onConnect?.();
   client.onDisconnect = () => options.onDisconnect?.();

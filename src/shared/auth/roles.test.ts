@@ -25,3 +25,10 @@ describe("defaultRouteForRole", () => {
     expect(defaultRouteForRole("STOREKEEPER")).toBe("/");
   });
 });
+
+it("SUPER_ADMIN vào Portal và không đi vào tenant workspace", () => {
+  expect(canAccessArea("SUPER_ADMIN", "platform")).toBe(true);
+  expect(canAccessArea("SUPER_ADMIN", "admin")).toBe(false);
+  expect(canAccessArea("OWNER", "platform")).toBe(false);
+  expect(defaultRouteForRole("SUPER_ADMIN")).toBe("/platform/tenants");
+});

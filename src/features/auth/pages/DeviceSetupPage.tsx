@@ -1,81 +1,16 @@
+import { getSessionNotice } from "@/shared/auth/session";
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router";
-import { useMutation } from "@tanstack/react-query";
-import { resolveTenant } from "@/features/auth/api/auth-api";
-import { ApiError } from "@/shared/api/client";
+import { Link, useNavigate } from "react-router";
 import { getDeviceConfig, saveDeviceConfig } from "@/shared/device/device-config";
-
-// Mã gian hàng theo quy ước: chữ thường không dấu, số và dấu gạch ngang, 4–30 ký tự.
-const TENANT_CODE_PATTERN = /^[a-z0-9-]{4,30}$/;
-
+import { isSessionActive } from "@/shared/auth/session";
+import { defaultRouteForRole } from "@/shared/auth/roles";
+import { useSession } from "@/shared/auth/useSession";
+import { AuthPanel, Feedback } from "@/shared/ui/AuthPanel";
+import { useAction } from "@/shared/lib/use-action";
+import { resolveTenant, type TenantInfoResponse } from "@/features/auth/api/auth-api";
 export function DeviceSetupPage() {
-  const navigate = useNavigate();
-  const [code, setCode] = useState(() => getDeviceConfig()?.tenantCode ?? "");
-  const [validationError, setValidationError] = useState<string | null>(null);
-
-  const mutation = useMutation({
-    mutationFn: (tenantCode: string) => resolveTenant(tenantCode),
-    onSuccess: (info) => {
-      saveDeviceConfig({ tenantCode: info.tenantCode, tenantId: info.tenantId, tenantName: info.tenantName });
-      navigate("/device/login", { replace: true });
-    },
-  });
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const normalized = code.trim().toLowerCase();
-    if (!TENANT_CODE_PATTERN.test(normalized)) {
-      setValidationError("Mã gian hàng chỉ gồm chữ thường, số và dấu gạch ngang (4–30 ký tự).");
-      return;
-    }
-    setValidationError(null);
-    mutation.mutate(normalized);
-  }
-
-  const apiMessage = mutation.error instanceof ApiError ? mutation.error.message : null;
-
-  return (
-    <div className="min-h-screen bg-slate-100 flex flex-col justify-center py-12 px-4">
-      <div className="mx-auto w-full max-w-md bg-white border border-slate-200 rounded-xl p-8 shadow-sm">
-        <h1 className="text-xl font-bold text-slate-900">Thiết lập thiết bị</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Nhập mã gian hàng một lần duy nhất để thiết bị này làm việc đúng cửa hàng.
-        </p>
-
-        <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
-          <div>
-            <label htmlFor="tenant-code" className="block text-sm font-medium text-slate-700">
-              Mã gian hàng
-            </label>
-            <input
-              id="tenant-code"
-              name="tenantCode"
-              required
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              placeholder="ví dụ: trasuatac"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              className="mt-1 block w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-          </div>
-
-          {(validationError || apiMessage) && (
-            <p role="alert" className="text-sm text-rose-600">
-              {validationError ?? apiMessage}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={mutation.isPending}
-            className="w-full py-2.5 rounded-lg text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60"
-          >
-            {mutation.isPending ? "Đang kiểm tra…" : "Tiếp tục"}
-          </button>
-        </form>
-      </div>
-    </div>
-  );
+  const navigate = useNavigate(); const session = useSession(); const action = useAction(); const [code, setCode] = useState(() => getDeviceConfig()?.tenantCode ?? ""); const [info, setInfo] = useState<TenantInfoResponse | null>(null);
+  if (isSessionActive(session)) return <AuthPanel notice={getSessionNotice()} title="Thiết bị đang có phiên làm việc" device><p>Không thể đổi gian hàng trong phiên đang hoạt động. Luồng xác nhận có thẩm quyền chưa được tích hợp.</p><Link to={defaultRouteForRole(session.claims.role)}>Quay lại phiên làm việc</Link></AuthPanel>;
+  function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); void action.run(async signal => { const normalized = code.trim().toLowerCase(); if (!/^[a-z0-9-]{4,30}$/.test(normalized)) { action.setMessage("Mã gian hàng gồm chữ thường, số, dấu gạch ngang và dài 4–30 ký tự."); return; } setInfo(await resolveTenant(normalized, signal)); }); }
+  return <AuthPanel notice={getSessionNotice()} title="Thiết lập thiết bị" device><Feedback message={action.message} />{info ? <><h2>{info.tenantName}</h2><p>Mã gian hàng: {info.tenantCode}</p><p>Xác nhận đây là gian hàng của thiết bị này.</p><div className="cp4-actions"><button className="primary" onClick={() => { saveDeviceConfig(info); navigate("/device/login", { replace: true }); }}>Xác nhận gian hàng</button><button onClick={() => setInfo(null)}>Nhập lại</button></div></> : <form onSubmit={submit}><label>Mã gian hàng<input required autoComplete="off" autoCapitalize="none" value={code} disabled={action.busy} onChange={e => setCode(e.target.value)} /></label><button className="primary" disabled={action.busy}>{action.busy ? "Đang kiểm tra…" : "Tiếp tục"}</button></form>}</AuthPanel>;
 }

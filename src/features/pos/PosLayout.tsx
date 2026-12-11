@@ -6,7 +6,7 @@ import { ROLE_LABELS } from "@/shared/auth/roles";
 
 export function PosLayout() {
   const session = useSession();
-  const logout = useLogout("/device/login");
+  const { logout, pending: loggingOut } = useLogout("/device/login");
   const role = session?.claims.role;
 
   return (
@@ -35,10 +35,11 @@ export function PosLayout() {
           )}
           <button
             type="button"
-            onClick={logout}
-            className="flex items-center gap-1 bg-emerald-800 hover:bg-emerald-900 px-2.5 py-1.5 rounded transition-colors"
+            disabled={loggingOut} onClick={() => void logout()}
+            aria-label="Đăng xuất / Đổi nhân viên"
+            className="min-h-12 min-w-12 text-lg flex items-center gap-2 bg-emerald-800 hover:bg-emerald-900 px-2.5 py-1.5 rounded transition-colors"
           >
-            <Home className="w-3.5 h-3.5" /> Đăng xuất ca
+            <Home className="w-3.5 h-3.5" /> Đăng xuất / Đổi nhân viên
           </button>
         </div>
       </header>

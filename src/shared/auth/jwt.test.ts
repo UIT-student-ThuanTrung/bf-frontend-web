@@ -16,6 +16,7 @@ describe("decodeJwtClaims", () => {
     const claims = decodeJwtClaims(token);
 
     expect(claims).toEqual({
+      profile: "tenant",
       subject: "user-1",
       role: "CASHIER",
       tenantId: "tenant-1",

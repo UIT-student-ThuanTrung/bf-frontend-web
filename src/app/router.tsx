@@ -16,6 +16,12 @@ const PosTablesPage = lazy(() => import("@/features/pos/pages/TablesPage").then(
 const KdsLayout = lazy(() => import("@/features/kds/KdsLayout").then((m) => ({ default: m.KdsLayout })));
 const KitchenPage = lazy(() => import("@/features/kds/pages/KitchenPage").then((m) => ({ default: m.KitchenPage })));
 
+const RecoveryPage = lazy(() => import("@/features/auth/pages/RecoveryPage").then(m => ({ default: m.RecoveryPage })));
+const PlatformLoginPage = lazy(() => import("@/features/platform/pages/PlatformLoginPage").then(m => ({ default: m.PlatformLoginPage })));
+const PlatformLayout = lazy(() => import("@/features/platform/PlatformLayout").then(m => ({ default: m.PlatformLayout })));
+const TenantDirectoryPage = lazy(() => import("@/features/platform/pages/TenantDirectoryPage").then(m => ({ default: m.TenantDirectoryPage })));
+const TenantDetailPage = lazy(() => import("@/features/platform/pages/TenantDetailPage").then(m => ({ default: m.TenantDetailPage })));
+
 function Loading() {
   return <div className="p-8 text-sm text-slate-500">Đang tải…</div>;
 }
@@ -23,6 +29,14 @@ function Loading() {
 const router = createBrowserRouter([
   { path: "/", element: <LandingPage /> },
   { path: "/login", element: <OwnerLoginPage /> },
+  { path: "/forgot-password", element: <RecoveryPage /> },
+  { path: "/reset-password", element: <RecoveryPage /> },
+  { path: "/platform/login", element: <PlatformLoginPage /> },
+  { path: "/platform", element: <RequireRole area="platform"><PlatformLayout /></RequireRole>, children: [
+    { index: true, element: <Navigate to="tenants" replace /> },
+    { path: "tenants", element: <TenantDirectoryPage /> },
+    { path: "tenants/:tenantId", element: <TenantDetailPage /> },
+  ] },
   { path: "/register", element: <ComingSoonPage title="Đăng ký gian hàng" description="Luồng đăng ký chủ quán và khởi tạo gian hàng sẽ được bổ sung ở giai đoạn sau." /> },
   { path: "/device/setup", element: <DeviceSetupPage /> },
   { path: "/device/login", element: <DeviceLoginPage /> },
@@ -77,4 +91,3 @@ export function AppRouter() {
     </Suspense>
   );
 }
-
