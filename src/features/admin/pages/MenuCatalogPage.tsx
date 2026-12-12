@@ -425,11 +425,10 @@ export function MenuCatalogPage() {
               <Input
                 id="prod-code"
                 label="Mã món"
-                placeholder="Mã tự động (hoặc nhập mã vạch / SKU riêng)"
-                value={formCode}
-                onChange={(e) => setFormCode(e.target.value)}
-                readOnly={Boolean(editingProduct)}
-                className={editingProduct ? "bg-slate-100 text-slate-600 cursor-not-allowed" : undefined}
+                placeholder="Hệ thống tự động sinh (VD: SP-001)"
+                value={editingProduct ? formCode : ""}
+                readOnly
+                className="bg-slate-100 text-slate-500 cursor-not-allowed"
               />
               <Input
                 id="prod-name"

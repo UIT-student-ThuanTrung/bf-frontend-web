@@ -157,9 +157,10 @@ export function KitchenStationsPage() {
             <Input
               id="st-code"
               label="Mã trạm"
-              placeholder="Mã tự động"
-              value={areaCode}
-              onChange={(e) => setAreaCode(e.target.value)}
+              value=""
+              placeholder="Hệ thống tự động sinh (VD: KDS-001)"
+              readOnly
+              className="bg-slate-100 text-slate-500 cursor-not-allowed"
             />
             <Input
               id="st-printer"

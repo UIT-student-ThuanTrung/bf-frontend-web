@@ -297,9 +297,10 @@ export function TableLayoutPage() {
             <Input
               id="area-code"
               label="Mã khu vực"
-              placeholder="Mã tự động"
-              value={newAreaCode}
-              onChange={(e) => setNewAreaCode(e.target.value)}
+              value=""
+              placeholder="Hệ thống tự động sinh (VD: KV-001)"
+              readOnly
+              className="bg-slate-100 text-slate-500 cursor-not-allowed"
             />
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={() => setShowAreaModal(false)}>
@@ -329,9 +330,10 @@ export function TableLayoutPage() {
             <Input
               id="tb-code"
               label="Mã bàn"
-              placeholder="Mã tự động"
-              value={newTableCode}
-              onChange={(e) => setNewTableCode(e.target.value)}
+              value=""
+              placeholder="Hệ thống tự động sinh (VD: TB-001)"
+              readOnly
+              className="bg-slate-100 text-slate-500 cursor-not-allowed"
             />
             <Input
               id="tb-cap"
