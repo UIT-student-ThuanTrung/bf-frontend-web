@@ -55,13 +55,28 @@ Khác với Next.js, không còn lớp middleware chạy trên server. Việc ki
 | Thiết bị | `/device/setup` | `POST /api/v1/auth/tenants/resolve` | Nhập mã gian hàng một lần. Lưu `tenantId` cục bộ. |
 | POS, KDS | `/device/login` | `POST /api/v1/auth/staffs/login` kèm header `X-Tenant-Id` | Tên đăng nhập và PIN. Xóa PIN sau khi gửi. |
 
-Các endpoint trên lấy từ tài liệu `auth-service` trong `bf-backend`. Chưa đối chiếu với code backend. Cần xác nhận lại khi backend ổn định.
+Auth routes were integrated in CP4. Batch 3 inventory contracts and branch context were checked against the merged canonical Gateway snapshot and actual Auth → Gateway → Inventory services.
 
 ## 5. Các khoảng trống đã biết
 
-- **Không có refresh token.** Backend hiện không tài liệu hóa endpoint refresh hay cookie refresh. Phiên sống đến khi token hết hạn hoặc tải lại trang.
-- **Tải lại trang xóa phiên.** Thiết bị POS và KDS phải nhập lại PIN sau khi tải lại trang. Đây là hệ quả của việc không lưu token.
+- Staff sessions use the CP4 refresh lifecycle. OWNER branch tokens expire after 15 minutes and return to owner login; tokens remain in memory.
+- **Tải lại trang xóa phiên.** Thiết bị POS và KDS phải nhập lại PIN sau khi tải lại trang. Access and refresh tokens are deliberately kept in memory.
 - **Dữ liệu nghiệp vụ là mẫu.** POS, KDS và trang tổng quan Web Admin dùng dữ liệu trong `src/mocks/`.
 - **Realtime chưa được nối.** `stomp-client.ts` đã có nhưng chưa có màn hình nào dùng.
 
 Chi tiết và các câu hỏi cần quyết định nằm trong [docs/07-refactor/2026-11-04-nextjs-to-vite.md](../07-refactor/2026-11-04-nextjs-to-vite.md).
+
+
+## Batch 3 — US-40/US-45 inventory
+
+Approved tokens 1.1 and screens SCR-ADM-06, SCR-ADM-07, SCR-STK-01 govern the inventory views. Canonical Gateway input is Docs/main merge `8c115538246fc91e10d87c2dca6918e93227427e`; generated schema is produced with openapi-typescript, never edited manually.
+
+- `/admin/ingredients` and `/admin/stock`: OWNER/MANAGER catalogue administration, stock balances and movement cards.
+- `/warehouse`: responsive inventory workspace for OWNER/MANAGER/STOREKEEPER; STOREKEEPER is read-only and enters through device PIN login.
+- OWNER selects only server-provided eligible branches. A successful branch exchange replaces the in-memory token and clears requests/cache by session epoch. Staff remain bound to their assigned branch; the client cannot select scope using arbitrary headers.
+- Catalogue is tenant-wide; balances, movement cards and opening receipts are branch-bound. Query keys include tenant, branch, actor and epoch. No late response from a previous context is applied.
+- Ingredient PATCH uses the exact GET ETag; stale/missing versions require reload. Code, base unit, units and supplier remain immutable in editing. Hiding preserves history; duplicate-name override requires explicit acknowledgement of the server warning.
+- RAW opening stock has review/confirm steps and a stable idempotency key. Unknown outcomes retain the same payload/key for explicit retry within the SPA; there is no automatic retry, offline queue or persistence across page reloads. Viewing stock creates no transaction.
+- XLSX export goes through the authenticated API client and includes all rows matching applied filters, rather than the visible page. Movement dates use the server branch timezone and half-open UTC bounds. Missing costs display an em dash; zero stays zero.
+
+Run `pnpm type-check`, `pnpm lint`, `pnpm test`, then `pnpm build`. Tests cover role routing, branch exchanges, late-response isolation, ETags, opening retries, binary errors, pagination, filters and dialog focus. Existing dashboard/POS/KDS sample data is outside this delivery. Receipt processing beyond approved opening stock, supplier CRUD, purchasing, accounting and OWNER OTP P2 remain outside scope.

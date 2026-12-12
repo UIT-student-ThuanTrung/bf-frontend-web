@@ -1977,6 +1977,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/branches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List eligible active branches in the authenticated tenant
+         * @description Tenant-profile only. OWNER sees active branches of the current owned tenant; MANAGER/STOREKEEPER sees only the assigned branch. No tenant/header override.
+         */
+        get: operations["Auth_branches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/switch-branch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Select an active branch of the current owned tenant
+         * @description OWNER only. Issues a branch-bound access token for 900 seconds; no refresh token, user assignment mutation or tenant switch. Foreign/inactive targets return generic 404.
+         */
+        post: operations["Auth_switchBranch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5301,6 +5341,56 @@ export interface components {
             /** Format: date-time */
             timestamp?: string;
         };
+        Auth_ApiResponseBranchContextList: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Auth_BranchContextList"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Auth_BranchContextList: {
+            /** Format: uuid */
+            tenantId?: string;
+            /** Format: uuid */
+            currentBranchId?: string | null;
+            branches?: components["schemas"]["Auth_BranchContextSummary"][];
+            canSwitch?: boolean;
+        };
+        Auth_BranchContextSummary: {
+            /** Format: uuid */
+            branchId?: string;
+            branchCode?: string;
+            name?: string;
+            timezone?: string;
+        };
+        Auth_SwitchBranchRequest: {
+            /** Format: uuid */
+            branchId: string;
+        };
+        Auth_ApiResponseBranchContextSelection: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Auth_BranchContextSelection"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Auth_BranchContextSelection: {
+            accessToken?: string;
+            tokenType?: string;
+            /** Format: int64 */
+            expiresIn?: number;
+            currentBranch?: components["schemas"]["Auth_BranchContextSummary"];
+        };
     };
     responses: never;
     parameters: never;
@@ -6418,6 +6508,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Tenant ingredients page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageIngredient"];
+                };
+            };
             /** @description Invalid input */
             400: {
                 headers: {
@@ -6603,6 +6702,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Opening stock receipt, including idempotent replay */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseReceipt"];
+                };
+            };
             /** @description Invalid input */
             400: {
                 headers: {
@@ -6688,6 +6796,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Ingredient with current ETag */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseIngredient"];
+                };
+            };
             /** @description Invalid input */
             400: {
                 headers: {
@@ -6779,6 +6896,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Updated ingredient with current ETag */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseIngredient"];
+                };
+            };
             /** @description Invalid input */
             400: {
                 headers: {
@@ -10549,6 +10675,126 @@ export interface operations {
             };
             /** @description Tenant is not ACTIVE */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access authority unavailable or admission deadline exceeded */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+        };
+    };
+    Auth_branches: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verified branch context */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponseBranchContextList"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access authority unavailable or admission deadline exceeded */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+        };
+    };
+    Auth_switchBranch: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Auth_SwitchBranchRequest"];
+            };
+        };
+        responses: {
+            /** @description Branch selected */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponseBranchContextSelection"];
+                };
+            };
+            /** @description Invalid branch request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Branch not available */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

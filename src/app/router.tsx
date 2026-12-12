@@ -22,6 +22,10 @@ const PlatformLayout = lazy(() => import("@/features/platform/PlatformLayout").t
 const TenantDirectoryPage = lazy(() => import("@/features/platform/pages/TenantDirectoryPage").then(m => ({ default: m.TenantDirectoryPage })));
 const TenantDetailPage = lazy(() => import("@/features/platform/pages/TenantDetailPage").then(m => ({ default: m.TenantDetailPage })));
 
+const AdminIngredientsPage = lazy(() => import("@/features/inventory/pages/InventoryPages").then(m => ({ default: m.AdminIngredientsPage })));
+const AdminStockPage = lazy(() => import("@/features/inventory/pages/InventoryPages").then(m => ({ default: m.AdminStockPage })));
+const WarehousePage = lazy(() => import("@/features/inventory/pages/InventoryPages").then(m => ({ default: m.WarehousePage })));
+
 function Loading() {
   return <div className="p-8 text-sm text-slate-500">Đang tải…</div>;
 }
@@ -37,6 +41,7 @@ const router = createBrowserRouter([
     { path: "tenants", element: <TenantDirectoryPage /> },
     { path: "tenants/:tenantId", element: <TenantDetailPage /> },
   ] },
+  { path: "/warehouse", element: <RequireRole area="warehouse"><WarehousePage /></RequireRole> },
   { path: "/register", element: <ComingSoonPage title="Đăng ký gian hàng" description="Luồng đăng ký chủ quán và khởi tạo gian hàng sẽ được bổ sung ở giai đoạn sau." /> },
   { path: "/device/setup", element: <DeviceSetupPage /> },
   { path: "/device/login", element: <DeviceLoginPage /> },
@@ -50,6 +55,8 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <Navigate to="dashboard" replace /> },
       { path: "dashboard", element: <AdminDashboardPage /> },
+      { path: "ingredients", element: <AdminIngredientsPage /> },
+      { path: "stock", element: <AdminStockPage /> },
       { path: "menu", element: <ComingSoonPage title="Thực đơn & Nhóm món" /> },
       { path: "recipes", element: <ComingSoonPage title="Định lượng (BOM)" /> },
       { path: "employees", element: <ComingSoonPage title="Nhân viên & Phân quyền" /> },

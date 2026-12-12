@@ -1,13 +1,13 @@
 import { decodeJwtClaims, InvalidTokenError, type JwtClaims } from "@/shared/auth/jwt";
-export interface Session { accessToken: string; claims: JwtClaims; refreshToken?: string; refreshExpiresAt?: number }
+export interface Session { tenantName?: string; accessToken: string; claims: JwtClaims; refreshToken?: string; refreshExpiresAt?: number }
 // Token/PIN không được persist. Query cache và business draft là hai loại dữ liệu riêng.
 let current: Session | null = null; let epoch = 0; let scope = new AbortController(); let notice = "";
 const listeners = new Set<() => void>(); const cleanup = new Set<() => void>();
 function notify() { listeners.forEach(fn => fn()); }
 function closeContext() { epoch++; scope.abort(); scope = new AbortController(); cleanup.forEach(fn => fn()); }
-export function startSession(accessToken: string, now = Date.now()): Session {
+export function startSession(accessToken: string, now = Date.now(), tenantName?: string): Session {
   const claims = decodeJwtClaims(accessToken); if (claims.expiresAt <= now) throw new InvalidTokenError("Token đã hết hạn");
-  closeContext(); current = { accessToken, claims }; notice = ""; notify(); return current;
+  closeContext(); current = { accessToken, claims, ...(tenantName ? { tenantName } : {}) }; notice = ""; notify(); return current;
 }
 export function startStaffSession(accessToken: string, refreshToken: string, refreshExpiresAt: string): Session {
   const deadline = Date.parse(refreshExpiresAt); const claims = decodeJwtClaims(accessToken);
@@ -41,4 +41,11 @@ export function ensureStaffFresh(refresh: (token: string) => Promise<RefreshResu
     } catch (error) { if (generation === epoch) { endSession(); setSessionNotice("Phiên nhân viên đã kết thúc. Vui lòng nhập PIN lại."); } throw error; }
   })().finally(() => { if (inFlight?.epoch === generation) inFlight = null; });
   inFlight = { epoch: generation, promise }; return promise;
+}
+
+export function applyOwnerBranchToken(accessToken: string, expected: { epoch: number; subject: string; tenantId: string; branchId: string }) {
+  if (expected.epoch !== epoch) throw new DOMException("Ngữ cảnh đã thay đổi", "AbortError");
+  const previous = current; const claims = decodeJwtClaims(accessToken);
+  if (!previous || previous.claims.role !== "OWNER" || previous.claims.subject !== expected.subject || previous.claims.tenantId !== expected.tenantId || claims.profile !== "tenant" || claims.role !== "OWNER" || claims.subject !== expected.subject || claims.tenantId !== expected.tenantId || claims.branchId !== expected.branchId || claims.expiresAt > Date.now() + 905000) throw new InvalidTokenError("Phiên chi nhánh không khớp lựa chọn.");
+  startSession(accessToken, Date.now(), previous.tenantName);
 }

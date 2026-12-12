@@ -1,7 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 export function Dialog({ title, children, onClose, busy = false }: { title: string; children: ReactNode; onClose: () => void; busy?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { const before = document.activeElement; const dialog = ref.current; dialog?.showModal(); return () => { dialog?.close(); if (before instanceof HTMLElement && before.isConnected) before.focus(); }; }, []);
+  useEffect(() => { const before = document.activeElement; const dialog = ref.current; const parent = dialog?.parentElement; dialog?.showModal(); return () => { dialog?.close(); if (before instanceof HTMLElement && before.isConnected) before.focus(); else if (parent?.isConnected) parent.querySelector<HTMLElement>("[data-dialog-return-focus]")?.focus(); }; }, []);
   function keyboard(event: KeyboardEvent<HTMLDialogElement>) {
     if (event.key !== "Tab") return;
     const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href],[tabindex="0"]')).filter(el => !el.closest("fieldset:disabled") && el.getClientRects().length > 0);

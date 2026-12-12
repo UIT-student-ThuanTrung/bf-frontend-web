@@ -22,7 +22,7 @@ describe("defaultRouteForRole", () => {
   });
 
   it("STOREKEEPER không được trỏ tới khu vực admin (tránh vòng lặp chuyển hướng)", () => {
-    expect(defaultRouteForRole("STOREKEEPER")).toBe("/");
+    expect(defaultRouteForRole("STOREKEEPER")).toBe("/warehouse");
   });
 });
 
