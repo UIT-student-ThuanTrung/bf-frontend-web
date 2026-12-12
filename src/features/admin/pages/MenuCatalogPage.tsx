@@ -38,27 +38,6 @@ const FNB_UNIT_SUGGESTIONS = [
   "Gram",
 ] as const;
 
-function nextSequenceCode(codes: string[], prefix: string, pad = 3): string {
-  const re = new RegExp(`^${prefix}-(\\d+)$`, "i");
-  let max = 0;
-  for (const c of codes) {
-    const m = c.match(re);
-    if (m) max = Math.max(max, Number(m[1]));
-  }
-  return `${prefix}-${String(max + 1).padStart(pad, "0")}`;
-}
-
-function toCodeSlug(input: string, prefix: string): string {
-  const normalized = input
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-zA-Z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .toUpperCase();
-  const base = normalized.length >= 2 ? normalized : `${prefix}-${Date.now().toString().slice(-4)}`;
-  return `${prefix}-${base}`.slice(0, 30);
-}
-
 /**
  * Figma WEB-01 & CRUD-01 — Quản lý Thực đơn, Danh mục & Biến thể (Catalog US-05), nối dữ liệu thật từ catalog-service.
  */
@@ -142,7 +121,7 @@ export function MenuCatalogPage() {
       }
       return createProduct({
         categoryId: formCatId,
-        productCode: formCode.trim(),
+        productCode: formCode.trim() || undefined,
         productName: formName.trim(),
         price,
         unit: formUnit.trim() || "Phần",
@@ -193,7 +172,7 @@ export function MenuCatalogPage() {
     }
     setPageError(null);
     setEditingProduct(null);
-    setFormCode(nextSequenceCode(products.map((p) => p.productCode), "SP", 3));
+    setFormCode("");
     setFormName("");
     setFormCatId(selectedCat !== "ALL" ? selectedCat : categories[0].id);
     setFormPrice("35000");
@@ -244,7 +223,6 @@ export function MenuCatalogPage() {
     e.preventDefault();
     if (!newCatName.trim()) return;
     createCategoryMut.mutate({
-      categoryCode: toCodeSlug(newCatName.trim(), "DM"),
       categoryName: newCatName.trim(),
       displayOrder: categories.length + 1,
     });
@@ -446,10 +424,12 @@ export function MenuCatalogPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input
                 id="prod-code"
-                label="Mã món (Tự động)"
+                label="Mã món"
+                placeholder="Mã tự động (hoặc nhập mã vạch / SKU riêng)"
                 value={formCode}
-                readOnly
-                className="bg-slate-100 text-slate-600 cursor-not-allowed"
+                onChange={(e) => setFormCode(e.target.value)}
+                readOnly={Boolean(editingProduct)}
+                className={editingProduct ? "bg-slate-100 text-slate-600 cursor-not-allowed" : undefined}
               />
               <Input
                 id="prod-name"

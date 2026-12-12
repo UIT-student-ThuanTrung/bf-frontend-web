@@ -32,7 +32,7 @@ export interface CategoryResponse {
 }
 
 export interface CreateCategoryRequest {
-  categoryCode: string;
+  categoryCode?: string;
   categoryName: string;
   description?: string;
   displayOrder?: number;
@@ -59,7 +59,7 @@ export interface ProductResponse {
 
 export interface CreateProductRequest {
   categoryId: string;
-  productCode: string;
+  productCode?: string;
   productName: string;
   price: number;
   unit: string;

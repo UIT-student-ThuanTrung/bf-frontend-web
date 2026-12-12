@@ -58,14 +58,14 @@ export interface TableQrResponse {
 }
 
 export interface CreateAreaRequest {
-  areaCode: string;
+  areaCode?: string;
   areaName: string;
   sortOrder?: number;
 }
 
 export interface CreateTableRequest {
   areaId: string;
-  tableCode: string;
+  tableCode?: string;
   tableName: string;
   capacity: number;
   posX?: number;

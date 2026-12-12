@@ -22,7 +22,7 @@ export interface PrepAreaResponse {
 }
 
 export interface CreatePrepAreaRequest {
-  areaCode: string;
+  areaCode?: string;
   areaName: string;
   printerName?: string;
   printerIp?: string;
