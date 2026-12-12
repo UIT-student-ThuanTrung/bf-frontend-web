@@ -113,7 +113,14 @@ export function RegisterPage() {
           password,
           tenantId: store.tenantId,
         });
-        startSession(loginRes.accessToken);
+        startSession(loginRes.accessToken, Date.now(), {
+          fullName: loginRes.user?.fullName ?? fullName.trim(),
+          email: loginRes.user?.email ?? email.trim(),
+          status: loginRes.user?.status ?? "ACTIVE",
+          tenantCode: loginRes.currentTenant?.tenantCode ?? store.tenantCode,
+          tenantName: loginRes.currentTenant?.tenantName ?? store.storeName,
+          availableTenants: loginRes.availableTenants,
+        });
         navigate("/admin/menu", { replace: true });
       } catch {
         navigate("/login", { replace: true });

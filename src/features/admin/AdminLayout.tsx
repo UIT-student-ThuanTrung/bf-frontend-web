@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from "react-router";
-import { LogOut } from "lucide-react";
+import { LogOut, UserCircle2 } from "lucide-react";
 import { useLogout } from "@/shared/auth/useLogout";
 import { useSession } from "@/shared/auth/useSession";
 import { useActiveBranch } from "@/shared/auth/branch-context";
@@ -12,7 +12,7 @@ const NAV_ITEMS = [
   { to: "/admin/tables", label: "Sơ đồ bàn" },
   { to: "/admin/printers", label: "Máy in" },
   { to: "/admin/kitchen-stations", label: "Trạm KDS" },
-  { to: "/admin/employees", label: "Thanh toán & Nhân sự" },
+  { to: "/admin/employees", label: "Nhân viên & VietQR" },
   { to: "/admin/orders", label: "Đơn hàng" },
   { to: "/admin/vietqr-reconciliation", label: "Đối soát VietQR" },
   { to: "/admin/ai-ocr", label: "AI Bill OCR" },
@@ -71,9 +71,19 @@ export function AdminLayout() {
           )}
 
           {role && (
-            <span className="text-xs font-semibold text-white/95 whitespace-nowrap">
-              {ROLE_LABELS[role]} ({role})
-            </span>
+            <NavLink
+              to="/admin/profile"
+              className={({ isActive }) =>
+                cn(
+                  "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap",
+                  isActive ? "bg-white text-[var(--color-bg-primary,#0070f4)]" : "bg-white/15 hover:bg-white/25 text-white",
+                )
+              }
+              title="Xem hồ sơ tài khoản đang đăng nhập"
+            >
+              <UserCircle2 className="w-4 h-4" />
+              {session?.profile?.fullName || ROLE_LABELS[role]}
+            </NavLink>
           )}
 
           <button

@@ -1,10 +1,31 @@
 import { apiClient } from "@/shared/api/client";
 import type { UserRole } from "@/shared/auth/roles";
 
+export interface UserSummaryResponse {
+  id: string;
+  email: string;
+  fullName: string;
+  roleCode: string;
+  status: string;
+}
+
+export interface TenantSummaryResponse {
+  id: string;
+  tenantCode: string;
+  tenantName: string;
+  status: string;
+}
+
 export interface AccessTokenResponse {
   accessToken: string;
   tokenType?: string;
   expiresIn?: number;
+}
+
+export interface OwnerLoginResponse extends AccessTokenResponse {
+  user?: UserSummaryResponse;
+  currentTenant?: TenantSummaryResponse;
+  availableTenants?: TenantSummaryResponse[];
 }
 
 export interface OwnerLoginRequest {
@@ -135,8 +156,8 @@ export interface VietQrVerificationResponse {
   expiresAt?: string;
 }
 
-export function loginOwner(body: OwnerLoginRequest): Promise<AccessTokenResponse> {
-  return apiClient<AccessTokenResponse>("/api/v1/auth/login", { method: "POST", body, skipAuth: true });
+export function loginOwner(body: OwnerLoginRequest): Promise<OwnerLoginResponse> {
+  return apiClient<OwnerLoginResponse>("/api/v1/auth/login", { method: "POST", body, skipAuth: true });
 }
 
 export function registerAccount(body: RegisterAccountRequest): Promise<RegisterAccountResponse> {

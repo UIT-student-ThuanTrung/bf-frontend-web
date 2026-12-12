@@ -42,6 +42,7 @@ export function PaymentAndStaffPage() {
   const { branchId: ctxBranchId } = useActiveBranch();
   const defaultBranchId = ctxBranchId || session?.claims.branchId || "";
 
+  const [activeTab, setActiveTab] = useState<"staff" | "vietqr">("staff");
   const [targetBranchId, setTargetBranchId] = useState(defaultBranchId);
   const [cashEnabled, setCashEnabled] = useState(true);
   const [vietQrEnabled, setVietQrEnabled] = useState(false);
@@ -192,7 +193,33 @@ export function PaymentAndStaffPage() {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+        <button
+          type="button"
+          onClick={() => setActiveTab("staff")}
+          className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
+            activeTab === "staff"
+              ? "bg-[var(--color-bg-primary,#0070f4)] text-white"
+              : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
+          }`}
+        >
+          Tạo &amp; Quản lý Nhân viên (US-02)
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("vietqr")}
+          className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
+            activeTab === "vietqr"
+              ? "bg-[var(--color-bg-primary,#0070f4)] text-white"
+              : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
+          }`}
+        >
+          Cấu hình Thanh toán VietQR (US-38)
+        </button>
+      </div>
+
       {/* US-38: VietQR Payment Settings */}
+      {activeTab === "vietqr" && (
       <form
         onSubmit={handleSavePaymentConfig}
         className="bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-6 space-y-4"
@@ -315,8 +342,10 @@ export function PaymentAndStaffPage() {
           </Button>
         </div>
       </form>
+      )}
 
       {/* US-02: Staff Management */}
+      {activeTab === "staff" && (
       <div className="bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -384,6 +413,7 @@ export function PaymentAndStaffPage() {
           </div>
         )}
       </div>
+      )}
 
       {/* Create Staff Modal */}
       {showCreateModal && (

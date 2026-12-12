@@ -25,7 +25,14 @@ export function OwnerLoginPage() {
   const mutation = useMutation({
     mutationFn: (credentials: OwnerLoginRequest) => loginOwner(credentials),
     onSuccess: (data) => {
-      const active = startSession(data.accessToken);
+      const active = startSession(data.accessToken, Date.now(), {
+        fullName: data.user?.fullName,
+        email: data.user?.email ?? email.trim(),
+        status: data.user?.status,
+        tenantCode: data.currentTenant?.tenantCode,
+        tenantName: data.currentTenant?.tenantName,
+        availableTenants: data.availableTenants,
+      });
       navigate(from ?? defaultRouteForRole(active.claims.role), { replace: true });
     },
     onError: () => setPassword(""),

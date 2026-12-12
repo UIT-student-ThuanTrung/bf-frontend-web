@@ -39,6 +39,9 @@ const VietQrReconciliationPage = lazy(() =>
 const AiBillOcrPage = lazy(() =>
   import("@/features/admin/pages/AiBillOcrPage").then((m) => ({ default: m.AiBillOcrPage })),
 );
+const AccountProfilePage = lazy(() =>
+  import("@/features/admin/pages/AccountProfilePage").then((m) => ({ default: m.AccountProfilePage })),
+);
 
 const PosLayout = lazy(() => import("@/features/pos/PosLayout").then((m) => ({ default: m.PosLayout })));
 const PosTablesPage = lazy(() => import("@/features/pos/pages/TablesPage").then((m) => ({ default: m.TablesPage })));
@@ -80,6 +83,7 @@ const router = createBrowserRouter([
       { path: "orders", element: <OrdersRefundPage /> },
       { path: "vietqr-reconciliation", element: <VietQrReconciliationPage /> },
       { path: "ai-ocr", element: <AiBillOcrPage /> },
+      { path: "profile", element: <AccountProfilePage /> },
     ],
   },
   {

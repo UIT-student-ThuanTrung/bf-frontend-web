@@ -1,8 +1,26 @@
 import { decodeJwtClaims, InvalidTokenError, type JwtClaims } from "@/shared/auth/jwt";
 
+export interface SessionTenantSummary {
+  id: string;
+  tenantCode: string;
+  tenantName: string;
+  status: string;
+}
+
+export interface SessionProfile {
+  fullName?: string;
+  email?: string;
+  username?: string;
+  status?: string;
+  tenantCode?: string;
+  tenantName?: string;
+  availableTenants?: SessionTenantSummary[];
+}
+
 export interface Session {
   accessToken: string;
   claims: JwtClaims;
+  profile?: SessionProfile;
 }
 
 /**
@@ -16,12 +34,16 @@ function notify(): void {
   listeners.forEach((listener) => listener());
 }
 
-export function startSession(accessToken: string, now: number = Date.now()): Session {
+export function startSession(
+  accessToken: string,
+  now: number = Date.now(),
+  profile?: SessionProfile,
+): Session {
   const claims = decodeJwtClaims(accessToken);
   if (claims.expiresAt <= now) {
     throw new InvalidTokenError("Token đã hết hạn");
   }
-  current = { accessToken, claims };
+  current = { accessToken, claims, profile };
   notify();
   return current;
 }
