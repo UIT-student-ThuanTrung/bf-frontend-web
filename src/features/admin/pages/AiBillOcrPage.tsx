@@ -1,5 +1,5 @@
-import { useState, type ChangeEvent } from "react";
-import { CheckCircle2, FileImage, Sparkles, Upload } from "lucide-react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { Camera, CheckCircle2, FileImage, Sparkles, Upload, X } from "lucide-react";
 import {
   extractBillOcr,
   recordBillOcrReview,
@@ -12,27 +12,100 @@ import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 
 /**
- * Figma INV-01 — AI Bill OCR (Gemini), nối trực tiếp ai-service (/api/v1/ai/bill-ocr & /api/v1/ai/bill-ocr/review).
+ * Figma INV-01 — AI Bill OCR (Gemini), hỗ trợ tải ảnh & quét trực tiếp bằng Camera,
+ * nối trực tiếp ai-service (/api/v1/ai/bill-ocr & /api/v1/ai/bill-ocr/review).
  */
 export function AiBillOcrPage() {
   const [bill, setBill] = useState<BillOcrResponse | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [correctedCount, setCorrectedCount] = useState(0);
   const [scanning, setScanning] = useState(false);
   const [submittingReview, setSubmittingReview] = useState(false);
   const [reviewSuccess, setReviewSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Camera modal state
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
   const lines = bill?.lines ?? [];
   const totalAmount =
     bill?.totalAmount ??
     lines.reduce((sum, l) => sum + (Number(l.quantity) || 0) * (Number(l.unitPrice ?? l.inferredUnitPrice) || 0), 0);
 
-  async function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  function stopCameraStream() {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+  }
+
+  useEffect(() => {
+    return () => {
+      stopCameraStream();
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  useEffect(() => {
+    if (!cameraOpen) {
+      stopCameraStream();
+      return;
+    }
+
+    let cancelled = false;
+    setCameraError(null);
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError("Trình duyệt hiện tại không hỗ trợ mở camera trực tiếp. Hãy dùng nút Tải ảnh hóa đơn.");
+      return;
+    }
+
+    void navigator.mediaDevices
+      .getUserMedia({
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 960 } },
+        audio: false,
+      })
+      .then((stream) => {
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCameraError("Không thể truy cập Camera. Vui lòng cấp quyền Camera cho trình duyệt hoặc kiểm tra thiết bị.");
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      stopCameraStream();
+    };
+  }, [cameraOpen]);
+
+  async function processBillFile(file: File) {
     setError(null);
     setReviewSuccess(false);
     setCorrectedCount(0);
+    if (file.type.startsWith("image/")) {
+      setPreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return URL.createObjectURL(file);
+      });
+    } else {
+      setPreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
+    }
+
     setScanning(true);
     try {
       const res = await extractBillOcr(file);
@@ -41,12 +114,41 @@ export function AiBillOcrPage() {
       setError(
         err instanceof ApiError
           ? err.message
-          : "Không thể gọi AI Bill OCR (POST /api/v1/ai/bill-ocr). Kiểm tra ai-service hoặc quyền Pilot.",
+          : "Không thể quét hóa đơn. Vui lòng kiểm tra kết nối dịch vụ AI OCR hoặc quyền sử dụng.",
       );
     } finally {
       setScanning(false);
-      e.target.value = "";
     }
+  }
+
+  async function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    await processBillFile(file);
+  }
+
+  function handleCaptureAndScan() {
+    const video = videoRef.current;
+    if (!video || video.videoWidth === 0 || video.videoHeight === 0) return;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) return;
+        const capturedFile = new File([blob], `bill-scan-${Date.now()}.jpg`, { type: "image/jpeg" });
+        setCameraOpen(false);
+        void processBillFile(capturedFile);
+      },
+      "image/jpeg",
+      0.9,
+    );
   }
 
   function updateLine(idx: number, patch: Partial<BillOcrLineResponse>) {
@@ -72,7 +174,7 @@ export function AiBillOcrPage() {
       });
       setReviewSuccess(true);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Không thể gửi kết quả duyệt OCR (/api/v1/ai/bill-ocr/review).");
+      setError(err instanceof ApiError ? err.message : "Không thể gửi kết quả duyệt hóa đơn OCR.");
     } finally {
       setSubmittingReview(false);
     }
@@ -87,15 +189,28 @@ export function AiBillOcrPage() {
             AI Quét Hóa đơn Nhập hàng (Gemini Bill OCR)
           </h1>
           <p className="text-sm text-slate-600">
-            Tự động trích xuất dòng hàng từ ảnh hóa đơn nhập kho và đối chiếu trước khi duyệt
+            Chụp trực tiếp hóa đơn bằng Camera hoặc tải ảnh lên để AI tự động trích xuất dòng hàng nhập kho
           </p>
         </div>
 
-        <label className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-[var(--radius-md,8px)] bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 cursor-pointer">
-          <Upload className="w-4 h-4" />
-          {scanning ? "Đang quét Gemini..." : "Tải ảnh hóa đơn mới"}
-          <input type="file" accept="image/*,.pdf" className="hidden" onChange={(e) => void handleFileChange(e)} />
-        </label>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button onClick={() => setCameraOpen(true)} disabled={scanning}>
+            <Camera className="w-4 h-4" />
+            Quét bằng Camera
+          </Button>
+
+          <label className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-[var(--radius-md,8px)] bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 cursor-pointer">
+            <Upload className="w-4 h-4" />
+            {scanning ? "Đang quét Gemini..." : "Tải ảnh hóa đơn"}
+            <input
+              type="file"
+              accept="image/*,.pdf"
+              capture="environment"
+              className="hidden"
+              onChange={(e) => void handleFileChange(e)}
+            />
+          </label>
+        </div>
       </div>
 
       {error && <p className="text-xs text-red-600 bg-red-50 px-4 py-2.5 rounded-lg border border-red-200">{error}</p>}
@@ -103,35 +218,55 @@ export function AiBillOcrPage() {
       {reviewSuccess && (
         <div className="bg-emerald-50 border border-emerald-300 rounded-xl px-4 py-3 flex items-center gap-2 text-sm text-emerald-900">
           <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-          Đã ghi nhận kết quả duyệt hóa đơn OCR (<code>{correctedCount}</code> trường đã chỉnh sửa) lên <code>ai-service</code>!
+          Đã ghi nhận kết quả duyệt hóa đơn OCR ({correctedCount} trường đã chỉnh sửa) thành công!
         </div>
       )}
 
       {!bill ? (
-        <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-12 text-center space-y-2">
-          <p className="text-sm font-semibold text-slate-700">Chưa có hóa đơn nào được tải lên</p>
+        <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-12 text-center space-y-3">
+          {previewUrl && (
+            <img
+              src={previewUrl}
+              alt="Ảnh hóa đơn đang quét"
+              className="mx-auto max-h-60 rounded-xl border border-slate-200 object-contain"
+            />
+          )}
+          <p className="text-sm font-semibold text-slate-700">
+            {scanning ? "Đang phân tích hóa đơn bằng Gemini AI..." : "Chưa có hóa đơn nào được quét"}
+          </p>
           <p className="text-xs text-slate-500">
-            Bấm &ldquo;Tải ảnh hóa đơn mới&rdquo; ở góc trên để AI trích xuất thông tin hóa đơn nhập hàng.
+            Bấm &ldquo;Quét bằng Camera&rdquo; để chụp trực tiếp hoặc &ldquo;Tải ảnh hóa đơn&rdquo; từ máy.
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Left: Extracted Summary */}
+          {/* Left: Captured Image & Extracted Summary */}
           <div className="lg:col-span-4 bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
-                <FileImage className="w-4 h-4 text-slate-500" /> Thông tin hóa đơn
+                <FileImage className="w-4 h-4 text-slate-500" /> Ảnh &amp; Thông tin hóa đơn
               </h2>
               <Badge status={bill.mathValid ? "success" : "warning"}>
                 {bill.mathValid ? "Khớp tổng tiền" : "Cần kiểm tra lại"}
               </Badge>
             </div>
 
+            {previewUrl && (
+              <img
+                src={previewUrl}
+                alt="Ảnh hóa đơn gốc"
+                className="w-full max-h-64 rounded-xl border border-slate-200 object-contain bg-slate-50"
+              />
+            )}
+
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs space-y-2 text-slate-700">
               <p className="font-bold text-sm text-slate-900">{bill.supplierName ?? "Không rõ nhà cung cấp"}</p>
-              <p>Số hóa đơn: <strong>{bill.invoiceNumber ?? "—"}</strong></p>
-              <p>Ngày: <strong>{bill.invoiceDate ?? "—"}</strong></p>
-              {bill.model && <p>Model: <code className="font-mono">{bill.model}</code></p>}
+              <p>
+                Số hóa đơn: <strong>{bill.invoiceNumber ?? "—"}</strong>
+              </p>
+              <p>
+                Ngày: <strong>{bill.invoiceDate ?? "—"}</strong>
+              </p>
               <div className="pt-2 border-t border-slate-200 flex justify-between font-bold text-slate-900 text-sm">
                 <span>TỔNG CỘNG</span>
                 <span>{formatVnd(Number(totalAmount) || 0)}</span>
@@ -208,6 +343,55 @@ export function AiBillOcrPage() {
               <Button onClick={() => void handleRecordReview()} disabled={submittingReview}>
                 {submittingReview ? "Đang gửi..." : "Xác nhận duyệt hóa đơn OCR"}
               </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Live Camera Scan Modal */}
+      {cameraOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-2xl bg-white rounded-2xl overflow-hidden shadow-2xl">
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+              <h3 className="text-base font-semibold text-slate-900 flex items-center gap-2">
+                <Camera className="w-4 h-4 text-[var(--color-bg-primary,#0070f4)]" />
+                Quét hóa đơn bằng Camera
+              </h3>
+              <button
+                type="button"
+                onClick={() => setCameraOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600"
+                aria-label="Đóng camera"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              {cameraError ? (
+                <div className="p-6 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700 text-center">
+                  {cameraError}
+                </div>
+              ) : (
+                <div className="relative rounded-xl overflow-hidden bg-slate-900 aspect-video flex items-center justify-center">
+                  <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
+                  <div className="pointer-events-none absolute inset-6 border-2 border-dashed border-white/75 rounded-lg" />
+                  <span className="pointer-events-none absolute bottom-3 px-3 py-1 rounded-full bg-slate-950/60 text-white text-xs">
+                    Đặt hóa đơn ngay ngắn bên trong khung nét đứt
+                  </span>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2.5">
+                <Button variant="secondary" onClick={() => setCameraOpen(false)}>
+                  Hủy
+                </Button>
+                {!cameraError && (
+                  <Button onClick={handleCaptureAndScan}>
+                    <Camera className="w-4 h-4" /> Chụp &amp; Quét OCR
+                  </Button>
+                )}
+              </div>
             </div>
           </div>
         </div>
