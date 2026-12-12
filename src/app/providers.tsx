@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { setUnauthorizedHandler } from "@/shared/api/client";
+import { bootstrapSession, setUnauthorizedHandler } from "@/shared/api/client";
 import { endSession } from "@/shared/auth/session";
 
 export function AppProviders({ children }: { children: ReactNode }) {
@@ -17,9 +17,11 @@ export function AppProviders({ children }: { children: ReactNode }) {
       }),
   );
 
-  // Khi API trả 401 với token đang dùng, xóa phiên. Các route được bảo vệ sẽ tự chuyển về màn hình đăng nhập.
+  // Khi API trả 401 sau khi refresh thất bại, xóa phiên để chuyển về màn hình đăng nhập.
+  // Khi tải lại trang (F5), thử khôi phục phiên âm thầm bằng HttpOnly Refresh Cookie.
   useEffect(() => {
     setUnauthorizedHandler(() => endSession());
+    void bootstrapSession();
     return () => setUnauthorizedHandler(null);
   }, []);
 

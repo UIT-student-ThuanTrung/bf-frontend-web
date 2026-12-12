@@ -1,5 +1,7 @@
 import { env } from "@/shared/config/env";
 import {
+  beginSessionBootstrap,
+  finishSessionBootstrap,
   getAccessToken,
   getRefreshToken,
   getSessionSnapshot,
@@ -51,43 +53,70 @@ interface RefreshPayload {
   accessToken?: string;
   refreshToken?: string | null;
   refreshExpiresAt?: string | null;
+  fullName?: string;
+  username?: string;
+  status?: string;
 }
 
-async function performTokenRefresh(): Promise<string | null> {
+async function performTokenRefresh(allowCookieOnly: boolean): Promise<string | null> {
   const refreshToken = getRefreshToken();
-  if (!refreshToken) return null;
+  if (!refreshToken && !allowCookieOnly) return null;
 
   try {
     const response = await fetch(buildUrl("/api/v1/auth/refresh"), {
       method: "POST",
+      credentials: "include",
       headers: {
         Accept: "application/json",
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ refreshToken }),
+      body: JSON.stringify(refreshToken ? { refreshToken } : {}),
     });
     if (!response.ok) return null;
     const raw: unknown = await response.json();
     const payload = (isEnvelope(raw) ? raw.data : raw) as RefreshPayload | null;
     if (!payload?.accessToken) return null;
 
-    const updated = updateSessionTokens(payload.accessToken, {
-      refreshToken: payload.refreshToken,
-      refreshExpiresAt: payload.refreshExpiresAt,
-    });
+    const updated = updateSessionTokens(
+      payload.accessToken,
+      {
+        refreshToken: payload.refreshToken,
+        refreshExpiresAt: payload.refreshExpiresAt,
+      },
+      Date.now(),
+      {
+        fullName: payload.fullName,
+        username: payload.username,
+        status: payload.status,
+      },
+    );
     return updated.accessToken;
   } catch {
     return null;
   }
 }
 
-function refreshAccessToken(): Promise<string | null> {
+function refreshAccessToken(allowCookieOnly = true): Promise<string | null> {
   if (!inflightRefresh) {
-    inflightRefresh = performTokenRefresh().finally(() => {
+    inflightRefresh = performTokenRefresh(allowCookieOnly).finally(() => {
       inflightRefresh = null;
     });
   }
   return inflightRefresh;
+}
+
+/**
+ * Khôi phục phiên đăng nhập từ HttpOnly Refresh Cookie khi người dùng tải lại trang (F5).
+ */
+export async function bootstrapSession(): Promise<boolean> {
+  if (getSessionSnapshot() !== null) return true;
+  beginSessionBootstrap();
+  try {
+    const accessToken = await refreshAccessToken(true);
+    return Boolean(accessToken);
+  } finally {
+    finishSessionBootstrap();
+  }
 }
 
 function buildUrl(endpoint: string, params?: RequestOptions["params"]): string {
@@ -154,6 +183,7 @@ export async function apiClient<T>(endpoint: string, options: RequestOptions = {
 
     return fetch(buildUrl(endpoint, params), {
       ...init,
+      credentials: "include",
       headers: requestHeaders,
       body: serializedBody,
     });
