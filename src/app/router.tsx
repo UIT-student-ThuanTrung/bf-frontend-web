@@ -47,6 +47,9 @@ const PosLayout = lazy(() => import("@/features/pos/PosLayout").then((m) => ({ d
 const PosTablesPage = lazy(() => import("@/features/pos/pages/TablesPage").then((m) => ({ default: m.TablesPage })));
 const KdsLayout = lazy(() => import("@/features/kds/KdsLayout").then((m) => ({ default: m.KdsLayout })));
 const KitchenPage = lazy(() => import("@/features/kds/pages/KitchenPage").then((m) => ({ default: m.KitchenPage })));
+const PlatformPortalPage = lazy(() =>
+  import("@/features/platform/pages/PlatformPortalPage").then((m) => ({ default: m.PlatformPortalPage })),
+);
 
 function Loading() {
   return <div className="p-8 text-sm text-slate-500">Đang tải…</div>;
@@ -59,6 +62,7 @@ const router = createBrowserRouter([
   { path: "/forgot-password", element: <ResetPasswordAndBranchPage /> },
   { path: "/device/setup", element: <DeviceSetupPage /> },
   { path: "/device/login", element: <DeviceLoginPage /> },
+  { path: "/platform", element: <PlatformPortalPage /> },
   {
     path: "/admin",
     element: (

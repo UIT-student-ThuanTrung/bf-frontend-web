@@ -125,7 +125,16 @@ export function OwnerLoginPage() {
             </button>
           </form>
 
-          <div className="mt-6 border-t border-slate-200 pt-4 text-xs text-slate-500 text-center">
+          <div className="mt-5 flex items-center justify-between text-xs">
+            <Link to="/forgot-password" className="font-medium text-indigo-600 hover:underline">
+              Quên mật khẩu?
+            </Link>
+            <Link to="/register" className="font-medium text-indigo-600 hover:underline">
+              Đăng ký gian hàng mới
+            </Link>
+          </div>
+
+          <div className="mt-4 border-t border-slate-200 pt-4 text-xs text-slate-500 text-center">
             Phiên đăng nhập chỉ lưu trong bộ nhớ trình duyệt. Tải lại trang sẽ yêu cầu đăng nhập lại.
           </div>
         </div>

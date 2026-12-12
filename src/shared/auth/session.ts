@@ -21,6 +21,8 @@ export interface Session {
   accessToken: string;
   claims: JwtClaims;
   profile?: SessionProfile;
+  refreshToken?: string;
+  refreshExpiresAt?: string;
 }
 
 /**
@@ -38,12 +40,19 @@ export function startSession(
   accessToken: string,
   now: number = Date.now(),
   profile?: SessionProfile,
+  refresh?: { refreshToken?: string | null; refreshExpiresAt?: string | null },
 ): Session {
   const claims = decodeJwtClaims(accessToken);
   if (claims.expiresAt <= now) {
     throw new InvalidTokenError("Token đã hết hạn");
   }
-  current = { accessToken, claims, profile };
+  current = {
+    accessToken,
+    claims,
+    profile,
+    refreshToken: refresh?.refreshToken ?? undefined,
+    refreshExpiresAt: refresh?.refreshExpiresAt ?? undefined,
+  };
   notify();
   return current;
 }

@@ -85,6 +85,44 @@ export interface StaffLoginResponse extends AccessTokenResponse {
   fullName: string;
   roleCode: string;
   status: string;
+  refreshToken?: string | null;
+  refreshExpiresAt?: string | null;
+}
+
+export interface ValidateResetTokenResponse {
+  valid: boolean;
+  message: string;
+}
+
+export interface PinEnrollmentRequest {
+  currentCredential: string;
+  newPin: string;
+}
+
+export interface PlatformLoginResponse {
+  mfaRequired: boolean;
+  setupRequired: boolean;
+  tempToken: string;
+  message: string;
+}
+
+export interface PlatformTenantSummary {
+  id: string;
+  tenantCode: string;
+  tenantName: string;
+  status: string;
+  subscriptionPlan?: string;
+  ownerEmail?: string;
+  createdAt?: string;
+}
+
+export interface PlatformAuditLogItem {
+  id: string;
+  action: string;
+  actorEmail?: string;
+  targetTenantId?: string;
+  detail?: string;
+  createdAt?: string;
 }
 
 export interface TenantInfoResponse {
@@ -198,8 +236,54 @@ export function forgotPassword(email: string): Promise<void> {
   return apiClient<void>("/api/v1/auth/forgot-password", { method: "POST", body: { email }, skipAuth: true });
 }
 
+export function validateResetToken(token: string): Promise<ValidateResetTokenResponse> {
+  return apiClient<ValidateResetTokenResponse>("/api/v1/auth/reset-password/validate", {
+    params: { token },
+    skipAuth: true,
+  });
+}
+
 export function resetPassword(body: ResetPasswordRequest): Promise<void> {
   return apiClient<void>("/api/v1/auth/reset-password", { method: "POST", body, skipAuth: true });
+}
+
+export function refreshStaffSession(refreshToken: string): Promise<StaffLoginResponse> {
+  return apiClient<StaffLoginResponse>("/api/v1/auth/staffs/refresh", {
+    method: "POST",
+    body: { refreshToken },
+    skipAuth: true,
+  });
+}
+
+export function enrollReceiptApprovalPin(body: PinEnrollmentRequest): Promise<void> {
+  return apiClient<void>("/api/v1/auth/receipt-approvals/pin", { method: "PUT", body });
+}
+
+export function platformLogin(body: { usernameOrEmail: string; password: string }): Promise<PlatformLoginResponse> {
+  return apiClient<PlatformLoginResponse>("/api/v1/platform/auth/login", { method: "POST", body, skipAuth: true });
+}
+
+export function platformVerify2Fa(body: { tempToken: string; code: string }): Promise<AccessTokenResponse> {
+  return apiClient<AccessTokenResponse>("/api/v1/platform/auth/verify-2fa", { method: "POST", body, skipAuth: true });
+}
+
+export function listPlatformTenants(): Promise<{ content?: PlatformTenantSummary[] }> {
+  return apiClient("/api/v1/platform/tenants");
+}
+
+export function updatePlatformTenantStatus(
+  tenantId: string,
+  status: "ACTIVE" | "SUSPENDED" | "LOCKED",
+  reason: string,
+): Promise<unknown> {
+  return apiClient(`/api/v1/platform/tenants/${tenantId}/status`, {
+    method: "PUT",
+    body: { status, reason },
+  });
+}
+
+export function listPlatformAuditLogs(): Promise<{ content?: PlatformAuditLogItem[] }> {
+  return apiClient("/api/v1/platform/audit-logs");
 }
 
 export function switchTenant(tenantId: string): Promise<AccessTokenResponse> {

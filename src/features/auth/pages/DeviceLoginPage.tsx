@@ -26,7 +26,21 @@ export function DeviceLoginPage() {
     mutationFn: (credentials: StaffCredentials) =>
       loginStaff(credentials.tenantId, { username: credentials.username, pin: credentials.pin }),
     onSuccess: (data) => {
-      const active = startSession(data.accessToken);
+      const active = startSession(
+        data.accessToken,
+        Date.now(),
+        {
+          fullName: data.fullName,
+          username: data.username,
+          status: data.status,
+          tenantName: device?.tenantName,
+          tenantCode: device?.tenantCode,
+        },
+        {
+          refreshToken: data.refreshToken,
+          refreshExpiresAt: data.refreshExpiresAt,
+        },
+      );
       navigate(defaultRouteForRole(active.claims.role), { replace: true });
     },
     // PIN không được giữ lại sau khi gửi (xem .agent/rules/40-security).
