@@ -22,3 +22,9 @@ Deferred dependencies remain: staff identity lookup for early PIN unlock; author
 UC-03 E4 requires a separately scoped durable tenant/actor business-draft ownership/persistence/replay design. Current remote query-cache teardown does not establish E4 and must not erase unsynchronized business data. Existing POS business state is still mock/component-local; no new offline store or replay policy was introduced.
 
 US-58 support implementation is grant/history/revoke only; delegated data-access draft remains unapproved. US-19 whole story and remaining US/UC acceptance are PARTIAL. Actual Backend smoke depends on an available isolated runtime; mocked browser/unit fixtures are not live Backend evidence.
+
+## Batch4 C-02 — Receipt approval request schema collision — 12/12/2026
+
+Status: LOCAL_CORRECTION_VERIFIED / INTEGRATION_PENDING. Owner approved the bounded local correction in this task. Runtime and canonical POST /api/v1/auth/receipt-approvals previously referenced the unrelated internal access-verify Request schema. Actual public receipt approval still accepted its six-field body.
+
+Backend 0b637705fd5d7235953f3e1aaa249656b4ac3ebb gives the public request its own ReceiptApprovalRequest schema and extends the existing live OpenAPI regression. Docs 2d39106327e70f67daf866ffc841d5672edc86da updates only Auth/Gateway request metadata plus CHANGELOG. Generated types here use this corrected local commit; no manual generated edit or shadow DTO. Backend behavior/status/payload/security policy remain unchanged. Published Docs/main is not yet corrected. Publication/integration requires a later owner gate; no push, merge or deploy is authorized here.
