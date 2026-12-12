@@ -79,7 +79,7 @@ export function KitchenStationsPage() {
             Cấu hình Khu vực Chế biến &amp; Định tuyến Món Bếp/Bar (US-39)
           </h1>
           <p className="text-sm text-slate-600">
-            API: <code>GET/POST/DELETE /api/v1/kitchen/prep-areas</code> (QĐ-11)
+            Tách phiếu đa khu vực, ánh xạ nhóm món và phân công nhân viên theo từng trạm bếp/bar
           </p>
         </div>
         <Button onClick={() => setShowModal(true)}>+ Thêm trạm chế biến</Button>

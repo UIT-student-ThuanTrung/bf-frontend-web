@@ -87,7 +87,7 @@ export function AiBillOcrPage() {
             AI Quét Hóa đơn Nhập hàng (Gemini Bill OCR)
           </h1>
           <p className="text-sm text-slate-600">
-            API: <code>POST /api/v1/ai/bill-ocr</code> &amp; <code>POST /api/v1/ai/bill-ocr/review</code>
+            Tự động trích xuất dòng hàng từ ảnh hóa đơn nhập kho và đối chiếu trước khi duyệt
           </p>
         </div>
 
@@ -111,7 +111,7 @@ export function AiBillOcrPage() {
         <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-12 text-center space-y-2">
           <p className="text-sm font-semibold text-slate-700">Chưa có hóa đơn nào được tải lên</p>
           <p className="text-xs text-slate-500">
-            Bấm &ldquo;Tải ảnh hóa đơn mới&rdquo; ở góc trên để gửi ảnh lên <code>POST /api/v1/ai/bill-ocr</code>.
+            Bấm &ldquo;Tải ảnh hóa đơn mới&rdquo; ở góc trên để AI trích xuất thông tin hóa đơn nhập hàng.
           </p>
         </div>
       ) : (

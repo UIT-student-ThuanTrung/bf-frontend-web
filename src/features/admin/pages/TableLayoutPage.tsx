@@ -146,8 +146,7 @@ export function TableLayoutPage() {
                 Sơ đồ Bố trí Bàn {activeArea ? `— ${activeArea.areaName} (${areaTables.length} bàn)` : "(Chưa có khu vực)"}
               </h2>
               <p className="text-xs text-slate-500">
-                API: <code>GET /api/v1/tables/overview</code> • <code>POST /api/v1/areas</code> •{" "}
-                <code>POST /api/v1/tables</code>
+                Quản lý khu vực phục vụ, sơ đồ bàn ăn và mã QR đặt món từng bàn
               </p>
             </div>
             <div className="flex gap-2">
@@ -271,7 +270,7 @@ export function TableLayoutPage() {
 
               <div className="flex flex-col gap-2">
                 <Button variant="secondary" onClick={() => void qrQuery.refetch()} className="w-full">
-                  <RefreshCw className="w-4 h-4" /> Tải mã QR (GET /tables/&#123;id&#125;/qr)
+                  <RefreshCw className="w-4 h-4" /> Tải lại mã QR bàn
                 </Button>
                 <Button variant="ghost" onClick={() => window.print()} className="w-full">
                   In tem QR dán bàn
@@ -296,7 +295,7 @@ export function TableLayoutPage() {
       {showAreaModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
           <form onSubmit={handleAddArea} className="w-full max-w-sm bg-white rounded-2xl p-6 space-y-4 shadow-xl">
-            <h3 className="text-base font-semibold text-slate-900">Thêm khu vực mới (POST /api/v1/areas)</h3>
+            <h3 className="text-base font-semibold text-slate-900">Thêm khu vực mới</h3>
             <Input
               id="area-name"
               label="Tên khu vực"

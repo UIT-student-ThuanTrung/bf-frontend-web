@@ -155,7 +155,7 @@ export function PrintersPage() {
               Cấu hình Máy in {branch?.branchName ?? "Cửa hàng"} &amp; Auto Failover (US-31)
             </h2>
             <p className="text-xs text-slate-500">
-              API: <code>GET/POST/DELETE /api/v1/print/printers</code> • <code>POST /api/v1/print/printers/&#123;id&#125;/test</code>
+              Cấu hình máy in nhiệt LAN/USB/Bluetooth và cơ chế tự động chuyển máy in dự phòng
             </p>
           </div>
           <Button onClick={() => setShowModal(true)}>+ Thêm máy in</Button>
@@ -254,7 +254,7 @@ export function PrintersPage() {
           )}
           <Input
             id="drawer-reason"
-            label="Lý do mở két tiền thủ công (POST /api/v1/print/cash-drawer/open)"
+            label="Lý do mở két tiền thủ công (bắt buộc)"
             placeholder="Ví dụ: Đổi tiền lẻ cho khách..."
             value={drawerReason}
             onChange={(e) => setDrawerReason(e.target.value)}
@@ -267,7 +267,7 @@ export function PrintersPage() {
 
         <div className="bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-6 space-y-3">
           <h3 className="text-base font-semibold text-slate-900 flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-blue-600" /> Nhật ký In &amp; Mở két (GET /api/v1/print/audit-logs)
+            <ShieldAlert className="w-4 h-4 text-blue-600" /> Nhật ký In &amp; Mở két tiền
           </h3>
           {audits.length === 0 ? (
             <p className="text-xs text-slate-500 py-6 text-center">Chưa có bản ghi nhật ký in hoặc mở két nào.</p>

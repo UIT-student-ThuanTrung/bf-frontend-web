@@ -214,7 +214,7 @@ export function AccountProfilePage() {
             <div>
               <h2 className="text-base font-semibold text-slate-900">Đăng ký mã PIN duyệt phiếu nhập kho</h2>
               <p className="text-xs text-slate-500">
-                API: <code>PUT /api/v1/auth/receipt-approvals/pin</code> — dùng khi phê duyệt chênh lệch giá / điều chỉnh kho
+                Dùng khi quản lý/chủ quán phê duyệt chênh lệch giá hoặc điều chỉnh phiếu nhập kho
               </p>
             </div>
           </div>

@@ -20,6 +20,24 @@ import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Input } from "@/shared/ui/Input";
 
+const FNB_UNIT_SUGGESTIONS = [
+  "Phần",
+  "Tô",
+  "Dĩa",
+  "Ly",
+  "Cốc",
+  "Chai",
+  "Lon",
+  "Bát",
+  "Suất",
+  "Cái",
+  "Ổ",
+  "Hộp",
+  "Nồi",
+  "Kg",
+  "Gram",
+] as const;
+
 function toCodeSlug(input: string, prefix: string): string {
   const normalized = input
     .normalize("NFD")
@@ -56,7 +74,7 @@ export function MenuCatalogPage() {
   const [formVariants, setFormVariants] = useState<VariantRequest[]>([]);
   const [newVariantCode, setNewVariantCode] = useState("");
   const [newVariantName, setNewVariantName] = useState("");
-  const [newVariantPrice, setNewVariantPrice] = useState("45000");
+  const [newVariantPrice, setNewVariantPrice] = useState("");
 
   const [confirmDelete, setConfirmDelete] = useState<ProductResponse | null>(null);
 
@@ -209,6 +227,7 @@ export function MenuCatalogPage() {
     ]);
     setNewVariantCode("");
     setNewVariantName("");
+    setNewVariantPrice("");
   }
 
   function handleAddCategory(e: FormEvent) {
@@ -239,8 +258,8 @@ export function MenuCatalogPage() {
       <div className="bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">Danh mục Thực đơn (Catalog Service • US-05)</h2>
-            <p className="text-xs text-slate-500">Dữ liệu đồng bộ trực tiếp từ API <code>/api/v1/categories</code></p>
+            <h2 className="text-base font-semibold text-slate-900">Danh mục Thực đơn</h2>
+            <p className="text-xs text-slate-500">Phân nhóm món ăn và đồ uống để hiển thị trên màn hình bán hàng POS</p>
           </div>
           <form onSubmit={handleAddCategory} className="flex items-center gap-2">
             <input
@@ -299,7 +318,7 @@ export function MenuCatalogPage() {
       {/* Product Table */}
       <div className="bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold text-slate-900">Danh sách Thực đơn &amp; Biến thể (US-05)</h2>
+          <h2 className="text-lg font-semibold text-slate-900">Danh sách Thực đơn &amp; Biến thể</h2>
           <Button onClick={openCreateProduct}>+ Thêm món mới</Button>
         </div>
 
@@ -412,20 +431,20 @@ export function MenuCatalogPage() {
               <h3 className="text-lg font-semibold text-slate-900">
                 {editingProduct ? `Chỉnh sửa Món ăn (${editingProduct.productCode})` : "Thêm Món ăn mới"}
               </h3>
-              <Badge status="info">{editingProduct ? "PUT /api/v1/products/{id}" : "POST /api/v1/products"}</Badge>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input
                 id="prod-code"
-                label="Mã món (productCode)"
+                label="Mã món (Tự động)"
                 value={formCode}
-                onChange={(e) => setFormCode(e.target.value)}
-                required
+                readOnly
+                className="bg-slate-100 text-slate-600 cursor-not-allowed"
               />
               <Input
                 id="prod-name"
                 label="Tên món ăn"
+                placeholder="Ví dụ: Phở bò tái nạm"
                 value={formName}
                 onChange={(e) => setFormName(e.target.value)}
                 required
@@ -433,15 +452,15 @@ export function MenuCatalogPage() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="space-y-1">
-                <label htmlFor="prod-cat" className="text-xs font-semibold text-slate-700">
+              <div className="space-y-1.5">
+                <label htmlFor="prod-cat" className="block text-sm font-medium text-slate-900">
                   Danh mục
                 </label>
                 <select
                   id="prod-cat"
                   value={formCatId}
                   onChange={(e) => setFormCatId(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                  className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg bg-white"
                   required
                 >
                   {categories.map((c) => (
@@ -453,21 +472,32 @@ export function MenuCatalogPage() {
               </div>
               <Input
                 id="prod-price"
-                label="Giá bán niêm yết (VND)"
+                label="Giá bán niêm yết (VNĐ)"
                 type="number"
                 min={0}
                 value={formPrice}
                 onChange={(e) => setFormPrice(e.target.value)}
                 required
               />
-              <Input
-                id="prod-unit"
-                label="Đơn vị tính"
-                placeholder="Ly / Tô / Phần"
-                value={formUnit}
-                onChange={(e) => setFormUnit(e.target.value)}
-                required
-              />
+              <div className="space-y-1.5">
+                <label htmlFor="prod-unit" className="block text-sm font-medium text-slate-900">
+                  Đơn vị tính
+                </label>
+                <input
+                  id="prod-unit"
+                  list="fnb-unit-options"
+                  placeholder="Chọn hoặc nhập ĐVT..."
+                  value={formUnit}
+                  onChange={(e) => setFormUnit(e.target.value)}
+                  className="w-full px-3.5 py-2.5 text-sm bg-white rounded-lg border border-slate-300 focus:border-[var(--color-bg-primary,#0070f4)] outline-none"
+                  required
+                />
+                <datalist id="fnb-unit-options">
+                  {FNB_UNIT_SUGGESTIONS.map((u) => (
+                    <option key={u} value={u} />
+                  ))}
+                </datalist>
+              </div>
             </div>
 
             <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
@@ -480,8 +510,13 @@ export function MenuCatalogPage() {
             </label>
 
             {/* Variants */}
-            <div className="space-y-2">
-              <p className="text-sm font-semibold text-slate-900">Biến thể kích cỡ (tùy chọn — để trống sẽ tạo DEFAULT)</p>
+            <div className="space-y-2.5 pt-2 border-t border-slate-100">
+              <div>
+                <p className="text-sm font-semibold text-slate-900">Kích cỡ / Biến thể giá (Tùy chọn)</p>
+                <p className="text-xs text-slate-500">
+                  Chỉ cần thêm nếu món có nhiều kích cỡ với giá khác nhau (vd: Size M — 35.000đ, Size L — 45.000đ). Nếu món chỉ có 1 giá thì bỏ qua.
+                </p>
+              </div>
               {formVariants.map((v, idx) => (
                 <div
                   key={`${v.sizeCode}-${idx}`}
@@ -500,29 +535,50 @@ export function MenuCatalogPage() {
                   </button>
                 </div>
               ))}
-              <div className="flex flex-wrap gap-2 pt-1">
-                <input
-                  placeholder="Mã size (M, L)"
-                  value={newVariantCode}
-                  onChange={(e) => setNewVariantCode(e.target.value)}
-                  className="w-28 px-3 py-1.5 text-sm border border-slate-300 rounded-lg"
-                />
-                <input
-                  placeholder="Tên size (vd: Size Lớn)"
-                  value={newVariantName}
-                  onChange={(e) => setNewVariantName(e.target.value)}
-                  className="flex-1 min-w-[140px] px-3 py-1.5 text-sm border border-slate-300 rounded-lg"
-                />
-                <input
-                  type="number"
-                  placeholder="Giá bán"
-                  value={newVariantPrice}
-                  onChange={(e) => setNewVariantPrice(e.target.value)}
-                  className="w-32 px-3 py-1.5 text-sm border border-slate-300 rounded-lg"
-                />
-                <Button size="sm" variant="ghost" onClick={handleAddVariant}>
-                  + Thêm size
-                </Button>
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end pt-1">
+                <div className="sm:col-span-3 space-y-1">
+                  <label htmlFor="var-code" className="text-xs font-medium text-slate-600">
+                    Mã size
+                  </label>
+                  <input
+                    id="var-code"
+                    placeholder="VD: M, L"
+                    value={newVariantCode}
+                    onChange={(e) => setNewVariantCode(e.target.value)}
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  />
+                </div>
+                <div className="sm:col-span-4 space-y-1">
+                  <label htmlFor="var-name" className="text-xs font-medium text-slate-600">
+                    Tên kích cỡ
+                  </label>
+                  <input
+                    id="var-name"
+                    placeholder="VD: Tô lớn"
+                    value={newVariantName}
+                    onChange={(e) => setNewVariantName(e.target.value)}
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  />
+                </div>
+                <div className="sm:col-span-3 space-y-1">
+                  <label htmlFor="var-price" className="text-xs font-medium text-slate-600">
+                    Giá bán (VNĐ)
+                  </label>
+                  <input
+                    id="var-price"
+                    type="number"
+                    min={0}
+                    placeholder="VD: 45000"
+                    value={newVariantPrice}
+                    onChange={(e) => setNewVariantPrice(e.target.value)}
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <Button size="sm" variant="ghost" onClick={handleAddVariant} className="w-full py-2">
+                    + Thêm
+                  </Button>
+                </div>
               </div>
             </div>
 
