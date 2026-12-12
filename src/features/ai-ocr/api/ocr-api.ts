@@ -1,54 +1,62 @@
 import { apiClient } from "@/shared/api/client";
 
-export interface OcrBillLine {
-  id: string;
-  rawText: string;
-  matchedIngredientId: string;
-  matchedIngredientName: string;
-  confidence: number;
-  quantity: number;
-  unit: string;
-  unitPrice: number;
+export interface BillOcrLineResponse {
+  rawName: string;
+  purchaseUnit?: string | null;
+  normalizedUnit?: string | null;
+  quantity?: number | null;
+  unitPrice?: number | null;
+  lineTotal?: number | null;
+  inferredUnitPrice?: number | null;
+  inferredLineTotal?: number | null;
+  confidence?: number | null;
+  note?: string | null;
 }
 
-export interface OcrBillResult {
-  ocrJobId: string;
-  supplierName: string;
-  invoiceNumber: string;
-  invoiceDate: string;
-  processingMs: number;
-  lines: OcrBillLine[];
+export interface BillOcrIssueResponse {
+  field?: string;
+  severity?: string;
+  message?: string;
 }
 
-export interface OcrUsageStats {
-  pilotEnabled: boolean;
-  usedThisMonth: number;
-  monthlyQuota: number;
+export interface BillOcrResponse {
+  model?: string | null;
+  supplierName?: string | null;
+  supplierPhone?: string | null;
+  supplierTaxCode?: string | null;
+  invoiceNumber?: string | null;
+  invoiceDate?: string | null;
+  currency?: string | null;
+  subtotal?: number | null;
+  discount?: number | null;
+  vatAmount?: number | null;
+  totalAmount?: number | null;
+  paymentHint?: string | null;
+  notes?: string | null;
+  lines: BillOcrLineResponse[];
+  computedLinesTotal?: number | null;
+  expectedInvoiceTotal?: number | null;
+  mathValid: boolean;
+  issues?: BillOcrIssueResponse[];
 }
 
-export function getOcrUsageStats(): Promise<OcrUsageStats> {
-  return apiClient<OcrUsageStats>("/api/v1/ai/ocr/usage");
+export interface BillOcrReviewRequest {
+  reviewedFields: number;
+  correctedFields: number;
 }
 
-export function setOcrPilotStatus(enabled: boolean): Promise<OcrUsageStats> {
-  return apiClient<OcrUsageStats>("/api/v1/ai/ocr/pilot", { method: "PATCH", body: { enabled } });
-}
-
-export function scanBillImage(file: File): Promise<OcrBillResult> {
+export function extractBillOcr(file: File): Promise<BillOcrResponse> {
   const formData = new FormData();
   formData.append("file", file);
-  return apiClient<OcrBillResult>("/api/v1/ai/ocr/bills", {
+  return apiClient<BillOcrResponse>("/api/v1/ai/bill-ocr", {
     method: "POST",
     body: formData,
   });
 }
 
-export function approveOcrBillToDraftReceipt(
-  ocrJobId: string,
-  payload: { supplierName: string; invoiceNumber: string; lines: OcrBillLine[] },
-): Promise<{ receiptId: string; receiptCode: string; status: "DRAFT" }> {
-  return apiClient<{ receiptId: string; receiptCode: string; status: "DRAFT" }>(
-    `/api/v1/ai/ocr/bills/${ocrJobId}/approve`,
-    { method: "POST", body: payload },
-  );
+export function recordBillOcrReview(body: BillOcrReviewRequest): Promise<void> {
+  return apiClient<void>("/api/v1/ai/bill-ocr/review", {
+    method: "POST",
+    body,
+  });
 }

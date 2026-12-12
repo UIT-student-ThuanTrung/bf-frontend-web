@@ -1,45 +1,74 @@
 import { useState, type FormEvent } from "react";
-import { apiClient } from "@/shared/api/client";
-import type { KitchenStation } from "@/features/kds/api/kds-api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createPrepArea, deletePrepArea, listPrepAreas } from "@/features/kds/api/kds-api";
+import { ApiError } from "@/shared/api/client";
+import { useActiveBranch } from "@/shared/auth/branch-context";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Input } from "@/shared/ui/Input";
 
-const INITIAL_STATIONS: KitchenStation[] = [];
-
 /**
- * Figma WEB-06 — Cấu hình Khu vực Chế biến, Ánh xạ Món & Phân công Trạm KDS (US-39 / QĐ-11).
+ * Figma WEB-06 — Cấu hình Khu vực Chế biến & Trạm KDS (US-39 / QĐ-11), nối trực tiếp kitchen-service.
  */
 export function KitchenStationsPage() {
-  const [stations, setStations] = useState<KitchenStation[]>(INITIAL_STATIONS);
-  const [showModal, setShowModal] = useState(false);
-  const [name, setName] = useState("");
-  const [code, setCode] = useState("");
-  const [categoriesText, setCategoriesText] = useState("Bánh ngọt, Salad");
-  const [staffText, setStaffText] = useState("Nguyễn Minh Khôi (khoi.bep)");
+  const queryClient = useQueryClient();
+  const { branch } = useActiveBranch();
 
-  async function handleCreateStation(e: FormEvent) {
+  const [showModal, setShowModal] = useState(false);
+  const [areaName, setAreaName] = useState("");
+  const [areaCode, setAreaCode] = useState("");
+  const [printerName, setPrinterName] = useState("");
+  const [printerIp, setPrinterIp] = useState("");
+  const [isDefault, setIsDefault] = useState(false);
+  const [pageError, setPageError] = useState<string | null>(null);
+
+  const prepAreasQuery = useQuery({
+    queryKey: ["kitchen", "prep-areas", branch?.branchId],
+    queryFn: () => listPrepAreas(branch?.branchId),
+  });
+
+  const stations = prepAreasQuery.data ?? [];
+
+  const createMut = useMutation({
+    mutationFn: () =>
+      createPrepArea(
+        {
+          areaCode: (areaCode.trim() || areaName.trim().toUpperCase().replace(/\s+/g, "-")).slice(0, 30),
+          areaName: areaName.trim(),
+          printerName: printerName.trim() || undefined,
+          printerIp: printerIp.trim() || undefined,
+          printerPort: printerIp.trim() ? 9100 : undefined,
+          isDefault,
+          sortOrder: stations.length + 1,
+        },
+        branch?.branchId,
+      ),
+    onSuccess: () => {
+      setShowModal(false);
+      setAreaName("");
+      setAreaCode("");
+      setPrinterName("");
+      setPrinterIp("");
+      setIsDefault(false);
+      setPageError(null);
+      void queryClient.invalidateQueries({ queryKey: ["kitchen", "prep-areas"] });
+    },
+    onError: (err) => setPageError(err instanceof ApiError ? err.message : "Không thể tạo trạm chế biến."),
+  });
+
+  const deleteMut = useMutation({
+    mutationFn: (id: string) => deletePrepArea(id, branch?.branchId),
+    onSuccess: () => {
+      setPageError(null);
+      void queryClient.invalidateQueries({ queryKey: ["kitchen", "prep-areas"] });
+    },
+    onError: (err) => setPageError(err instanceof ApiError ? err.message : "Không thể xóa trạm chế biến."),
+  });
+
+  function handleCreateStation(e: FormEvent) {
     e.preventDefault();
-    if (!name.trim()) return;
-    const created: KitchenStation = {
-      id: `st-${Date.now()}`,
-      code: (code.trim() || name.trim().toUpperCase().replace(/\s+/g, "-")),
-      name: name.trim(),
-      printerName: "Epson TM-T82 Dự phòng",
-      fallbackPrinter: "Xprinter Thu ngân #1",
-      mappedCategories: categoriesText.split(",").map((s) => s.trim()).filter(Boolean),
-      assignedStaff: staffText.split(",").map((s) => s.trim()).filter(Boolean),
-      online: true,
-    };
-    setStations((prev) => [...prev, created]);
-    setShowModal(false);
-    setName("");
-    setCode("");
-    try {
-      await apiClient("/api/v1/kitchen/stations", { method: "POST", body: created });
-    } catch {
-      // Optimistic
-    }
+    if (!areaName.trim()) return;
+    createMut.mutate();
   }
 
   return (
@@ -50,65 +79,68 @@ export function KitchenStationsPage() {
             Cấu hình Khu vực Chế biến &amp; Định tuyến Món Bếp/Bar (US-39)
           </h1>
           <p className="text-sm text-slate-600">
-            Tách phiếu đa khu vực, ánh xạ nhóm món và cách ly nhân viên theo trạm bếp (Quy định QĐ-11)
+            API: <code>GET/POST/DELETE /api/v1/kitchen/prep-areas</code> (QĐ-11)
           </p>
         </div>
         <Button onClick={() => setShowModal(true)}>+ Thêm trạm chế biến</Button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {stations.map((st) => (
-          <div
-            key={st.id}
-            className="bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-6 space-y-4"
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-semibold text-slate-900">{st.name}</h2>
-                <p className="text-xs font-mono text-slate-500">{st.code}</p>
-              </div>
-              <div className="flex items-center gap-2">
-                <Badge status="info">QĐ-11 Cách ly trạm</Badge>
-                <Badge status={st.online ? "success" : "warning"}>{st.online ? "Heartbeat OK" : "Offline"}</Badge>
-              </div>
-            </div>
+      {pageError && (
+        <div className="bg-red-50 border border-red-200 text-red-700 text-xs font-medium px-4 py-3 rounded-xl">
+          {pageError}
+        </div>
+      )}
 
-            <div className="space-y-2 text-sm">
-              <div>
-                <p className="text-xs font-semibold text-slate-500 mb-1">Nhóm món định tuyến (Routing)</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {st.mappedCategories.map((cat) => (
-                    <Badge key={cat} status="neutral">
-                      {cat}
-                    </Badge>
-                  ))}
+      {prepAreasQuery.isLoading ? (
+        <p className="text-sm text-slate-500 py-8 text-center">Đang tải danh sách trạm chế biến...</p>
+      ) : stations.length === 0 ? (
+        <div className="bg-white border border-dashed border-slate-200 rounded-2xl p-12 text-center space-y-1">
+          <p className="text-sm font-medium text-slate-700">Chưa có khu vực chế biến nào.</p>
+          <p className="text-xs text-slate-500">Bấm &ldquo;+ Thêm trạm chế biến&rdquo; để tạo Bếp Nóng, Quầy Bar...</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {stations.map((st) => (
+            <div
+              key={st.id}
+              className="bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-6 space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-lg font-semibold text-slate-900">{st.areaName}</h2>
+                  <p className="text-xs font-mono text-slate-500">{st.areaCode}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {st.isDefault && <Badge status="info">Mặc định</Badge>}
+                  <Badge status={st.isActive !== false ? "success" : "neutral"}>
+                    {st.isActive !== false ? "Đang hoạt động" : "Tạm ngưng"}
+                  </Badge>
                 </div>
               </div>
 
-              <div>
-                <p className="text-xs font-semibold text-slate-500 mb-1">Nhân viên phân công (QĐ-11)</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {st.assignedStaff.map((staff) => (
-                    <Badge key={staff} status="info">
-                      {staff}
-                    </Badge>
-                  ))}
-                </div>
+              <div className="text-xs text-slate-600 space-y-1 pt-2 border-t border-slate-100">
+                <p>
+                  Số món/nhóm món ánh xạ: <strong className="text-slate-900">{st.mappingCount ?? 0}</strong>
+                </p>
+                <p>
+                  Máy in trạm:{" "}
+                  <strong className="text-slate-900">
+                    {st.printerName ? `${st.printerName}${st.printerIp ? ` (${st.printerIp}:${st.printerPort ?? 9100})` : ""}` : "Chưa gán"}
+                  </strong>
+                </p>
               </div>
 
-              <div className="pt-2 border-t border-slate-100 text-xs text-slate-600 space-y-1">
-                <p>
-                  Máy in chính: <strong className="text-slate-900">{st.printerName}</strong>
-                </p>
-                <p>
-                  Máy in dự phòng (Fallback khi KDS mất mạng):{" "}
-                  <strong className="text-slate-900">{st.fallbackPrinter}</strong>
-                </p>
-              </div>
+              {!st.isDefault && (
+                <div className="flex justify-end">
+                  <Button size="sm" variant="danger" disabled={deleteMut.isPending} onClick={() => deleteMut.mutate(st.id)}>
+                    Xóa trạm
+                  </Button>
+                </div>
+              )}
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
 
       {showModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
@@ -117,35 +149,43 @@ export function KitchenStationsPage() {
             <Input
               id="st-name"
               label="Tên khu vực chế biến"
-              placeholder="Bếp Lạnh / Salad"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+              placeholder="Bếp Nóng / Quầy Bar"
+              value={areaName}
+              onChange={(e) => setAreaName(e.target.value)}
               required
             />
             <Input
               id="st-code"
-              label="Mã trạm"
-              placeholder="BEP-LANH"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
+              label="Mã trạm (areaCode)"
+              placeholder="BEP-NONG"
+              value={areaCode}
+              onChange={(e) => setAreaCode(e.target.value)}
             />
             <Input
-              id="st-cats"
-              label="Nhóm món định tuyến (phân cách dấu phẩy)"
-              value={categoriesText}
-              onChange={(e) => setCategoriesText(e.target.value)}
+              id="st-printer"
+              label="Tên máy in (tùy chọn)"
+              placeholder="Epson TM-T82"
+              value={printerName}
+              onChange={(e) => setPrinterName(e.target.value)}
             />
             <Input
-              id="st-staff"
-              label="Nhân viên bếp phân công (QĐ-11)"
-              value={staffText}
-              onChange={(e) => setStaffText(e.target.value)}
+              id="st-ip"
+              label="IP máy in (tùy chọn)"
+              placeholder="192.168.1.101"
+              value={printerIp}
+              onChange={(e) => setPrinterIp(e.target.value)}
             />
+            <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+              <input type="checkbox" checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} />
+              Đặt làm trạm mặc định của chi nhánh
+            </label>
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="secondary" onClick={() => setShowModal(false)}>
                 Hủy
               </Button>
-              <Button type="submit">Lưu trạm</Button>
+              <Button type="submit" disabled={createMut.isPending}>
+                {createMut.isPending ? "Đang lưu..." : "Lưu trạm"}
+              </Button>
             </div>
           </form>
         </div>

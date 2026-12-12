@@ -1,176 +1,224 @@
 import { useState, type FormEvent } from "react";
-import { Printer, RefreshCw, ShieldAlert, Lock } from "lucide-react";
-import { apiClient } from "@/shared/api/client";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Printer, ShieldAlert, Lock, Trash2 } from "lucide-react";
+import {
+  createPrinter,
+  deletePrinter,
+  listPrintAuditLogs,
+  listPrinters,
+  openCashDrawer,
+  testPrinter,
+  type PaperWidth,
+  type PrinterConnectionType,
+  type PrinterProtocol,
+  type PrinterRole,
+} from "@/features/kds/api/kds-api";
+import { ApiError } from "@/shared/api/client";
 import { useActiveBranch } from "@/shared/auth/branch-context";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Input } from "@/shared/ui/Input";
 
-interface PrinterDevice {
-  id: string;
-  name: string;
-  role: "KITCHEN" | "BAR_LABEL" | "CASHIER_BILL";
-  connection: "LAN" | "USB" | "BLUETOOTH";
-  protocol: "ESC_POS_80MM" | "ESC_POS_58MM" | "TSPL_LABEL";
-  address: string;
-  failoverPrinter: string;
-  hasCashDrawer: boolean;
-  status: "ONLINE" | "OFFLINE" | "FAILOVER_ACTIVE";
-}
-
-interface CashDrawerAudit {
-  id: string;
-  timestamp: string;
-  staff: string;
-  reason: string;
-  type: "MANUAL_OPEN" | "BLOCKED_PRE_BILL";
-}
-
-const INITIAL_PRINTERS: PrinterDevice[] = [];
-
 /**
- * Figma WEB-02 — Quản lý Máy in (LAN/USB/BT), Failover & Két tiền (kitchen-service US-31).
+ * Figma WEB-02 — Quản lý Máy in (LAN/USB/BT), Failover & Két tiền (US-31), nối trực tiếp kitchen-service /api/v1/print.
  */
 export function PrintersPage() {
+  const queryClient = useQueryClient();
   const { branch } = useActiveBranch();
-  const [printers, setPrinters] = useState<PrinterDevice[]>(INITIAL_PRINTERS);
+
   const [showModal, setShowModal] = useState(false);
-  const [drawerReason, setDrawerReason] = useState("");
-  const [drawerError, setDrawerError] = useState<string | null>(null);
-  const [audits, setAudits] = useState<CashDrawerAudit[]>([]);
+  const [pageNotice, setPageNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   // Add printer form
   const [name, setName] = useState("");
-  const [connection, setConnection] = useState<"LAN" | "USB" | "BLUETOOTH">("LAN");
-  const [protocol, setProtocol] = useState<"ESC_POS_80MM" | "ESC_POS_58MM" | "TSPL_LABEL">("ESC_POS_80MM");
-  const [address, setAddress] = useState("192.168.1.120:9100");
-  const [failover, setFailover] = useState("Xprinter Thu ngân #1");
-  const [hasDrawer, setHasDrawer] = useState(false);
+  const [role, setRole] = useState<PrinterRole>("KITCHEN");
+  const [connectionType, setConnectionType] = useState<PrinterConnectionType>("LAN");
+  const [paperWidth, setPaperWidth] = useState<PaperWidth>("MM_80");
+  const [commandProtocol, setCommandProtocol] = useState<PrinterProtocol>("ESC_POS");
+  const [ipAddress, setIpAddress] = useState("192.168.1.101");
+  const [port, setPort] = useState("9100");
+  const [cashDrawerEnabled, setCashDrawerEnabled] = useState(false);
+  const [autoFailover, setAutoFailover] = useState(true);
 
-  async function handleAddPrinter(e: FormEvent) {
+  // Cash drawer manual open
+  const [drawerPrinterId, setDrawerPrinterId] = useState("");
+  const [drawerReason, setDrawerReason] = useState("");
+  const [drawerError, setDrawerError] = useState<string | null>(null);
+
+  const printersQuery = useQuery({
+    queryKey: ["print", "printers", branch?.branchId],
+    queryFn: () => listPrinters(branch?.branchId),
+  });
+
+  const auditsQuery = useQuery({
+    queryKey: ["print", "audit-logs", branch?.branchId],
+    queryFn: () => listPrintAuditLogs(branch?.branchId),
+  });
+
+  const printers = printersQuery.data ?? [];
+  const audits = auditsQuery.data ?? [];
+
+  const createPrinterMut = useMutation({
+    mutationFn: () =>
+      createPrinter(
+        {
+          name: name.trim(),
+          role,
+          connectionType,
+          ipAddress: connectionType === "LAN" ? ipAddress.trim() : undefined,
+          port: connectionType === "LAN" ? Number(port) || 9100 : undefined,
+          paperWidth,
+          commandProtocol,
+          cashDrawerEnabled,
+          defaultCopies: 1,
+          autoFailover,
+        },
+        branch?.branchId,
+      ),
+    onSuccess: () => {
+      setShowModal(false);
+      setName("");
+      setPageNotice({ type: "ok", text: "Đã thêm cấu hình máy in thành công." });
+      void queryClient.invalidateQueries({ queryKey: ["print", "printers"] });
+    },
+    onError: (err) =>
+      setPageNotice({ type: "err", text: err instanceof ApiError ? err.message : "Không thể thêm máy in." }),
+  });
+
+  const deletePrinterMut = useMutation({
+    mutationFn: (id: string) => deletePrinter(id, branch?.branchId),
+    onSuccess: () => {
+      setPageNotice({ type: "ok", text: "Đã vô hiệu hóa máy in." });
+      void queryClient.invalidateQueries({ queryKey: ["print", "printers"] });
+    },
+    onError: (err) =>
+      setPageNotice({ type: "err", text: err instanceof ApiError ? err.message : "Không thể xóa máy in." }),
+  });
+
+  const testPrintMut = useMutation({
+    mutationFn: (id: string) => testPrinter(id, branch?.branchId),
+    onSuccess: () => setPageNotice({ type: "ok", text: "Đã gửi lệnh in thử (TEST_PAGE) vào hàng đợi Print Hub." }),
+    onError: (err) =>
+      setPageNotice({ type: "err", text: err instanceof ApiError ? err.message : "Không thể gửi lệnh in thử." }),
+  });
+
+  const openDrawerMut = useMutation({
+    mutationFn: () => {
+      const targetId = drawerPrinterId || printers.find((p) => p.cashDrawerEnabled)?.id || printers[0]?.id;
+      if (!targetId) throw new Error("Chưa có máy in nào được cấu hình để mở két tiền.");
+      return openCashDrawer(targetId, drawerReason.trim());
+    },
+    onSuccess: () => {
+      setDrawerReason("");
+      setDrawerError(null);
+      setPageNotice({ type: "ok", text: "Đã gửi lệnh mở két tiền và ghi Audit Log." });
+      void queryClient.invalidateQueries({ queryKey: ["print", "audit-logs"] });
+    },
+    onError: (err) => setDrawerError(err instanceof Error ? err.message : "Không thể mở két tiền."),
+  });
+
+  function handleAddPrinter(e: FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
-    const created: PrinterDevice = {
-      id: `pr-${Date.now()}`,
-      name: name.trim(),
-      role: protocol === "TSPL_LABEL" ? "BAR_LABEL" : hasDrawer ? "CASHIER_BILL" : "KITCHEN",
-      connection,
-      protocol,
-      address: address.trim(),
-      failoverPrinter: failover,
-      hasCashDrawer: hasDrawer,
-      status: "ONLINE",
-    };
-    setPrinters((prev) => [...prev, created]);
-    setShowModal(false);
-    setName("");
-    try {
-      await apiClient("/api/v1/kitchen/printers", { method: "POST", body: created });
-    } catch {
-      // Optimistic
-    }
+    createPrinterMut.mutate();
   }
 
-  function handleSimulateFailover(id: string) {
-    setPrinters((prev) =>
-      prev.map((p) =>
-        p.id === id
-          ? { ...p, status: p.status === "ONLINE" ? "FAILOVER_ACTIVE" : "ONLINE" }
-          : p,
-      ),
-    );
-  }
-
-  async function handleManualOpenDrawer(e: FormEvent) {
+  function handleManualOpenDrawer(e: FormEvent) {
     e.preventDefault();
     setDrawerError(null);
     if (drawerReason.trim().length < 5) {
-      setDrawerError("Quy định US-31: Mở két tiền thủ công bắt buộc nhập lý do rõ ràng (tối thiểu 5 ký tự) để ghi Audit Log.");
+      setDrawerError("Quy định US-31: Mở két tiền thủ công bắt buộc nhập lý do rõ ràng (tối thiểu 5 ký tự).");
       return;
     }
-    const entry: CashDrawerAudit = {
-      id: `au-${Date.now()}`,
-      timestamp: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
-      staff: "Phiên hiện tại",
-      reason: drawerReason.trim(),
-      type: "MANUAL_OPEN",
-    };
-    setAudits((prev) => [entry, ...prev]);
-    setDrawerReason("");
-    try {
-      await apiClient("/api/v1/kitchen/cash-drawer/open", {
-        method: "POST",
-        body: { reason: entry.reason, triggerType: "MANUAL" },
-      });
-    } catch {
-      // Optimistic
-    }
+    openDrawerMut.mutate();
   }
 
   return (
     <div className="space-y-6">
+      {pageNotice && (
+        <div
+          className={`text-xs font-medium px-4 py-3 rounded-xl border ${
+            pageNotice.type === "ok"
+              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+              : "bg-red-50 border-red-200 text-red-700"
+          }`}
+        >
+          {pageNotice.text}
+        </div>
+      )}
+
       {/* Printers Table */}
       <div className="bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">
-              Cấu hình Máy in {branch?.branchName ?? "Cửa hàng"} &amp; Tự động Chuyển hướng Dự phòng (Auto Failover • US-31)
+              Cấu hình Máy in {branch?.branchName ?? "Cửa hàng"} &amp; Auto Failover (US-31)
             </h2>
             <p className="text-xs text-slate-500">
-              Hỗ trợ ESC/POS (58mm/80mm), TSPL in tem dán ly &amp; Redis Claim Lock chống in trùng (409 Conflict)
+              API: <code>GET/POST/DELETE /api/v1/print/printers</code> • <code>POST /api/v1/print/printers/&#123;id&#125;/test</code>
             </p>
           </div>
           <Button onClick={() => setShowModal(true)}>+ Thêm máy in</Button>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-[var(--color-bg-subtle,#f1f5f9)] text-xs font-semibold text-slate-600">
-                <th className="py-2.5 px-3 rounded-l-lg">Tên máy in</th>
-                <th className="py-2.5 px-3">Kết nối / Giao thức</th>
-                <th className="py-2.5 px-3">Địa chỉ IP / Cổng</th>
-                <th className="py-2.5 px-3">Máy in dự phòng (Failover)</th>
-                <th className="py-2.5 px-3">Két tiền</th>
-                <th className="py-2.5 px-3">Trạng thái</th>
-                <th className="py-2.5 px-3 rounded-r-lg text-right">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-sm">
-              {printers.map((p) => (
-                <tr key={p.id} className="hover:bg-slate-50/70">
-                  <td className="py-3 px-3 font-semibold text-slate-900 flex items-center gap-2">
-                    <Printer className="w-4 h-4 text-slate-500" />
-                    {p.name}
-                  </td>
-                  <td className="py-3 px-3">
-                    <Badge status="info">
-                      {p.connection} • {p.protocol}
-                    </Badge>
-                  </td>
-                  <td className="py-3 px-3 font-mono text-xs text-slate-700">{p.address}</td>
-                  <td className="py-3 px-3 text-slate-700">{p.failoverPrinter}</td>
-                  <td className="py-3 px-3">
-                    <Badge status={p.hasCashDrawer ? "success" : "neutral"}>
-                      {p.hasCashDrawer ? "Có liên kết" : "Không"}
-                    </Badge>
-                  </td>
-                  <td className="py-3 px-3">
-                    <Badge status={p.status === "ONLINE" ? "success" : "warning"}>
-                      {p.status === "ONLINE" ? "ONLINE" : "FAILOVER → Dự phòng"}
-                    </Badge>
-                  </td>
-                  <td className="py-3 px-3 text-right">
-                    <Button size="sm" variant="secondary" onClick={() => handleSimulateFailover(p.id)}>
-                      <RefreshCw className="w-3.5 h-3.5" />
-                      {p.status === "ONLINE" ? "Test Failover" : "Khôi phục"}
-                    </Button>
-                  </td>
+        {printersQuery.isLoading ? (
+          <p className="text-sm text-slate-500 py-8 text-center">Đang tải danh sách máy in...</p>
+        ) : printers.length === 0 ? (
+          <div className="py-10 text-center border border-dashed border-slate-200 rounded-xl text-xs text-slate-500">
+            Chưa có máy in nào được cấu hình. Bấm &ldquo;+ Thêm máy in&rdquo; để khai báo máy in LAN/USB/Bluetooth.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-[var(--color-bg-subtle,#f1f5f9)] text-xs font-semibold text-slate-600">
+                  <th className="py-2.5 px-3 rounded-l-lg">Tên máy in</th>
+                  <th className="py-2.5 px-3">Vai trò / Giao thức</th>
+                  <th className="py-2.5 px-3">Địa chỉ / Khổ giấy</th>
+                  <th className="py-2.5 px-3">Két tiền</th>
+                  <th className="py-2.5 px-3">Trạng thái</th>
+                  <th className="py-2.5 px-3 rounded-r-lg text-right">Thao tác</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-sm">
+                {printers.map((p) => (
+                  <tr key={p.id} className="hover:bg-slate-50/70">
+                    <td className="py-3 px-3 font-semibold text-slate-900 flex items-center gap-2">
+                      <Printer className="w-4 h-4 text-slate-500" />
+                      {p.name}
+                    </td>
+                    <td className="py-3 px-3">
+                      <Badge status="info">
+                        {p.role} • {p.connectionType} • {p.commandProtocol ?? "ESC_POS"}
+                      </Badge>
+                    </td>
+                    <td className="py-3 px-3 font-mono text-xs text-slate-700">
+                      {p.ipAddress ? `${p.ipAddress}:${p.port ?? 9100}` : p.deviceIdentifier ?? "—"} ({p.paperWidth ?? "MM_80"})
+                    </td>
+                    <td className="py-3 px-3">
+                      <Badge status={p.cashDrawerEnabled ? "success" : "neutral"}>
+                        {p.cashDrawerEnabled ? "Có liên kết" : "Không"}
+                      </Badge>
+                    </td>
+                    <td className="py-3 px-3">
+                      <Badge status={p.healthStatus === "OFFLINE" ? "danger" : "success"}>
+                        {p.healthStatus ?? (p.active ? "ONLINE" : "INACTIVE")}
+                      </Badge>
+                    </td>
+                    <td className="py-3 px-3 text-right space-x-2">
+                      <Button size="sm" variant="secondary" onClick={() => testPrintMut.mutate(p.id)}>
+                        In thử
+                      </Button>
+                      <Button size="sm" variant="danger" onClick={() => deletePrinterMut.mutate(p.id)}>
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Cash Drawer Guard & Audit Log */}
@@ -185,43 +233,62 @@ export function PrintersPage() {
             </h3>
             <Badge status="danger">PRE_BILL cấm mở két</Badge>
           </div>
-          <p className="text-xs text-slate-600">
-            Lệnh in tạm tính (<code>PRE_BILL</code>) luôn bị chặn xung mở két tại tầng ESC/POS. Mở két thủ công bắt buộc
-            ghi rõ lý do vào Audit Log.
-          </p>
+          {printers.length > 0 && (
+            <div className="space-y-1">
+              <label htmlFor="drawer-pr" className="text-xs font-semibold text-slate-700">
+                Chọn máy in liên kết két tiền
+              </label>
+              <select
+                id="drawer-pr"
+                value={drawerPrinterId}
+                onChange={(e) => setDrawerPrinterId(e.target.value)}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+              >
+                {printers.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <Input
             id="drawer-reason"
-            label="Lý do mở két tiền thủ công (bắt buộc)"
-            placeholder="Ví dụ: Đổi tiền lẻ cho khách bàn 05..."
+            label="Lý do mở két tiền thủ công (POST /api/v1/print/cash-drawer/open)"
+            placeholder="Ví dụ: Đổi tiền lẻ cho khách..."
             value={drawerReason}
             onChange={(e) => setDrawerReason(e.target.value)}
             error={drawerError ?? undefined}
           />
-          <Button type="submit" variant="secondary">
-            Gửi lệnh mở két &amp; Ghi Audit Log
+          <Button type="submit" variant="secondary" disabled={openDrawerMut.isPending || printers.length === 0}>
+            {openDrawerMut.isPending ? "Đang gửi..." : "Gửi lệnh mở két & Ghi Audit Log"}
           </Button>
         </form>
 
         <div className="bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-6 space-y-3">
           <h3 className="text-base font-semibold text-slate-900 flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-blue-600" /> Nhật ký Mở két tiền (Audit Log)
+            <ShieldAlert className="w-4 h-4 text-blue-600" /> Nhật ký In &amp; Mở két (GET /api/v1/print/audit-logs)
           </h3>
-          <div className="space-y-2">
-            {audits.map((a) => (
-              <div
-                key={a.id}
-                className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs"
-              >
-                <div>
-                  <p className="font-semibold text-slate-900">{a.reason}</p>
-                  <p className="text-slate-500">
-                    {a.staff} • {a.timestamp}
-                  </p>
+          {audits.length === 0 ? (
+            <p className="text-xs text-slate-500 py-6 text-center">Chưa có bản ghi nhật ký in hoặc mở két nào.</p>
+          ) : (
+            <div className="space-y-2 max-h-64 overflow-y-auto">
+              {audits.map((a) => (
+                <div
+                  key={a.id}
+                  className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs"
+                >
+                  <div>
+                    <p className="font-semibold text-slate-900">{a.reason ?? a.action}</p>
+                    <p className="text-slate-500">
+                      {a.actorName ?? "Staff"} {a.createdAt ? `• ${a.createdAt}` : ""}
+                    </p>
+                  </div>
+                  <Badge status="warning">{a.action}</Badge>
                 </div>
-                <Badge status="warning">{a.type}</Badge>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
@@ -233,65 +300,112 @@ export function PrintersPage() {
             <Input
               id="pr-name"
               label="Tên máy in"
-              placeholder="Epson TM-T82 Bếp Lạnh"
+              placeholder="Epson TM-T82 Bếp Nóng"
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
             />
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
+                <label htmlFor="pr-role" className="text-xs font-semibold text-slate-700">
+                  Vai trò
+                </label>
+                <select
+                  id="pr-role"
+                  value={role}
+                  onChange={(e) => setRole(e.target.value as PrinterRole)}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                >
+                  <option value="KITCHEN">KITCHEN (Bếp)</option>
+                  <option value="BAR">BAR (Quầy Bar)</option>
+                  <option value="CUP_LABEL">CUP_LABEL (Tem ly)</option>
+                  <option value="CASHIER_RECEIPT">CASHIER_RECEIPT (Thu ngân)</option>
+                </select>
+              </div>
+              <div className="space-y-1">
                 <label htmlFor="pr-conn" className="text-xs font-semibold text-slate-700">
                   Kết nối
                 </label>
                 <select
                   id="pr-conn"
-                  value={connection}
-                  onChange={(e) => setConnection(e.target.value as "LAN" | "USB" | "BLUETOOTH")}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  value={connectionType}
+                  onChange={(e) => setConnectionType(e.target.value as PrinterConnectionType)}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                 >
-                  <option value="LAN">LAN (TCP/9100)</option>
+                  <option value="LAN">LAN (TCP)</option>
                   <option value="USB">USB</option>
                   <option value="BLUETOOTH">BLUETOOTH</option>
                 </select>
               </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label htmlFor="pr-paper" className="text-xs font-semibold text-slate-700">
+                  Khổ giấy
+                </label>
+                <select
+                  id="pr-paper"
+                  value={paperWidth}
+                  onChange={(e) => setPaperWidth(e.target.value as PaperWidth)}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                >
+                  <option value="MM_80">80mm (MM_80)</option>
+                  <option value="MM_58">58mm (MM_58)</option>
+                  <option value="LABEL_50X30">Tem 50x30mm</option>
+                  <option value="LABEL_40X30">Tem 40x30mm</option>
+                </select>
+              </div>
               <div className="space-y-1">
                 <label htmlFor="pr-proto" className="text-xs font-semibold text-slate-700">
-                  Giao thức in
+                  Giao thức
                 </label>
                 <select
                   id="pr-proto"
-                  value={protocol}
-                  onChange={(e) => setProtocol(e.target.value as "ESC_POS_80MM" | "ESC_POS_58MM" | "TSPL_LABEL")}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  value={commandProtocol}
+                  onChange={(e) => setCommandProtocol(e.target.value as PrinterProtocol)}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                 >
-                  <option value="ESC_POS_80MM">ESC/POS 80mm</option>
-                  <option value="ESC_POS_58MM">ESC/POS 58mm</option>
-                  <option value="TSPL_LABEL">TSPL Tem dán ly</option>
+                  <option value="ESC_POS">ESC_POS</option>
+                  <option value="TSPL">TSPL</option>
+                  <option value="ZPL">ZPL</option>
+                  <option value="HTML">HTML</option>
                 </select>
               </div>
             </div>
-            <Input
-              id="pr-addr"
-              label="Địa chỉ IP / Cổng"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              required
-            />
-            <Input
-              id="pr-fail"
-              label="Máy in dự phòng (Failover)"
-              value={failover}
-              onChange={(e) => setFailover(e.target.value)}
-            />
-            <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
-              <input type="checkbox" checked={hasDrawer} onChange={(e) => setHasDrawer(e.target.checked)} />
-              Liên kết két tiền (chỉ mở khi thanh toán tiền mặt)
-            </label>
+            {connectionType === "LAN" && (
+              <div className="grid grid-cols-3 gap-3">
+                <div className="col-span-2">
+                  <Input
+                    id="pr-ip"
+                    label="Địa chỉ IP"
+                    value={ipAddress}
+                    onChange={(e) => setIpAddress(e.target.value)}
+                  />
+                </div>
+                <Input id="pr-port" label="Cổng" type="number" value={port} onChange={(e) => setPort(e.target.value)} />
+              </div>
+            )}
+            <div className="space-y-2 text-sm text-slate-700">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={cashDrawerEnabled}
+                  onChange={(e) => setCashDrawerEnabled(e.target.checked)}
+                />
+                Liên kết két tiền (cashDrawerEnabled)
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" checked={autoFailover} onChange={(e) => setAutoFailover(e.target.checked)} />
+                Bật tự động chuyển hướng máy in dự phòng (autoFailover)
+              </label>
+            </div>
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="secondary" onClick={() => setShowModal(false)}>
                 Hủy
               </Button>
-              <Button type="submit">Lưu máy in</Button>
+              <Button type="submit" disabled={createPrinterMut.isPending}>
+                {createPrinterMut.isPending ? "Đang lưu..." : "Lưu máy in"}
+              </Button>
             </div>
           </form>
         </div>

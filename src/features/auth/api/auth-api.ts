@@ -1,6 +1,5 @@
 import { apiClient } from "@/shared/api/client";
 import type { UserRole } from "@/shared/auth/roles";
-import type { BranchInfo } from "@/shared/auth/branch-context";
 
 export interface AccessTokenResponse {
   accessToken: string;
@@ -54,8 +53,7 @@ export interface CreateStoreResponse {
 
 export interface StaffLoginRequest {
   username: string;
-  pin?: string;
-  password?: string;
+  pin: string;
 }
 
 export interface StaffLoginResponse extends AccessTokenResponse {
@@ -80,37 +78,61 @@ export interface ResetPasswordRequest {
   newPassword: string;
 }
 
-export interface StaffMember {
-  staffId: string;
+export type StaffRole = Exclude<UserRole, "OWNER">;
+
+export interface StaffResponse {
+  userId: string;
+  tenantId: string;
   username: string;
   fullName: string;
-  roleCode: UserRole;
-  branchId: string;
-  branchName: string;
-  kitchenStation?: string;
-  status: "ACTIVE" | "INACTIVE";
-  phone?: string;
+  roleCode: string;
+  status: string;
+  createdAt?: string;
+  branchId?: string | null;
 }
 
 export interface CreateStaffRequest {
   username: string;
+  pin: string;
   fullName: string;
-  roleCode: UserRole;
-  branchId: string;
-  pin?: string;
-  password?: string;
-  kitchenStation?: string;
+  role: StaffRole;
+  branchId?: string | null;
 }
 
-export interface BranchPaymentConfig {
+export interface PaymentSettingsResponse {
   branchId: string;
-  bankBin: string;
-  bankName: string;
-  accountNumber: string;
-  accountHolder: string;
+  cashEnabled: boolean;
   vietQrEnabled: boolean;
-  verified: boolean;
-  webhookConnected: boolean;
+  cardEnabled: boolean;
+  walletEnabled: boolean;
+  vatRate: number;
+  bankBin: string | null;
+  accountNumber: string | null;
+  accountName: string | null;
+  webhookSecretConfigured: boolean;
+  vietQrVerifiedAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface UpdatePaymentSettingsRequest {
+  cashEnabled: boolean;
+  vietQrEnabled: boolean;
+  cardEnabled: boolean;
+  walletEnabled: boolean;
+  vatRate: number;
+  bankBin?: string | null;
+  accountNumber?: string | null;
+  accountName?: string | null;
+  webhookSecret?: string | null;
+}
+
+export interface VietQrVerificationResponse {
+  verificationId?: string;
+  referenceCode?: string;
+  amount?: number;
+  qrPayload?: string;
+  qrUrl?: string;
+  expiresAt?: string;
 }
 
 export function loginOwner(body: OwnerLoginRequest): Promise<AccessTokenResponse> {
@@ -163,46 +185,38 @@ export function switchTenant(tenantId: string): Promise<AccessTokenResponse> {
   return apiClient<AccessTokenResponse>("/api/v1/auth/switch-tenant", { method: "POST", body: { tenantId } });
 }
 
-export function listBranches(): Promise<BranchInfo[]> {
-  return apiClient<BranchInfo[]>("/api/v1/auth/branches");
+export function createStaff(body: CreateStaffRequest): Promise<StaffResponse> {
+  return apiClient<StaffResponse>("/api/v1/auth/staffs", { method: "POST", body });
 }
 
-export function listStaffs(branchId?: string): Promise<StaffMember[]> {
-  return apiClient<StaffMember[]>("/api/v1/auth/staffs", { params: { branchId } });
-}
-
-export function createStaff(body: CreateStaffRequest): Promise<StaffMember> {
-  return apiClient<StaffMember>("/api/v1/auth/staffs", { method: "POST", body });
-}
-
-export function assignStaffBranch(staffId: string, branchId: string): Promise<StaffMember> {
-  return apiClient<StaffMember>(`/api/v1/auth/staffs/${staffId}/branch`, {
+export function assignStaffBranch(staffId: string, branchId?: string): Promise<StaffResponse> {
+  return apiClient<StaffResponse>(`/api/v1/auth/staffs/${staffId}/branch`, {
     method: "PUT",
-    body: { branchId },
+    body: branchId ? { branchId } : undefined,
   });
 }
 
-export function deleteStaff(staffId: string): Promise<void> {
-  return apiClient<void>(`/api/v1/auth/staffs/${staffId}`, { method: "DELETE" });
+export function unlockStaffLogin(staffId: string): Promise<void> {
+  return apiClient<void>(`/api/v1/auth/staffs/${staffId}/unlock-login`, { method: "POST" });
 }
 
-export function getBranchPaymentConfig(branchId: string): Promise<BranchPaymentConfig> {
-  return apiClient<BranchPaymentConfig>(`/api/v1/auth/branches/${branchId}/payment-config`);
+export function getBranchPaymentSettings(branchId: string): Promise<PaymentSettingsResponse> {
+  return apiClient<PaymentSettingsResponse>(`/api/v1/auth/branches/${branchId}/payment-settings`);
 }
 
-export function saveBranchPaymentConfig(
+export function updateBranchPaymentSettings(
   branchId: string,
-  body: Omit<BranchPaymentConfig, "branchId" | "verified" | "webhookConnected">,
-): Promise<BranchPaymentConfig> {
-  return apiClient<BranchPaymentConfig>(`/api/v1/auth/branches/${branchId}/payment-config`, {
+  body: UpdatePaymentSettingsRequest,
+): Promise<PaymentSettingsResponse> {
+  return apiClient<PaymentSettingsResponse>(`/api/v1/auth/branches/${branchId}/payment-settings`, {
     method: "PUT",
     body,
   });
 }
 
-export function verifyBranchPaymentConfig(branchId: string): Promise<{ qrUrl: string; amount: number; referenceCode: string }> {
-  return apiClient<{ qrUrl: string; amount: number; referenceCode: string }>(
-    `/api/v1/auth/branches/${branchId}/payment-config/verify`,
+export function startVietQrVerification(branchId: string): Promise<VietQrVerificationResponse> {
+  return apiClient<VietQrVerificationResponse>(
+    `/api/v1/auth/branches/${branchId}/payment-settings/vietqr-verification`,
     { method: "POST" },
   );
 }

@@ -1,288 +1,190 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, Check, Printer, RefreshCw, RotateCcw, Wifi, WifiOff, XCircle } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, Printer, RefreshCw, RotateCcw, Wifi, XCircle } from "lucide-react";
 import {
-  acknowledgeKdsAlert,
-  sendKdsHeartbeat,
-  syncKdsTickets,
-  toggleKdsProductAvailability,
-  undoKdsItemStatus,
-  updateKdsItemStatus,
-  type KdsMenuItemAvailability,
+  acknowledgeItemAlert,
+  advanceItemStatus,
+  enqueueCupLabelsPrint,
+  listKitchenTickets,
+  listMyStations,
+  listPrepAreaDishesStatus,
+  markDishOutOfStock,
+  resumeDish,
+  sendStationHeartbeat,
+  serveKitchenItem,
+  syncStationTickets,
+  undoItemStatus,
+  type KitchenTicketItemResponse,
 } from "@/features/kds/api/kds-api";
+import { ApiError } from "@/shared/api/client";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 
-type StationId = "BEP-NONG" | "QUAY-BAR";
-type ItemStatus = "PENDING" | "COOKING" | "DONE" | "SERVED";
-
-interface EnhancedTicketItem {
-  id: string;
-  name: string;
-  quantity: number;
-  note?: string;
-  status: ItemStatus;
-  startedAt?: number;
-  prepDurationSeconds?: number;
-  canUndo?: boolean;
-}
-
-interface EnhancedTicket {
-  id: string;
-  fifoOrder: number;
-  stationId: StationId;
-  orderCode: string;
-  tableName: string;
-  createdAt: string;
-  alertMessage?: string;
-  alertAcknowledged?: boolean;
-  items: EnhancedTicketItem[];
-}
-
-const INITIAL_TICKETS: EnhancedTicket[] = [];
-
-const INITIAL_AVAILABILITY: KdsMenuItemAvailability[] = [];
-
 /**
- * Figma KDS-01, KDS-02 & KDS-03 — Màn hình Bếp Nóng / Quầy Bar (US-10, US-11, US-12, US-31).
+ * Figma KDS-01, KDS-02 & KDS-03 — Màn hình Bếp Nóng / Quầy Bar (US-10, US-11, US-12, US-31), nối trực tiếp kitchen-service.
  */
 export function KitchenPage() {
-  const [station, setStation] = useState<StationId>("BEP-NONG");
-  const [online, setOnline] = useState(true);
-  const [fallbackPrintActive, setFallbackPrintActive] = useState(false);
-  const [tickets, setTickets] = useState<EnhancedTicket[]>(INITIAL_TICKETS);
+  const queryClient = useQueryClient();
+  const [selectedStationId, setSelectedStationId] = useState<string>("");
   const [showOutOfStockModal, setShowOutOfStockModal] = useState(false);
-  const [menuAvailability, setMenuAvailability] = useState<KdsMenuItemAvailability[]>(INITIAL_AVAILABILITY);
-  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const stationsQuery = useQuery({
+    queryKey: ["kitchen", "my-stations"],
+    queryFn: () => listMyStations(),
+  });
+
+  const stations = stationsQuery.data ?? [];
+  const activeStation = stations.find((s) => s.id === selectedStationId) ?? stations[0] ?? null;
+
+  const ticketsQuery = useQuery({
+    queryKey: ["kitchen", "tickets", activeStation?.id],
+    queryFn: () => listKitchenTickets(activeStation?.id),
+    refetchInterval: 10000,
+  });
+
+  const dishesStatusQuery = useQuery({
+    queryKey: ["kitchen", "dishes-status", activeStation?.id],
+    queryFn: () => listPrepAreaDishesStatus(activeStation!.id),
+    enabled: Boolean(showOutOfStockModal && activeStation?.id),
+  });
 
   useEffect(() => {
-    const interval = window.setInterval(() => {
-      if (!online) return;
-      void sendKdsHeartbeat(station).catch(() => undefined);
-    }, 30000);
+    if (!activeStation?.id) return;
+    const stationId = activeStation.id;
+    const send = () => void sendStationHeartbeat(stationId, "web-kds").catch(() => undefined);
+    send();
+    const interval = window.setInterval(send, 30000);
     return () => window.clearInterval(interval);
-  }, [station, online]);
+  }, [activeStation?.id]);
 
-  const stationTickets = tickets.filter((t) => t.stationId === station);
+  const invalidateTickets = () => void queryClient.invalidateQueries({ queryKey: ["kitchen", "tickets"] });
+
+  const advanceMut = useMutation({
+    mutationFn: (item: KitchenTicketItemResponse) =>
+      item.status === "DONE" ? serveKitchenItem(item.id) : advanceItemStatus(item.id),
+    onSuccess: invalidateTickets,
+    onError: (err) => setNotice(err instanceof ApiError ? err.message : "Không thể cập nhật trạng thái món."),
+  });
+
+  const undoMut = useMutation({
+    mutationFn: undoItemStatus,
+    onSuccess: invalidateTickets,
+    onError: (err) => setNotice(err instanceof ApiError ? err.message : "Hết thời gian Undo (30s)."),
+  });
+
+  const ackMut = useMutation({
+    mutationFn: acknowledgeItemAlert,
+    onSuccess: invalidateTickets,
+  });
+
+  const toggleDishMut = useMutation({
+    mutationFn: ({ productId, isAvailable }: { productId: string; isAvailable: boolean }) =>
+      isAvailable ? markDishOutOfStock(productId, "Hết nguyên liệu tại bếp") : resumeDish(productId),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["kitchen", "dishes-status"] }),
+    onError: (err) => setNotice(err instanceof ApiError ? err.message : "Không thể cập nhật trạng thái món."),
+  });
 
   async function handleSyncFifo() {
-    setSyncNotice("Đang đồng bộ phiếu FIFO từ kitchen-service...");
-    try {
-      await syncKdsTickets(station);
-      setSyncNotice("Đã đồng bộ FIFO mới nhất.");
-    } catch {
-      setSyncNotice("Đã đồng bộ trạng thái cục bộ (FIFO #1 → #2).");
+    if (!activeStation) {
+      await ticketsQuery.refetch();
+      return;
     }
-    window.setTimeout(() => setSyncNotice(null), 2500);
-  }
-
-  async function handleAcknowledgeAlert(ticketId: string) {
-    setTickets((prev) => prev.map((t) => (t.id === ticketId ? { ...t, alertAcknowledged: true } : t)));
     try {
-      await acknowledgeKdsAlert(ticketId);
-    } catch {
-      // Optimistic
+      await syncStationTickets(activeStation.id);
+      await ticketsQuery.refetch();
+      setNotice("Đã đồng bộ FIFO mới nhất từ kitchen-service.");
+    } catch (err) {
+      setNotice(err instanceof ApiError ? err.message : "Không thể đồng bộ trạm KDS.");
     }
   }
 
-  async function handleAdvanceItem(ticketId: string, item: EnhancedTicketItem) {
-    const next: ItemStatus =
-      item.status === "PENDING" ? "COOKING" : item.status === "COOKING" ? "DONE" : "SERVED";
-    const now = Date.now();
-    const prepDurationSeconds =
-      next === "DONE" && item.startedAt ? Math.max(1, Math.round((now - item.startedAt) / 1000)) : item.prepDurationSeconds;
-
-    setTickets((prev) =>
-      prev.map((t) =>
-        t.id === ticketId
-          ? {
-              ...t,
-              items: t.items.map((it) =>
-                it.id === item.id
-                  ? {
-                      ...it,
-                      status: next,
-                      startedAt: next === "COOKING" ? now : it.startedAt,
-                      prepDurationSeconds,
-                      canUndo: next === "COOKING" || next === "DONE",
-                    }
-                  : it,
-              ),
-            }
-          : t,
-      ),
-    );
-    try {
-      await updateKdsItemStatus(item.id, next);
-    } catch {
-      // Optimistic
-    }
-  }
-
-  async function handleUndoItem(ticketId: string, item: EnhancedTicketItem) {
-    const prevStatus: ItemStatus = item.status === "DONE" ? "COOKING" : "PENDING";
-    setTickets((prev) =>
-      prev.map((t) =>
-        t.id === ticketId
-          ? {
-              ...t,
-              items: t.items.map((it) =>
-                it.id === item.id ? { ...it, status: prevStatus, canUndo: false } : it,
-              ),
-            }
-          : t,
-      ),
-    );
-    try {
-      await undoKdsItemStatus(item.id);
-    } catch {
-      // Optimistic
-    }
-  }
-
-  async function handleToggleAvailability(item: KdsMenuItemAvailability) {
-    const nextStatus = item.status === "ACTIVE" ? "OUT_OF_STOCK" : "ACTIVE";
-    setMenuAvailability((prev) =>
-      prev.map((m) =>
-        m.productId === item.productId
-          ? {
-              ...m,
-              status: nextStatus,
-              updatedNote:
-                nextStatus === "OUT_OF_STOCK"
-                  ? `Đã khóa trên POS lúc ${new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`
-                  : undefined,
-            }
-          : m,
-      ),
-    );
-    try {
-      await toggleKdsProductAvailability(item.productId, nextStatus);
-    } catch {
-      // Optimistic
-    }
-  }
+  const tickets = ticketsQuery.data ?? [];
+  const dishes = dishesStatusQuery.data ?? [];
 
   return (
     <div className="min-h-full bg-[var(--color-bg-canvas,#f8fafc)] flex flex-col">
-      {/* Dark KDS Top Bar (Figma KDS-01) */}
+      {/* Dark KDS Top Bar */}
       <div className="bg-[#0f1729] text-white px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-lg font-semibold">
-            KDS • {station === "BEP-NONG" ? "Trạm Bếp Nóng" : "Trạm Quầy Bar (TSPL)"}
+            KDS • {activeStation ? activeStation.areaName : "Chưa có trạm chế biến"}
           </h1>
-          <div className="flex bg-slate-800 rounded-lg p-0.5">
-            <button
-              type="button"
-              onClick={() => setStation("BEP-NONG")}
-              className={`px-3 py-1 rounded-md text-xs font-semibold ${
-                station === "BEP-NONG" ? "bg-[var(--color-bg-primary,#0070f4)] text-white" : "text-slate-300"
-              }`}
-            >
-              Bếp Nóng
-            </button>
-            <button
-              type="button"
-              onClick={() => setStation("QUAY-BAR")}
-              className={`px-3 py-1 rounded-md text-xs font-semibold ${
-                station === "QUAY-BAR" ? "bg-[var(--color-bg-primary,#0070f4)] text-white" : "text-slate-300"
-              }`}
-            >
-              Quầy Bar
-            </button>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setOnline((v) => !v);
-              setFallbackPrintActive((v) => !v);
-            }}
-          >
-            <Badge status={online ? "success" : "danger"}>
-              {online ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
-              {online ? "Online • Heartbeat OK" : "Offline • Đã bật In dự phòng"}
-            </Badge>
-          </button>
-          <Badge status="info">QĐ-11: Đã cách ly trạm</Badge>
+          {stations.length > 0 && (
+            <div className="flex bg-slate-800 rounded-lg p-0.5">
+              {stations.map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setSelectedStationId(st.id)}
+                  className={`px-3 py-1 rounded-md text-xs font-semibold ${
+                    st.id === activeStation?.id ? "bg-[var(--color-bg-primary,#0070f4)] text-white" : "text-slate-300"
+                  }`}
+                >
+                  {st.areaName}
+                </button>
+              ))}
+            </div>
+          )}
+          <Badge status="success">
+            <Wifi className="w-3.5 h-3.5" /> Heartbeat Active
+          </Badge>
+          <Badge status="info">QĐ-11</Badge>
         </div>
 
         <div className="flex items-center gap-2.5">
           <Button variant="secondary" size="sm" onClick={() => void handleSyncFifo()}>
             <RefreshCw className="w-3.5 h-3.5" /> Đồng bộ lại (Sync)
           </Button>
-          <Button variant="danger" size="sm" onClick={() => setShowOutOfStockModal(true)}>
+          <Button variant="danger" size="sm" disabled={!activeStation} onClick={() => setShowOutOfStockModal(true)}>
             <XCircle className="w-3.5 h-3.5" /> Báo hết món (US-12)
           </Button>
         </div>
       </div>
 
-      {/* Fallback Print Warning Banner */}
-      {fallbackPrintActive && (
-        <div className="bg-[var(--color-bg-warning-soft,#fffbeb)] border-b border-amber-200 px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-900">
-          <span className="font-medium flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-            Phát hiện trạm phụ mất Heartbeat — Hệ thống tự động kích hoạt In dự phòng (Fallback Print) sang máy in nhiệt.
-          </span>
-          <Badge status="warning">Fallback Print Active</Badge>
-        </div>
+      {notice && (
+        <div className="bg-blue-50 text-blue-800 text-xs font-medium px-6 py-2 border-b border-blue-100">{notice}</div>
       )}
 
-      {syncNotice && (
-        <div className="bg-blue-50 text-blue-800 text-xs font-medium px-6 py-2 border-b border-blue-100">
-          {syncNotice}
+      {/* Tickets Grid */}
+      {ticketsQuery.isLoading ? (
+        <p className="text-sm text-slate-500 py-12 text-center">Đang tải phiếu chế biến từ kitchen-service...</p>
+      ) : tickets.length === 0 ? (
+        <div className="m-6 bg-white border border-dashed border-slate-300 rounded-2xl p-12 text-center space-y-1">
+          <p className="text-sm font-semibold text-slate-700">Hiện chưa có phiếu chế biến nào đang chờ.</p>
+          <p className="text-xs text-slate-500">Khi POS gửi đơn sang bếp, phiếu sẽ tự động hiển thị theo thứ tự FIFO.</p>
         </div>
-      )}
-
-      {/* Tickets Grid (FIFO) */}
-      <div className="p-6 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-        {stationTickets.map((ticket) => {
-          const allDone = ticket.items.every((i) => i.status === "DONE" || i.status === "SERVED");
-          return (
+      ) : (
+        <div className="p-6 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+          {tickets.map((ticket) => (
             <div
               key={ticket.id}
               className={`bg-white rounded-[var(--radius-xl,16px)] border-2 p-5 shadow-sm flex flex-col gap-3.5 ${
-                ticket.alertMessage && !ticket.alertAcknowledged
-                  ? "border-red-400"
-                  : allDone
-                    ? "border-emerald-400"
-                    : "border-slate-300"
+                ticket.hasUnacknowledgedAlert ? "border-red-400" : "border-slate-300"
               }`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h2 className="text-lg font-semibold text-slate-900">
-                    {ticket.tableName} • {ticket.orderCode}
+                    {ticket.tableName ?? "Mang về"} • {ticket.orderCode}
                   </h2>
                   <p className="text-xs text-slate-500">
-                    FIFO #{ticket.fifoOrder} • Nhận lúc {ticket.createdAt}
+                    Phiếu #{ticket.ticketNumber} • {ticket.prepAreaName}
                   </p>
                 </div>
-                <Badge status={allDone ? "success" : "neutral"}>{allDone ? "HOÀN TẤT" : "QUEUED"}</Badge>
+                <Badge status={ticket.status === "READY" ? "success" : "neutral"}>{ticket.status}</Badge>
               </div>
 
-              {/* US-10 Cancel / Edit / Move Table Alert */}
-              {ticket.alertMessage && !ticket.alertAcknowledged && (
-                <div className="bg-red-50 border border-red-200 rounded-lg p-3 space-y-2">
-                  <p className="text-xs font-semibold text-red-700">{ticket.alertMessage}</p>
-                  <Button size="sm" variant="danger" onClick={() => void handleAcknowledgeAlert(ticket.id)}>
-                    Xác nhận đã xem (acknowledge-alert)
-                  </Button>
-                </div>
-              )}
-
-              {/* Items List — 1-Touch US-11 */}
               <div className="space-y-2.5 flex-1">
                 {ticket.items.map((item) => (
-                  <div
-                    key={item.id}
-                    className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2"
-                  >
+                  <div key={item.id} className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="text-sm font-semibold text-slate-900">
-                          {item.quantity}x {item.name}
+                          {item.quantity}x {item.productName} {item.variantName ? `(${item.variantName})` : ""}
                         </p>
                         {item.note && <p className="text-xs text-slate-600">{item.note}</p>}
-                        {item.prepDurationSeconds !== undefined && (
+                        {item.prepDurationSeconds != null && (
                           <p className="text-[11px] text-emerald-700 font-medium">
                             Thời gian chế biến: {item.prepDurationSeconds}s
                           </p>
@@ -294,103 +196,113 @@ export function KitchenPage() {
                             ? "info"
                             : item.status === "DONE"
                               ? "success"
-                              : item.status === "COOKING"
+                              : item.status === "IN_PROGRESS"
                                 ? "warning"
-                                : "neutral"
+                                : item.status === "CANCELLED"
+                                  ? "danger"
+                                  : "neutral"
                         }
                       >
-                        {item.status === "PENDING"
-                          ? "Chờ làm"
-                          : item.status === "COOKING"
-                            ? "Đang nấu"
-                            : item.status === "DONE"
-                              ? "Xong"
-                              : "Đã ra món"}
+                        {item.status}
                       </Badge>
                     </div>
 
+                    {(item.modified || item.status === "CANCELLED") && !item.alertAcknowledgedAt && (
+                      <Button size="sm" variant="danger" onClick={() => ackMut.mutate(item.id)}>
+                        Xác nhận cảnh báo hủy/sửa
+                      </Button>
+                    )}
+
                     <div className="flex flex-wrap items-center gap-2">
-                      {item.status !== "SERVED" && (
+                      {item.status !== "SERVED" && item.status !== "CANCELLED" && (
                         <Button
                           size="sm"
-                          variant={item.status === "PENDING" ? "primary" : item.status === "COOKING" ? "ghost" : "secondary"}
-                          onClick={() => void handleAdvanceItem(ticket.id, item)}
+                          variant={item.status === "QUEUED" ? "primary" : "secondary"}
+                          onClick={() => advanceMut.mutate(item)}
                           className="flex-1"
                         >
                           <Check className="w-3.5 h-3.5" />
-                          {item.status === "PENDING"
+                          {item.status === "QUEUED"
                             ? "1 chạm: Bắt đầu làm"
-                            : item.status === "COOKING"
+                            : item.status === "IN_PROGRESS"
                               ? "1 chạm: Hoàn tất (DONE)"
-                              : "Xác nhận đã ra món (SERVED)"}
+                              : "Đã ra món (SERVED)"}
                         </Button>
                       )}
                       {item.canUndo && (
-                        <Button size="sm" variant="secondary" onClick={() => void handleUndoItem(ticket.id, item)}>
+                        <Button size="sm" variant="secondary" onClick={() => undoMut.mutate(item.id)}>
                           <RotateCcw className="w-3.5 h-3.5" /> Undo
-                        </Button>
-                      )}
-                      {station === "QUAY-BAR" && (
-                        <Button size="sm" variant="secondary" onClick={() => window.print()}>
-                          <Printer className="w-3.5 h-3.5" /> Tem TSPL
                         </Button>
                       )}
                     </div>
                   </div>
                 ))}
               </div>
+
+              <div className="flex justify-end pt-2 border-t border-slate-100">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => void enqueueCupLabelsPrint(ticket.id).then(() => setNotice("Đã tạo lệnh in tem ly TSPL."))}
+                >
+                  <Printer className="w-3.5 h-3.5" /> In tem ly (TSPL)
+                </Button>
+              </div>
             </div>
-          );
-        })}
-      </div>
+          ))}
+        </div>
+      )}
 
       {/* KDS-03 Modal: Báo Hết Món / Mở Bán Lại (US-12) */}
-      {showOutOfStockModal && (
+      {showOutOfStockModal && activeStation && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-3xl bg-white rounded-[var(--radius-xl,16px)] p-6 space-y-4 shadow-2xl">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-xl font-bold text-slate-900">
-                Quản lý Trạng thái Món tại KDS (US-12)
+                Trạng thái Món tại {activeStation.areaName} (US-12)
               </h2>
               <Badge status="danger">Đồng bộ khóa bán tức thì sang Catalog &amp; POS</Badge>
             </div>
 
-            <div className="bg-amber-50 border border-amber-300 rounded-lg px-4 py-2.5 text-xs text-slate-800">
-              ⚠ Khi đầu bếp báo hết món, <code>kitchen-service</code> sẽ gọi nội bộ cập nhật <code>OUT_OF_STOCK</code>{" "}
-              tại <code>catalog-service</code> theo chi nhánh và phát sự kiện khóa món realtime tới POS.
-            </div>
-
-            <div className="space-y-2.5 max-h-[55vh] overflow-y-auto">
-              {menuAvailability.map((m) => (
-                <div
-                  key={m.productId}
-                  className={`flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl border ${
-                    m.status === "OUT_OF_STOCK" ? "bg-red-50/70 border-red-300" : "bg-slate-50 border-slate-200"
-                  }`}
-                >
-                  <div>
-                    <p className="font-semibold text-slate-900">
-                      {m.productCode} • {m.name}
-                    </p>
-                    <p className="text-xs text-slate-600">
-                      {m.stationName} • {m.updatedNote ?? "Đang mở bán"}
-                    </p>
+            {dishesStatusQuery.isLoading ? (
+              <p className="text-sm text-slate-500 py-8 text-center">Đang tải danh sách món của trạm...</p>
+            ) : dishes.length === 0 ? (
+              <p className="text-sm text-slate-500 py-8 text-center">
+                Trạm này chưa có món ăn nào được ánh xạ.
+              </p>
+            ) : (
+              <div className="space-y-2.5 max-h-[55vh] overflow-y-auto">
+                {dishes.map((m) => (
+                  <div
+                    key={m.productId}
+                    className={`flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl border ${
+                      !m.isAvailable ? "bg-red-50/70 border-red-300" : "bg-slate-50 border-slate-200"
+                    }`}
+                  >
+                    <div>
+                      <p className="font-semibold text-slate-900">
+                        {m.productCode ? `${m.productCode} • ` : ""}
+                        {m.productName}
+                      </p>
+                      {m.unavailableReason && <p className="text-xs text-slate-600">{m.unavailableReason}</p>}
+                    </div>
+                    <div className="flex items-center gap-2.5">
+                      <Badge status={m.isAvailable ? "success" : "danger"}>
+                        {m.isAvailable ? "Đang bán" : "TẠM HẾT"}
+                      </Badge>
+                      <Button
+                        size="sm"
+                        variant={m.isAvailable ? "danger" : "primary"}
+                        disabled={toggleDishMut.isPending}
+                        onClick={() => toggleDishMut.mutate({ productId: m.productId, isAvailable: m.isAvailable })}
+                      >
+                        {m.isAvailable ? "Báo Hết món" : "Mở bán lại"}
+                      </Button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2.5">
-                    <Badge status={m.status === "ACTIVE" ? "success" : "danger"}>
-                      {m.status === "ACTIVE" ? "Còn món" : "HẾT MÓN (OUT_OF_STOCK)"}
-                    </Badge>
-                    <Button
-                      size="sm"
-                      variant={m.status === "ACTIVE" ? "danger" : "primary"}
-                      onClick={() => void handleToggleAvailability(m)}
-                    >
-                      {m.status === "ACTIVE" ? "Báo Hết món" : "Mở bán lại"}
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
 
             <div className="flex justify-end pt-2">
               <Button variant="secondary" onClick={() => setShowOutOfStockModal(false)}>

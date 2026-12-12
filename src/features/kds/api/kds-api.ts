@@ -1,61 +1,216 @@
 import { apiClient } from "@/shared/api/client";
 
-export interface KitchenStation {
+export type PrinterRole = "CASHIER_RECEIPT" | "KITCHEN" | "BAR" | "CUP_LABEL";
+export type PrinterConnectionType = "LAN" | "USB" | "BLUETOOTH";
+export type PaperWidth = "MM_58" | "MM_80" | "LABEL_40X30" | "LABEL_50X30";
+export type PrinterProtocol = "ESC_POS" | "TSPL" | "ZPL" | "HTML";
+
+export interface PrepAreaResponse {
   id: string;
-  code: string;
-  name: string;
-  printerName: string;
-  fallbackPrinter: string;
-  mappedCategories: string[];
-  assignedStaff: string[];
-  online: boolean;
+  tenantId: string;
+  branchId: string;
+  areaCode: string;
+  areaName: string;
+  printerName?: string | null;
+  printerIp?: string | null;
+  printerPort?: number | null;
+  kdsDeviceId?: string | null;
+  isDefault?: boolean;
+  isActive?: boolean;
+  sortOrder?: number;
+  mappingCount?: number;
 }
 
-export interface KdsMenuItemAvailability {
+export interface CreatePrepAreaRequest {
+  areaCode: string;
+  areaName: string;
+  printerName?: string;
+  printerIp?: string;
+  printerPort?: number;
+  isDefault?: boolean;
+  sortOrder?: number;
+}
+
+export interface BranchPrinterResponse {
+  id: string;
+  name: string;
+  role: PrinterRole;
+  prepAreaId?: string | null;
+  connectionType: PrinterConnectionType;
+  ipAddress?: string | null;
+  port?: number | null;
+  deviceIdentifier?: string | null;
+  paperWidth?: PaperWidth | null;
+  commandProtocol?: PrinterProtocol | null;
+  cashDrawerEnabled: boolean;
+  defaultCopies: number;
+  fallbackPrinterId?: string | null;
+  autoFailover: boolean;
+  healthStatus?: string | null;
+  lastErrorMessage?: string | null;
+  active: boolean;
+}
+
+export interface CreateBranchPrinterRequest {
+  name: string;
+  role: PrinterRole;
+  prepAreaId?: string | null;
+  connectionType: PrinterConnectionType;
+  ipAddress?: string | null;
+  port?: number | null;
+  deviceIdentifier?: string | null;
+  paperWidth?: PaperWidth;
+  commandProtocol?: PrinterProtocol;
+  cashDrawerEnabled?: boolean;
+  defaultCopies?: number;
+  fallbackPrinterId?: string | null;
+  autoFailover?: boolean;
+}
+
+export interface PrintAuditLogResponse {
+  id: string;
+  action: string;
+  documentType?: string;
+  actorName?: string;
+  reason?: string;
+  createdAt?: string;
+}
+
+export type BackendKitchenItemStatus = "QUEUED" | "IN_PROGRESS" | "DONE" | "SERVED" | "CANCELLED";
+
+export interface KitchenTicketItemResponse {
+  id: string;
+  ticketId: string;
+  orderId: string;
+  productName: string;
+  variantName?: string | null;
+  quantity: number;
+  optionsSummary?: string | null;
+  note?: string | null;
+  status: BackendKitchenItemStatus;
+  cancelReason?: string | null;
+  modified?: boolean;
+  modificationSummary?: string | null;
+  alertAcknowledgedAt?: string | null;
+  prepDurationSeconds?: number | null;
+  canUndo?: boolean;
+}
+
+export interface KitchenTicketResponse {
+  id: string;
+  prepAreaId: string;
+  prepAreaName: string;
+  ticketNumber: string;
+  orderCode: string;
+  sequenceNo?: number;
+  fallbackPrintTriggered?: boolean;
+  hasUnacknowledgedAlert?: boolean;
+  tableName?: string | null;
+  status: string;
+  receivedAt?: string;
+  items: KitchenTicketItemResponse[];
+}
+
+export interface PrepAreaDishStatusResponse {
   productId: string;
-  productCode: string;
-  name: string;
-  stationName: string;
-  status: "ACTIVE" | "OUT_OF_STOCK";
-  updatedNote?: string;
+  productCode?: string;
+  productName: string;
+  isAvailable: boolean;
+  unavailableReason?: string | null;
 }
 
-export function listKitchenStations(): Promise<KitchenStation[]> {
-  return apiClient<KitchenStation[]>("/api/v1/kitchen/stations");
+// Prep Areas (US-39)
+export function listPrepAreas(branchId?: string): Promise<PrepAreaResponse[]> {
+  return apiClient<PrepAreaResponse[]>("/api/v1/kitchen/prep-areas", { params: { branchId } });
 }
 
-export function sendKdsHeartbeat(stationId: string): Promise<{ ok: boolean; fallbackPrintActive: boolean }> {
-  return apiClient<{ ok: boolean; fallbackPrintActive: boolean }>("/api/v1/kds/heartbeat", {
+export function listMyStations(branchId?: string): Promise<PrepAreaResponse[]> {
+  return apiClient<PrepAreaResponse[]>("/api/v1/kitchen/prep-areas/my-stations", { params: { branchId } });
+}
+
+export function createPrepArea(body: CreatePrepAreaRequest, branchId?: string): Promise<PrepAreaResponse> {
+  return apiClient<PrepAreaResponse>("/api/v1/kitchen/prep-areas", { method: "POST", body, params: { branchId } });
+}
+
+export function deletePrepArea(id: string, branchId?: string): Promise<void> {
+  return apiClient<void>(`/api/v1/kitchen/prep-areas/${id}`, { method: "DELETE", params: { branchId } });
+}
+
+// Printers & Print Hub (US-31)
+export function listPrinters(branchId?: string): Promise<BranchPrinterResponse[]> {
+  return apiClient<BranchPrinterResponse[]>("/api/v1/print/printers", { params: { branchId } });
+}
+
+export function createPrinter(body: CreateBranchPrinterRequest, branchId?: string): Promise<BranchPrinterResponse> {
+  return apiClient<BranchPrinterResponse>("/api/v1/print/printers", { method: "POST", body, params: { branchId } });
+}
+
+export function deletePrinter(printerId: string, branchId?: string): Promise<void> {
+  return apiClient<void>(`/api/v1/print/printers/${printerId}`, { method: "DELETE", params: { branchId } });
+}
+
+export function testPrinter(printerId: string, branchId?: string): Promise<unknown> {
+  return apiClient(`/api/v1/print/printers/${printerId}/test`, { method: "POST", params: { branchId } });
+}
+
+export function openCashDrawer(printerId: string, reason: string): Promise<unknown> {
+  return apiClient("/api/v1/print/cash-drawer/open", { method: "POST", body: { printerId, reason } });
+}
+
+export function listPrintAuditLogs(branchId?: string): Promise<PrintAuditLogResponse[]> {
+  return apiClient<PrintAuditLogResponse[]>("/api/v1/print/audit-logs", { params: { branchId } });
+}
+
+// KDS Tickets & 1-Touch (US-10, US-11)
+export function listKitchenTickets(prepAreaId?: string): Promise<KitchenTicketResponse[]> {
+  return apiClient<KitchenTicketResponse[]>("/api/v1/kitchen/tickets", { params: { prepAreaId } });
+}
+
+export function syncStationTickets(prepAreaId: string): Promise<{ tickets?: KitchenTicketResponse[] }> {
+  return apiClient(`/api/v1/kitchen/stations/${prepAreaId}/sync`);
+}
+
+export function sendStationHeartbeat(prepAreaId: string, deviceId: string): Promise<unknown> {
+  return apiClient(`/api/v1/kitchen/stations/${prepAreaId}/heartbeat`, {
     method: "POST",
-    body: { stationId },
+    body: { deviceId, status: "ONLINE" },
   });
 }
 
-export function syncKdsTickets(stationId: string): Promise<unknown[]> {
-  return apiClient<unknown[]>("/api/v1/kds/tickets", { params: { stationId } });
-}
-
-export function acknowledgeKdsAlert(ticketId: string): Promise<void> {
-  return apiClient<void>(`/api/v1/kds/tickets/${ticketId}/acknowledge-alert`, { method: "POST" });
-}
-
-export function updateKdsItemStatus(
-  itemId: string,
-  status: "COOKING" | "DONE" | "SERVED",
-): Promise<{ itemId: string; status: string; prepDurationSeconds?: number }> {
-  return apiClient(`/api/v1/kds/items/${itemId}/status`, { method: "PATCH", body: { status } });
-}
-
-export function undoKdsItemStatus(itemId: string): Promise<{ itemId: string; status: string }> {
-  return apiClient(`/api/v1/kds/items/${itemId}/undo`, { method: "POST" });
-}
-
-export function toggleKdsProductAvailability(
-  productId: string,
-  status: "ACTIVE" | "OUT_OF_STOCK",
-): Promise<KdsMenuItemAvailability> {
-  return apiClient<KdsMenuItemAvailability>(`/api/v1/kds/products/${productId}/availability`, {
-    method: "PATCH",
-    body: { status },
+export function acknowledgeItemAlert(ticketItemId: string): Promise<KitchenTicketItemResponse> {
+  return apiClient<KitchenTicketItemResponse>(`/api/v1/kitchen/items/${ticketItemId}/acknowledge-alert`, {
+    method: "POST",
   });
+}
+
+export function advanceItemStatus(ticketItemId: string): Promise<KitchenTicketItemResponse> {
+  return apiClient<KitchenTicketItemResponse>(`/api/v1/kitchen/items/${ticketItemId}/status`, { method: "PATCH" });
+}
+
+export function undoItemStatus(ticketItemId: string): Promise<unknown> {
+  return apiClient(`/api/v1/kitchen/items/${ticketItemId}/undo`, { method: "POST" });
+}
+
+export function serveKitchenItem(ticketItemId: string): Promise<KitchenTicketItemResponse> {
+  return apiClient<KitchenTicketItemResponse>(`/api/v1/kitchen/items/${ticketItemId}/serve`, { method: "POST" });
+}
+
+export function enqueueCupLabelsPrint(ticketId: string): Promise<unknown> {
+  return apiClient(`/api/v1/kitchen/tickets/${ticketId}/print-labels`, { method: "POST" });
+}
+
+// KDS Dish Availability (US-12)
+export function listPrepAreaDishesStatus(prepAreaId: string): Promise<PrepAreaDishStatusResponse[]> {
+  return apiClient<PrepAreaDishStatusResponse[]>(`/api/v1/kitchen/prep-areas/${prepAreaId}/dishes-status`);
+}
+
+export function markDishOutOfStock(productId: string, reason: string): Promise<unknown> {
+  return apiClient(`/api/v1/kitchen/dishes/${productId}/out-of-stock`, {
+    method: "POST",
+    body: { reason },
+  });
+}
+
+export function resumeDish(productId: string): Promise<unknown> {
+  return apiClient(`/api/v1/kitchen/dishes/${productId}/resume`, { method: "POST" });
 }

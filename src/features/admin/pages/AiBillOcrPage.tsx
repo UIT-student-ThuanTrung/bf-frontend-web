@@ -1,99 +1,85 @@
 import { useState, type ChangeEvent } from "react";
 import { CheckCircle2, FileImage, Sparkles, Upload } from "lucide-react";
 import {
-  approveOcrBillToDraftReceipt,
-  scanBillImage,
-  setOcrPilotStatus,
-  type OcrBillLine,
-  type OcrBillResult,
+  extractBillOcr,
+  recordBillOcrReview,
+  type BillOcrLineResponse,
+  type BillOcrResponse,
 } from "@/features/ai-ocr/api/ocr-api";
+import { ApiError } from "@/shared/api/client";
 import { formatVnd } from "@/shared/lib/format";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 
-const INVENTORY_INGREDIENTS = [
-  { id: "ing-beef", name: "Thịt bò tươi (kg)" },
-  { id: "ing-milk", name: "Sữa tươi không đường (lít)" },
-  { id: "ing-pearl", name: "Trân châu đen (kg)" },
-  { id: "ing-coffee", name: "Cà phê hạt Robusta (kg)" },
-  { id: "ing-tea", name: "Trà đen đặc biệt (gói)" },
-];
-
 /**
- * Figma INV-01 — AI Bill OCR (Gemini) & Tạo Phiếu nhập kho nháp (ai-service + inventory-service).
+ * Figma INV-01 — AI Bill OCR (Gemini), nối trực tiếp ai-service (/api/v1/ai/bill-ocr & /api/v1/ai/bill-ocr/review).
  */
 export function AiBillOcrPage() {
-  const [pilotEnabled, setPilotEnabled] = useState(true);
-  const [usedQuota, setUsedQuota] = useState(0);
-  const monthlyQuota = 100;
-
-  const [bill, setBill] = useState<OcrBillResult | null>(null);
+  const [bill, setBill] = useState<BillOcrResponse | null>(null);
+  const [correctedCount, setCorrectedCount] = useState(0);
   const [scanning, setScanning] = useState(false);
-  const [approvedReceipt, setApprovedReceipt] = useState<string | null>(null);
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [reviewSuccess, setReviewSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const totalAmount = bill ? bill.lines.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0) : 0;
-
-  async function handleTogglePilot() {
-    const next = !pilotEnabled;
-    setPilotEnabled(next);
-    try {
-      await setOcrPilotStatus(next);
-    } catch {
-      // Optimistic
-    }
-  }
+  const lines = bill?.lines ?? [];
+  const totalAmount =
+    bill?.totalAmount ??
+    lines.reduce((sum, l) => sum + (Number(l.quantity) || 0) * (Number(l.unitPrice ?? l.inferredUnitPrice) || 0), 0);
 
   async function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!pilotEnabled) {
-      setError("Tính năng AI Bill OCR Pilot đang tắt cho gian hàng này.");
-      return;
-    }
     setError(null);
-    setApprovedReceipt(null);
+    setReviewSuccess(false);
+    setCorrectedCount(0);
     setScanning(true);
     try {
-      const res = await scanBillImage(file);
+      const res = await extractBillOcr(file);
       setBill(res);
-      setUsedQuota((q) => q + 1);
-    } catch {
-      setError("Không thể gọi AI Bill OCR (/api/v1/ai/bill-ocr). Kiểm tra ai-service.");
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Không thể gọi AI Bill OCR (POST /api/v1/ai/bill-ocr). Kiểm tra ai-service hoặc quyền Pilot.",
+      );
     } finally {
       setScanning(false);
+      e.target.value = "";
     }
   }
 
-  function updateLine(lineId: string, patch: Partial<OcrBillLine>) {
+  function updateLine(idx: number, patch: Partial<BillOcrLineResponse>) {
+    setCorrectedCount((c) => c + 1);
     setBill((prev) =>
       prev
         ? {
             ...prev,
-            lines: prev.lines.map((l) => (l.id === lineId ? { ...l, ...patch } : l)),
+            lines: prev.lines.map((l, i) => (i === idx ? { ...l, ...patch } : l)),
           }
         : prev,
     );
   }
 
-  async function handleApprove() {
+  async function handleRecordReview() {
     if (!bill) return;
     setError(null);
+    setSubmittingReview(true);
     try {
-      const res = await approveOcrBillToDraftReceipt(bill.ocrJobId, {
-        supplierName: bill.supplierName,
-        invoiceNumber: bill.invoiceNumber,
-        lines: bill.lines,
+      await recordBillOcrReview({
+        reviewedFields: Math.max(1, bill.lines.length * 3),
+        correctedFields: correctedCount,
       });
-      setApprovedReceipt(res.receiptCode);
-    } catch {
-      setError("Không thể duyệt hóa đơn để sinh phiếu nhập kho nháp.");
+      setReviewSuccess(true);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Không thể gửi kết quả duyệt OCR (/api/v1/ai/bill-ocr/review).");
+    } finally {
+      setSubmittingReview(false);
     }
   }
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
@@ -101,158 +87,130 @@ export function AiBillOcrPage() {
             AI Quét Hóa đơn Nhập hàng (Gemini Bill OCR)
           </h1>
           <p className="text-sm text-slate-600">
-            Tự động trích xuất dòng hàng, đối khớp danh mục nguyên liệu và sinh Phiếu nhập kho nháp sang Inventory
+            API: <code>POST /api/v1/ai/bill-ocr</code> &amp; <code>POST /api/v1/ai/bill-ocr/review</code>
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button type="button" onClick={() => void handleTogglePilot()}>
-            <Badge status={pilotEnabled ? "info" : "neutral"}>
-              {pilotEnabled ? `Pilot Active • ${usedQuota}/${monthlyQuota} lượt tháng` : "Pilot Đang Tắt"}
-            </Badge>
-          </button>
-
-          <label className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-[var(--radius-md,8px)] bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 cursor-pointer">
-            <Upload className="w-4 h-4" />
-            {scanning ? "Đang quét Gemini..." : "Tải ảnh hóa đơn mới"}
-            <input type="file" accept="image/*,.pdf" className="hidden" onChange={(e) => void handleFileChange(e)} />
-          </label>
-        </div>
+        <label className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-[var(--radius-md,8px)] bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 cursor-pointer">
+          <Upload className="w-4 h-4" />
+          {scanning ? "Đang quét Gemini..." : "Tải ảnh hóa đơn mới"}
+          <input type="file" accept="image/*,.pdf" className="hidden" onChange={(e) => void handleFileChange(e)} />
+        </label>
       </div>
 
       {error && <p className="text-xs text-red-600 bg-red-50 px-4 py-2.5 rounded-lg border border-red-200">{error}</p>}
 
-      {approvedReceipt && (
+      {reviewSuccess && (
         <div className="bg-emerald-50 border border-emerald-300 rounded-xl px-4 py-3 flex items-center gap-2 text-sm text-emerald-900">
           <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-          Đã duyệt hóa đơn và sinh Phiếu nhập kho nháp <strong className="font-mono">{approvedReceipt}</strong> sang{" "}
-          <code>inventory-service</code>!
+          Đã ghi nhận kết quả duyệt hóa đơn OCR (<code>{correctedCount}</code> trường đã chỉnh sửa) lên <code>ai-service</code>!
         </div>
       )}
 
-      {/* Split Panel (Figma INV-01) */}
       {!bill ? (
         <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-12 text-center space-y-2">
           <p className="text-sm font-semibold text-slate-700">Chưa có hóa đơn nào được tải lên</p>
           <p className="text-xs text-slate-500">
-            Bấm &ldquo;Tải ảnh hóa đơn mới&rdquo; ở góc trên để Gemini OCR trích xuất dòng hàng và đối khớp nguyên liệu.
+            Bấm &ldquo;Tải ảnh hóa đơn mới&rdquo; ở góc trên để gửi ảnh lên <code>POST /api/v1/ai/bill-ocr</code>.
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left: Original Bill Preview */}
-        <div className="lg:col-span-4 bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
-              <FileImage className="w-4 h-4 text-slate-500" /> Ảnh hóa đơn gốc
-            </h2>
-            <Badge status="success">Đọc thành công • {(bill.processingMs / 1000).toFixed(1)}s</Badge>
-          </div>
+          {/* Left: Extracted Summary */}
+          <div className="lg:col-span-4 bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
+                <FileImage className="w-4 h-4 text-slate-500" /> Thông tin hóa đơn
+              </h2>
+              <Badge status={bill.mathValid ? "success" : "warning"}>
+                {bill.mathValid ? "Khớp tổng tiền" : "Cần kiểm tra lại"}
+              </Badge>
+            </div>
 
-          <div className="bg-slate-50 border border-slate-300 rounded-xl p-5 font-mono text-xs space-y-2 text-slate-700">
-            <p className="font-bold text-sm text-slate-900">{bill.supplierName}</p>
-            <p className="font-semibold">HÓA ĐƠN GIAO HÀNG #{bill.invoiceNumber}</p>
-            <p className="text-slate-500">Ngày: {bill.invoiceDate} • KH: BF Coffee Q1</p>
-            <p className="text-slate-400">----------------------------------------</p>
-            {bill.lines.map((l) => (
-              <div key={l.id} className="flex justify-between gap-2">
-                <span className="truncate">
-                  {l.rawText} ({l.quantity} {l.unit})
-                </span>
-                <span className="font-semibold shrink-0">{formatVnd(l.quantity * l.unitPrice)}</span>
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs space-y-2 text-slate-700">
+              <p className="font-bold text-sm text-slate-900">{bill.supplierName ?? "Không rõ nhà cung cấp"}</p>
+              <p>Số hóa đơn: <strong>{bill.invoiceNumber ?? "—"}</strong></p>
+              <p>Ngày: <strong>{bill.invoiceDate ?? "—"}</strong></p>
+              {bill.model && <p>Model: <code className="font-mono">{bill.model}</code></p>}
+              <div className="pt-2 border-t border-slate-200 flex justify-between font-bold text-slate-900 text-sm">
+                <span>TỔNG CỘNG</span>
+                <span>{formatVnd(Number(totalAmount) || 0)}</span>
               </div>
-            ))}
-            <p className="text-slate-400">----------------------------------------</p>
-            <div className="flex justify-between font-bold text-slate-900 text-sm">
-              <span>TỔNG CỘNG</span>
-              <span>{formatVnd(totalAmount)}</span>
             </div>
           </div>
-        </div>
 
-        {/* Right: Ingredient Matching & Approval */}
-        <div className="lg:col-span-8 bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-6 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-lg font-semibold text-slate-900">Đối khớp Dòng Nguyên liệu (Inventory Mapping)</h2>
-              <p className="text-xs text-slate-500">Kiểm tra số lượng, đơn giá và nguyên liệu đích trước khi duyệt</p>
+          {/* Right: Extracted Lines */}
+          <div className="lg:col-span-8 bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold text-slate-900">Chi tiết Dòng Nguyên liệu Trích xuất</h2>
+              <Badge status="info">{lines.length} dòng hàng</Badge>
             </div>
-            <Badge status="info">Tổng giá trị: {formatVnd(totalAmount)}</Badge>
-          </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-slate-100 text-xs font-semibold text-slate-600">
-                  <th className="py-2.5 px-3 rounded-l-lg">Dòng OCR trích xuất</th>
-                  <th className="py-2.5 px-3">Nguyên liệu đối khớp</th>
-                  <th className="py-2.5 px-3 w-24">SL</th>
-                  <th className="py-2.5 px-3 w-32">Đơn giá</th>
-                  <th className="py-2.5 px-3 rounded-r-lg text-right">Thành tiền</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
-                {bill.lines.map((line) => (
-                  <tr key={line.id}>
-                    <td className="py-3 px-3">
-                      <p className="font-medium text-slate-900">{line.rawText}</p>
-                      <p className="text-[11px] text-emerald-700">Độ tin cậy: {Math.round(line.confidence * 100)}%</p>
-                    </td>
-                    <td className="py-3 px-3">
-                      <select
-                        value={line.matchedIngredientId}
-                        onChange={(e) => {
-                          const found = INVENTORY_INGREDIENTS.find((i) => i.id === e.target.value);
-                          updateLine(line.id, {
-                            matchedIngredientId: e.target.value,
-                            matchedIngredientName: found?.name ?? line.matchedIngredientName,
-                          });
-                        }}
-                        className="w-full text-xs font-medium border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white"
-                      >
-                        {INVENTORY_INGREDIENTS.map((ing) => (
-                          <option key={ing.id} value={ing.id}>
-                            {ing.name}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="py-3 px-3">
-                      <input
-                        type="number"
-                        min={0.1}
-                        step={0.1}
-                        value={line.quantity}
-                        onChange={(e) => updateLine(line.id, { quantity: Number(e.target.value) || 0 })}
-                        className="w-20 px-2 py-1 text-sm border border-slate-300 rounded-md"
-                      />
-                    </td>
-                    <td className="py-3 px-3">
-                      <input
-                        type="number"
-                        min={0}
-                        step={1000}
-                        value={line.unitPrice}
-                        onChange={(e) => updateLine(line.id, { unitPrice: Number(e.target.value) || 0 })}
-                        className="w-28 px-2 py-1 text-sm border border-slate-300 rounded-md"
-                      />
-                    </td>
-                    <td className="py-3 px-3 text-right font-semibold text-slate-900">
-                      {formatVnd(line.quantity * line.unitPrice)}
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-slate-100 text-xs font-semibold text-slate-600">
+                    <th className="py-2.5 px-3 rounded-l-lg">Tên hàng OCR</th>
+                    <th className="py-2.5 px-3">ĐVT</th>
+                    <th className="py-2.5 px-3 w-24">SL</th>
+                    <th className="py-2.5 px-3 w-32">Đơn giá</th>
+                    <th className="py-2.5 px-3 rounded-r-lg text-right">Thành tiền</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-sm">
+                  {lines.map((line, idx) => {
+                    const qty = Number(line.quantity) || 0;
+                    const unitPrice = Number(line.unitPrice ?? line.inferredUnitPrice) || 0;
+                    return (
+                      <tr key={`${line.rawName}-${idx}`}>
+                        <td className="py-3 px-3">
+                          <p className="font-medium text-slate-900">{line.rawName}</p>
+                          {line.confidence != null && (
+                            <p className="text-[11px] text-emerald-700">
+                              Độ tin cậy: {Math.round(Number(line.confidence) * 100)}%
+                            </p>
+                          )}
+                        </td>
+                        <td className="py-3 px-3 text-xs text-slate-600">
+                          {line.normalizedUnit ?? line.purchaseUnit ?? "—"}
+                        </td>
+                        <td className="py-3 px-3">
+                          <input
+                            type="number"
+                            min={0}
+                            step={0.1}
+                            value={qty}
+                            onChange={(e) => updateLine(idx, { quantity: Number(e.target.value) || 0 })}
+                            className="w-20 px-2 py-1 text-sm border border-slate-300 rounded-md"
+                          />
+                        </td>
+                        <td className="py-3 px-3">
+                          <input
+                            type="number"
+                            min={0}
+                            step={1000}
+                            value={unitPrice}
+                            onChange={(e) => updateLine(idx, { unitPrice: Number(e.target.value) || 0 })}
+                            className="w-28 px-2 py-1 text-sm border border-slate-300 rounded-md"
+                          />
+                        </td>
+                        <td className="py-3 px-3 text-right font-semibold text-slate-900">
+                          {formatVnd(qty * unitPrice)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
 
-          <div className="flex justify-end gap-3 pt-2 border-t border-slate-100">
-            <Button onClick={() => void handleApprove()} disabled={!pilotEnabled}>
-              Duyệt hóa đơn &amp; Tạo Phiếu nhập kho nháp (DRAFT)
-            </Button>
+            <div className="flex justify-end gap-3 pt-2 border-t border-slate-100">
+              <Button onClick={() => void handleRecordReview()} disabled={submittingReview}>
+                {submittingReview ? "Đang gửi..." : "Xác nhận duyệt hóa đơn OCR"}
+              </Button>
+            </div>
           </div>
         </div>
-      </div>
       )}
     </div>
   );

@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { QrCode } from "lucide-react";
-import { mockPosTables } from "@/mocks/pos-tables";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { QrCode, RefreshCw } from "lucide-react";
+import { getTableOverview, type DiningTableResponse } from "@/features/tables/api/table-api";
+import { useActiveBranch } from "@/shared/auth/branch-context";
 import { formatVnd } from "@/shared/lib/format";
 import type { PosTable } from "@/features/pos/types";
 import { OrderModal } from "@/features/pos/components/OrderModal";
@@ -8,41 +10,52 @@ import { VietQrCheckoutModal } from "@/features/pos/components/VietQrCheckoutMod
 import { TableTile, type TableTileState } from "@/shared/ui/TableTile";
 import { Button } from "@/shared/ui/Button";
 
-function mapStatusToTileState(status: PosTable["status"]): TableTileState {
-  if (status === "SERVING") return "OCCUPIED";
-  if (status === "RESERVED") return "RESERVED";
+function toTileState(tb: DiningTableResponse): TableTileState {
+  if (tb.isLocked) return "LOCKED";
+  if (tb.status === "OCCUPIED" || tb.status === "BILLING") return "OCCUPIED";
+  if (tb.status === "RESERVED") return "RESERVED";
   return "AVAILABLE";
 }
 
+function toPosTable(tb: DiningTableResponse): PosTable {
+  return {
+    id: tb.id,
+    name: tb.tableName,
+    area: tb.areaName,
+    status: tb.status === "OCCUPIED" || tb.status === "BILLING" ? "SERVING" : tb.status === "RESERVED" ? "RESERVED" : "AVAILABLE",
+    guestCount: tb.capacity,
+    totalAmount: tb.currentAmount ?? undefined,
+  };
+}
+
 export function TablesPage() {
-  const [tables, setTables] = useState<PosTable[]>(mockPosTables);
+  const queryClient = useQueryClient();
+  const { branch } = useActiveBranch();
   const [selectedArea, setSelectedArea] = useState<string>("Tất cả");
   const [activeTable, setActiveTable] = useState<PosTable | null>(null);
   const [checkoutTable, setCheckoutTable] = useState<PosTable | null>(null);
-  const areas = ["Tất cả", "Tầng 1", "Phòng VIP", "Ban công"];
 
+  const overviewQuery = useQuery({
+    queryKey: ["tables", "overview", branch?.branchId],
+    queryFn: () => getTableOverview(branch?.branchId),
+    refetchInterval: 15000,
+  });
+
+  const areas = overviewQuery.data?.areas ?? [];
+  const allTables: DiningTableResponse[] = areas.flatMap((a) => a.tables ?? []);
+  const areaNames = ["Tất cả", ...areas.map((a) => a.areaName)];
   const filteredTables =
-    selectedArea === "Tất cả" ? tables : tables.filter((t) => t.area === selectedArea);
+    selectedArea === "Tất cả" ? allTables : allTables.filter((t) => t.areaName === selectedArea);
 
-  const handleTableClick = (table: PosTable) => {
-    if (table.status === "AVAILABLE") {
-      const updated: PosTable = { ...table, status: "SERVING", guestCount: 2, totalAmount: 110000 };
-      setTables((prev) => prev.map((t) => (t.id === table.id ? updated : t)));
-      setActiveTable(updated);
-    } else {
-      setActiveTable(table);
-    }
-  };
-
-  const handleTableUpdate = (tableId: string, updates: Partial<PosTable>) => {
-    setTables((prev) => prev.map((t) => (t.id === tableId ? { ...t, ...updates } : t)));
+  const handleTableUpdate = () => {
+    void queryClient.invalidateQueries({ queryKey: ["tables", "overview"] });
   };
 
   return (
     <div className="h-full flex flex-col p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-1 shrink-0">
         <div className="flex items-center gap-2 overflow-x-auto">
-          {areas.map((area) => (
+          {areaNames.map((area) => (
             <button
               key={area}
               type="button"
@@ -58,50 +71,64 @@ export function TablesPage() {
           ))}
         </div>
 
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => {
-            const serving = tables.find((t) => t.status === "SERVING");
-            if (serving) setCheckoutTable(serving);
-          }}
-        >
-          <QrCode className="w-4 h-4" /> Thanh toán nhanh VietQR (US-09)
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="secondary" onClick={() => void overviewQuery.refetch()}>
+            <RefreshCw className="w-3.5 h-3.5" /> Làm mới
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              const occupied = allTables.find((t) => t.status === "OCCUPIED" || t.status === "BILLING");
+              if (occupied) setCheckoutTable(toPosTable(occupied));
+            }}
+          >
+            <QrCode className="w-4 h-4" /> Thanh toán nhanh VietQR
+          </Button>
+        </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 content-start">
-        {filteredTables.map((table) => {
-          const tileState = mapStatusToTileState(table.status);
-          const subtitle =
-            table.status === "SERVING"
-              ? `${table.area} • ${table.guestCount ?? 2} khách`
-              : table.status === "RESERVED"
-                ? `${table.area} • Đặt trước`
-                : `${table.area} • Trống`;
+      {overviewQuery.isLoading ? (
+        <p className="text-sm text-slate-500 py-12 text-center">Đang tải sơ đồ bàn từ table-service...</p>
+      ) : filteredTables.length === 0 ? (
+        <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-12 text-center space-y-1">
+          <p className="text-sm font-semibold text-slate-700">Chưa có bàn ăn nào được cấu hình.</p>
+          <p className="text-xs text-slate-500">Vào Web Admin → Sơ đồ bàn để tạo khu vực và bàn mới.</p>
+        </div>
+      ) : (
+        <div className="flex-1 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 content-start">
+          {filteredTables.map((tb) => {
+            const tileState = toTileState(tb);
+            const subtitle = tb.isLocked
+              ? `Đang khóa bởi ${tb.lockedBy ?? "nhân viên"}`
+              : tb.status === "OCCUPIED"
+                ? `${tb.areaName} • ${tb.occupiedMinutes ?? 0}p`
+                : `${tb.areaName} • ${tb.capacity} chỗ`;
+            const posTb = toPosTable(tb);
 
-          return (
-            <div key={table.id} className="space-y-1.5">
-              <TableTile
-                name={table.name}
-                state={tileState}
-                subtitle={subtitle}
-                amountText={table.totalAmount ? formatVnd(table.totalAmount) : "—"}
-                onClick={() => handleTableClick(table)}
-              />
-              {table.status === "SERVING" && (
-                <button
-                  type="button"
-                  onClick={() => setCheckoutTable(table)}
-                  className="w-full py-1 text-[11px] font-semibold text-[var(--color-bg-primary,#0070f4)] bg-blue-50 hover:bg-blue-100 rounded-md transition-colors"
-                >
-                  VietQR / Thanh toán
-                </button>
-              )}
-            </div>
-          );
-        })}
-      </div>
+            return (
+              <div key={tb.id} className="space-y-1.5">
+                <TableTile
+                  name={tb.tableName}
+                  state={tileState}
+                  subtitle={subtitle}
+                  amountText={tb.currentAmount ? formatVnd(tb.currentAmount) : "—"}
+                  onClick={() => setActiveTable(posTb)}
+                />
+                {(tb.status === "OCCUPIED" || tb.status === "BILLING") && (
+                  <button
+                    type="button"
+                    onClick={() => setCheckoutTable(posTb)}
+                    className="w-full py-1 text-[11px] font-semibold text-[var(--color-bg-primary,#0070f4)] bg-blue-50 hover:bg-blue-100 rounded-md transition-colors"
+                  >
+                    VietQR / Thanh toán
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {activeTable && (
         <OrderModal
@@ -114,12 +141,12 @@ export function TablesPage() {
       {checkoutTable && (
         <VietQrCheckoutModal
           open={Boolean(checkoutTable)}
-          orderId={`ORD-${checkoutTable.id.toUpperCase()}`}
+          orderId={checkoutTable.id}
           tableName={checkoutTable.name}
-          subtotal={checkoutTable.totalAmount ?? 110000}
+          subtotal={checkoutTable.totalAmount ?? 0}
           onClose={() => setCheckoutTable(null)}
           onPaid={() => {
-            handleTableUpdate(checkoutTable.id, { status: "AVAILABLE", guestCount: 0, totalAmount: undefined });
+            handleTableUpdate();
             setCheckoutTable(null);
           }}
         />
