@@ -15,14 +15,14 @@ import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Input } from "@/shared/ui/Input";
 
-function makeCode(name: string, prefix: string): string {
-  const slug = name
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-zA-Z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .toUpperCase();
-  return `${prefix}-${slug || Date.now().toString().slice(-4)}`.slice(0, 30);
+function nextCode(codes: string[], prefix: string): string {
+  const re = new RegExp(`^${prefix}-(\\d+)$`, "i");
+  let max = 0;
+  for (const c of codes) {
+    const m = c.match(re);
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return `${prefix}-${String(max + 1).padStart(2, "0")}`;
 }
 
 /**
@@ -37,11 +37,9 @@ export function TableLayoutPage() {
   const [pageError, setPageError] = useState<string | null>(null);
 
   const [showAreaModal, setShowAreaModal] = useState(false);
-  const [newAreaCode, setNewAreaCode] = useState("");
   const [newAreaName, setNewAreaName] = useState("");
 
   const [showTableModal, setShowTableModal] = useState(false);
-  const [newTableCode, setNewTableCode] = useState("");
   const [newTableName, setNewTableName] = useState("");
   const [newTableCapacity, setNewTableCapacity] = useState("4");
 
@@ -62,11 +60,15 @@ export function TableLayoutPage() {
     retry: false,
   });
 
+  const allTables = areas.flatMap((a) => a.tables ?? []);
+  const nextAreaCode = nextCode(areas.map((a) => a.areaCode), "KV");
+  const nextTableCode = nextCode(allTables.map((t) => t.tableCode), "TB");
+
   const createAreaMut = useMutation({
     mutationFn: () =>
       createArea(
         {
-          areaCode: (newAreaCode.trim() || makeCode(newAreaName, "KV")).toUpperCase(),
+          areaCode: nextAreaCode,
           areaName: newAreaName.trim(),
           sortOrder: areas.length + 1,
         },
@@ -74,7 +76,6 @@ export function TableLayoutPage() {
       ),
     onSuccess: (created) => {
       setActiveAreaId(created.id);
-      setNewAreaCode("");
       setNewAreaName("");
       setShowAreaModal(false);
       setPageError(null);
@@ -88,7 +89,7 @@ export function TableLayoutPage() {
       createTable(
         {
           areaId: activeArea!.id,
-          tableCode: (newTableCode.trim() || makeCode(newTableName, "TB")).toUpperCase(),
+          tableCode: nextTableCode,
           tableName: newTableName.trim(),
           capacity: Math.max(1, Number(newTableCapacity) || 4),
           posX: 0,
@@ -98,7 +99,6 @@ export function TableLayoutPage() {
       ),
     onSuccess: (created) => {
       setSelectedTableId(created.id);
-      setNewTableCode("");
       setNewTableName("");
       setShowTableModal(false);
       setPageError(null);
@@ -306,10 +306,10 @@ export function TableLayoutPage() {
             />
             <Input
               id="area-code"
-              label="Mã khu vực (tùy chọn)"
-              placeholder="KV-TANG1"
-              value={newAreaCode}
-              onChange={(e) => setNewAreaCode(e.target.value)}
+              label="Mã khu vực (Tự động)"
+              value={nextAreaCode}
+              readOnly
+              className="bg-slate-100 text-slate-600 cursor-not-allowed"
             />
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={() => setShowAreaModal(false)}>
@@ -338,10 +338,10 @@ export function TableLayoutPage() {
             />
             <Input
               id="tb-code"
-              label="Mã bàn (tùy chọn)"
-              placeholder="TB-01"
-              value={newTableCode}
-              onChange={(e) => setNewTableCode(e.target.value)}
+              label="Mã bàn (Tự động)"
+              value={nextTableCode}
+              readOnly
+              className="bg-slate-100 text-slate-600 cursor-not-allowed"
             />
             <Input
               id="tb-cap"

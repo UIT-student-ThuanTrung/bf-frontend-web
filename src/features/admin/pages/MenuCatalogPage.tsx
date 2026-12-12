@@ -38,6 +38,16 @@ const FNB_UNIT_SUGGESTIONS = [
   "Gram",
 ] as const;
 
+function nextSequenceCode(codes: string[], prefix: string, pad = 3): string {
+  const re = new RegExp(`^${prefix}-(\\d+)$`, "i");
+  let max = 0;
+  for (const c of codes) {
+    const m = c.match(re);
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return `${prefix}-${String(max + 1).padStart(pad, "0")}`;
+}
+
 function toCodeSlug(input: string, prefix: string): string {
   const normalized = input
     .normalize("NFD")
@@ -183,7 +193,7 @@ export function MenuCatalogPage() {
     }
     setPageError(null);
     setEditingProduct(null);
-    setFormCode(`SP-${String(products.length + 1).padStart(3, "0")}`);
+    setFormCode(nextSequenceCode(products.map((p) => p.productCode), "SP", 3));
     setFormName("");
     setFormCatId(selectedCat !== "ALL" ? selectedCat : categories[0].id);
     setFormPrice("35000");

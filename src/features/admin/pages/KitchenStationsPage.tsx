@@ -7,6 +7,15 @@ import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Input } from "@/shared/ui/Input";
 
+function nextStationCode(codes: string[]): string {
+  let max = 0;
+  for (const c of codes) {
+    const m = c.match(/^TRAM-(\d+)$/i);
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return `TRAM-${String(max + 1).padStart(2, "0")}`;
+}
+
 /**
  * Figma WEB-06 — Cấu hình Khu vực Chế biến & Trạm KDS (US-39 / QĐ-11), nối trực tiếp kitchen-service.
  */
@@ -16,7 +25,6 @@ export function KitchenStationsPage() {
 
   const [showModal, setShowModal] = useState(false);
   const [areaName, setAreaName] = useState("");
-  const [areaCode, setAreaCode] = useState("");
   const [printerName, setPrinterName] = useState("");
   const [printerIp, setPrinterIp] = useState("");
   const [isDefault, setIsDefault] = useState(false);
@@ -28,12 +36,13 @@ export function KitchenStationsPage() {
   });
 
   const stations = prepAreasQuery.data ?? [];
+  const autoStationCode = nextStationCode(stations.map((s) => s.areaCode));
 
   const createMut = useMutation({
     mutationFn: () =>
       createPrepArea(
         {
-          areaCode: (areaCode.trim() || areaName.trim().toUpperCase().replace(/\s+/g, "-")).slice(0, 30),
+          areaCode: autoStationCode,
           areaName: areaName.trim(),
           printerName: printerName.trim() || undefined,
           printerIp: printerIp.trim() || undefined,
@@ -46,7 +55,6 @@ export function KitchenStationsPage() {
     onSuccess: () => {
       setShowModal(false);
       setAreaName("");
-      setAreaCode("");
       setPrinterName("");
       setPrinterIp("");
       setIsDefault(false);
@@ -156,10 +164,10 @@ export function KitchenStationsPage() {
             />
             <Input
               id="st-code"
-              label="Mã trạm (areaCode)"
-              placeholder="BEP-NONG"
-              value={areaCode}
-              onChange={(e) => setAreaCode(e.target.value)}
+              label="Mã trạm (Tự động)"
+              value={autoStationCode}
+              readOnly
+              className="bg-slate-100 text-slate-600 cursor-not-allowed"
             />
             <Input
               id="st-printer"
