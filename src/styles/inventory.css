@@ -70,3 +70,19 @@
   .inventory-admin-shell main { padding:16px; }
   .inventory-menu { display:inline-flex; align-items:center; }
 }
+
+/* US-44/US-14: tái sử dụng tokens1.1, không đổi theme hoặc màn hình khác. */
+.receipt-workspace { min-width:0; }
+.receipt-workspace > section { margin:16px 0; }
+.receipt-workspace .receipt-line { border:1px solid #e2e8f0; border-radius:12px; background:#fff; padding:16px; margin:16px 0; min-width:0; }
+.receipt-workspace .receipt-lookup { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0 16px; }
+.receipt-workspace .receipt-image { display:block; max-width:100%; max-height:320px; object-fit:contain; margin:12px 0; border:1px solid #e2e8f0; border-radius:8px; }
+.receipt-workspace .receipt-ack { display:flex; align-items:center; min-height:48px; gap:8px; }
+.receipt-workspace .receipt-financial { border-left:4px solid #6366f1; padding:8px 12px; color:#0f172a; background:#fff; }
+.receipt-workspace code { overflow-wrap:anywhere; white-space:normal; }
+.receipt-workspace .receipt-lines td { white-space:normal; overflow-wrap:anywhere; }
+.receipt-workspace fieldset { min-width:0; }
+@media(max-width:767px) {
+  .receipt-workspace .cp4-actions > button { max-width:100%; white-space:normal; }
+  .receipt-workspace .receipt-line { padding:16px 12px; }
+}

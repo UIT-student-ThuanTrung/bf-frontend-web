@@ -12,9 +12,9 @@ export function PageSize({ value, change, disabled = false }: { value: number; c
 export function InventoryPagination({ data, busy, change }: { data: { page: number; totalPages: number; totalElements: number }; busy: boolean; change: (value: number) => void }) {
   return <Pagination page={data.page} last={data.page + 1 >= data.totalPages} total={data.totalElements} busy={busy} change={change} />;
 }
-export function SupplierChoice({ value, change, disabled }: { value: string; change: (value: string) => void; disabled: boolean }) {
+export function SupplierChoice({ value, change, disabled, legend = "Nhà cung cấp mặc định (không bắt buộc)" }: { value: string; change: (value: string) => void; disabled: boolean; legend?: string }) {
   const [page, setPage] = useState(0); const query = useSuppliers(page);
-  return <fieldset disabled={disabled}><legend>Nhà cung cấp mặc định (không bắt buộc)</legend>{query.isPending ? <p role="status">Đang tải nhà cung cấp…</p> : query.isError ? <ReadError error={query.error} busy={query.isFetching} retry={() => void query.refetch()} /> : <>
+  return <fieldset disabled={disabled}><legend>{legend}</legend>{query.isPending ? <p role="status">Đang tải nhà cung cấp…</p> : query.isError ? <ReadError error={query.error} busy={query.isFetching} retry={() => void query.refetch()} /> : <>
     <label>Chọn nhà cung cấp hiện hữu<select value={value} onChange={event => change(event.target.value)}><option value="">Không chọn</option>{value && !query.data.content.some(row => row.supplierId === value) && <option value={value}>Nhà cung cấp đã chọn ({value})</option>}{query.data.content.filter(row => row.isActive).map(row => <option key={row.supplierId} value={row.supplierId}>{row.name}</option>)}</select></label>
     <div className="cp4-actions"><button type="button" disabled={page === 0 || query.isFetching} onClick={() => setPage(p => p - 1)}>Nhà cung cấp trước</button><span>Trang nhà cung cấp {page + 1}</span><button type="button" disabled={page + 1 >= query.data.totalPages || query.isFetching} onClick={() => setPage(p => p + 1)}>Nhà cung cấp sau</button></div>
   </>}</fieldset>;

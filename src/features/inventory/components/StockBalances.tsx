@@ -9,10 +9,10 @@ import { activeFilter, InventoryPagination, PageSize, VisibilityFilter } from "@
 import { StockCard } from "@/features/inventory/components/StockCard";
 import { formatCost, formatQuantity } from "@/features/inventory/lib/inventory-format";
 
-export function StockBalances() {
+export function StockBalances({ initialIngredientId = "" }: { initialIngredientId?: string }) {
   const context = useInventoryContext(); const action = useInventoryAction();
   const [search, setSearch] = useState(""); const [q, setQ] = useState(""); const [active, setActive] = useState(""); const [below, setBelow] = useState(false);
-  const [page, setPage] = useState(0); const [size, setSize] = useState(20); const [selected, setSelected] = useState("");
+  const [page, setPage] = useState(0); const [size, setSize] = useState(20); const [selected, setSelected] = useState(initialIngredientId);
   const [notice, setNotice] = useState(""); const [limit, setLimit] = useState(false);
   const filters: BalanceFilters = { q, isActive: activeFilter(active), belowMin: below ? true : undefined };
   const query = useBalances(filters, page, size, context.ready);

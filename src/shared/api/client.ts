@@ -43,8 +43,10 @@ export async function apiClient(endpoint: string, options: RequestOptions = {}):
   const generation = getSessionEpoch();
   if (!skipAuth && !token) throw new ApiError("Phiên đã kết thúc. Vui lòng đăng nhập lại.", 401);
   const h = new Headers(headers);
-  h.set("Accept", responseMode === "blob" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/json");
-  if (body !== undefined) h.set("Content-Type", "application/json");
+  if (!h.has("Accept")) h.set("Accept", responseMode === "blob" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/json");
+  const multipart = body instanceof FormData;
+  if (multipart) h.delete("Content-Type");
+  else if (body !== undefined) h.set("Content-Type", "application/json");
   if (token) h.set("Authorization", `Bearer ${token}`);
   if (tenantId) h.set("X-Tenant-Id", tenantId);
   const search = new URLSearchParams();
@@ -56,7 +58,7 @@ export async function apiClient(endpoint: string, options: RequestOptions = {}):
   }
   const response = await fetch(`${env.VITE_API_GATEWAY_URL}${endpoint}${search.size ? `?${search}` : ""}`, {
     ...init, headers: h, signal: signals.length ? AbortSignal.any(signals) : undefined,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : multipart ? body : JSON.stringify(body),
   });
   assertContext();
   if (!response.ok) {
