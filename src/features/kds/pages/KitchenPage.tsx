@@ -38,66 +38,9 @@ interface EnhancedTicket {
   items: EnhancedTicketItem[];
 }
 
-const INITIAL_TICKETS: EnhancedTicket[] = [
-  {
-    id: "tk-1",
-    fifoOrder: 1,
-    stationId: "BEP-NONG",
-    orderCode: "ORD-0001",
-    tableName: "Bàn 05",
-    createdAt: "14:20",
-    items: [
-      { id: "it-1", name: "Phở bò tái nạm (Tô lớn)", quantity: 1, note: "Không hành, ít béo", status: "PENDING" },
-      { id: "it-2", name: "Bún bò Huế đặc biệt", quantity: 1, note: "Ít cay, thêm chanh", status: "PENDING" },
-    ],
-  },
-  {
-    id: "tk-2",
-    fifoOrder: 2,
-    stationId: "BEP-NONG",
-    orderCode: "ORD-0004",
-    tableName: "Bàn 02 (Chuyển từ Bàn 01)",
-    createdAt: "14:24",
-    alertMessage: "Thu ngân vừa HỦY 1x Chả giò hải sản & CHUYỂN BÀN 01 → Bàn 02",
-    alertAcknowledged: false,
-    items: [
-      {
-        id: "it-3",
-        name: "Cơm tấm sườn bì chả",
-        quantity: 2,
-        note: "Thêm mỡ hành",
-        status: "COOKING",
-        startedAt: Date.now() - 185000,
-      },
-    ],
-  },
-  {
-    id: "tk-3",
-    fifoOrder: 1,
-    stationId: "QUAY-BAR",
-    orderCode: "ORD-0001",
-    tableName: "Bàn 05",
-    createdAt: "14:20",
-    items: [
-      { id: "it-4", name: "Trà đào cam sả (Size L)", quantity: 2, note: "Ít đá, 70% đường", status: "COOKING", startedAt: Date.now() - 62000 },
-      { id: "it-5", name: "Cà phê sữa đá Sài Gòn", quantity: 1, status: "PENDING" },
-    ],
-  },
-];
+const INITIAL_TICKETS: EnhancedTicket[] = [];
 
-const INITIAL_AVAILABILITY: KdsMenuItemAvailability[] = [
-  { productId: "p-1", productCode: "SP001", name: "Phở bò tái nạm", stationName: "Bếp Nóng", status: "ACTIVE" },
-  { productId: "p-2", productCode: "SP002", name: "Bún bò Huế đặc biệt", stationName: "Bếp Nóng", status: "ACTIVE" },
-  {
-    productId: "p-4",
-    productCode: "SP004",
-    name: "Bạc xỉu kem muối",
-    stationName: "Quầy Bar",
-    status: "OUT_OF_STOCK",
-    updatedNote: "Đã khóa trên POS lúc 14:12 bởi Hùng",
-  },
-  { productId: "p-5", productCode: "SP005", name: "Trà đào cam sả", stationName: "Quầy Bar", status: "ACTIVE" },
-];
+const INITIAL_AVAILABILITY: KdsMenuItemAvailability[] = [];
 
 /**
  * Figma KDS-01, KDS-02 & KDS-03 — Màn hình Bếp Nóng / Quầy Bar (US-10, US-11, US-12, US-31).
@@ -105,7 +48,7 @@ const INITIAL_AVAILABILITY: KdsMenuItemAvailability[] = [
 export function KitchenPage() {
   const [station, setStation] = useState<StationId>("BEP-NONG");
   const [online, setOnline] = useState(true);
-  const [fallbackPrintActive, setFallbackPrintActive] = useState(true);
+  const [fallbackPrintActive, setFallbackPrintActive] = useState(false);
   const [tickets, setTickets] = useState<EnhancedTicket[]>(INITIAL_TICKETS);
   const [showOutOfStockModal, setShowOutOfStockModal] = useState(false);
   const [menuAvailability, setMenuAvailability] = useState<KdsMenuItemAvailability[]>(INITIAL_AVAILABILITY);

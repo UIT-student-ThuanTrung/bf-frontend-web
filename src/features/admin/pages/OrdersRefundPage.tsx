@@ -6,87 +6,7 @@ import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Input } from "@/shared/ui/Input";
 
-const INITIAL_ORDERS: OrderRecord[] = [
-  {
-    orderId: "ord-0001",
-    orderCode: "ORD-0001",
-    tableName: "Bàn 05",
-    cashierName: "Nguyễn Văn Minh",
-    paymentMethod: "VIETQR",
-    paymentRef: "P9K2M7X4Q1AB",
-    subtotal: 164000,
-    vatAmount: 13120,
-    totalAmount: 177120,
-    status: "PAID",
-    version: 5,
-    paidAt: "14:25",
-    operations: [
-      {
-        operationId: "op-cf-1",
-        target: "CASHFLOW",
-        eventType: "ORDER_PAYMENT",
-        summary: "Ghi thu +177.120đ vào Quỹ BANK • 1 lần thử",
-        attempts: 1,
-        status: "ACKNOWLEDGED",
-      },
-      {
-        operationId: "op-inv-1",
-        target: "INVENTORY",
-        eventType: "CONSUME (Trigger: PAID)",
-        summary: "Trừ 0.189kg Thịt bò, 0.361l Nước dùng • 1 lần thử",
-        attempts: 1,
-        status: "ACKNOWLEDGED",
-      },
-      {
-        operationId: "op-inv-2",
-        target: "INVENTORY",
-        eventType: "CONSUME (Trà sữa)",
-        summary: "Trừ 0.100kg Trân châu • 2 lần thử (Retry exponential backoff OK)",
-        attempts: 2,
-        status: "ACKNOWLEDGED",
-      },
-      {
-        operationId: "op-tb-1",
-        target: "TABLE",
-        eventType: "RELEASED",
-        summary: "Giải phóng bàn 05 & cập nhật claim_epoch • 1 lần thử",
-        attempts: 1,
-        status: "ACKNOWLEDGED",
-      },
-    ],
-  },
-  {
-    orderId: "ord-0002",
-    orderCode: "ORD-0002",
-    tableName: "Bàn 02",
-    cashierName: "Nguyễn Văn Minh",
-    paymentMethod: "CASH",
-    subtotal: 95000,
-    vatAmount: 7600,
-    totalAmount: 102600,
-    status: "PAID",
-    version: 3,
-    paidAt: "14:40",
-    operations: [
-      {
-        operationId: "op-cf-2",
-        target: "CASHFLOW",
-        eventType: "ORDER_PAYMENT",
-        summary: "Ghi thu +102.600đ vào Quỹ CASH • 1 lần thử",
-        attempts: 1,
-        status: "ACKNOWLEDGED",
-      },
-      {
-        operationId: "op-inv-3",
-        target: "INVENTORY",
-        eventType: "CONSUME (Trigger: PAID)",
-        summary: "Đang thử lại lần 3 (backoff 8s)",
-        attempts: 3,
-        status: "RETRYING",
-      },
-    ],
-  },
-];
+const INITIAL_ORDERS: OrderRecord[] = [];
 
 /**
  * Figma CRUD-04 — Chi tiết Đơn hàng, Trạng thái Outbox (GET .../operations/{opId}) & Hoàn/Hủy đơn (POST .../refund • US-18).
@@ -96,12 +16,12 @@ export function OrdersRefundPage() {
   const canRefund = !session || session.claims.role === "OWNER" || session.claims.role === "MANAGER";
 
   const [orders, setOrders] = useState<OrderRecord[]>(INITIAL_ORDERS);
-  const [selectedId, setSelectedId] = useState<string>(INITIAL_ORDERS[0].orderId);
+  const [selectedId, setSelectedId] = useState<string>("");
   const [reason, setReason] = useState("");
   const [fundType, setFundType] = useState<"CASH" | "BANK">("BANK");
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const selected = orders.find((o) => o.orderId === selectedId) ?? orders[0];
+  const selected = orders.find((o) => o.orderId === selectedId) ?? orders[0] ?? null;
 
   async function handleRefund(e: FormEvent) {
     e.preventDefault();
@@ -162,31 +82,39 @@ export function OrdersRefundPage() {
       </div>
 
       {/* Order selector pills */}
-      <div className="flex flex-wrap gap-2">
-        {orders.map((o) => (
-          <button
-            key={o.orderId}
-            type="button"
-            onClick={() => {
-              setSelectedId(o.orderId);
-              setFundType(o.paymentMethod === "CASH" ? "CASH" : "BANK");
-              setFeedback(null);
-            }}
-            className={`px-4 py-2 rounded-xl text-sm font-semibold border transition-all flex items-center gap-2 ${
-              o.orderId === selected.orderId
-                ? "bg-[var(--color-bg-primary-soft,#eff6ff)] border-[var(--color-bg-primary,#0070f4)] text-[var(--color-bg-primary,#0070f4)]"
-                : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
-            }`}
-          >
-            <span>
-              {o.orderCode} ({o.tableName})
-            </span>
-            <Badge status={o.status === "PAID" ? "success" : "danger"}>{o.status}</Badge>
-          </button>
-        ))}
-      </div>
+      {orders.length === 0 ? (
+        <div className="bg-white border border-dashed border-slate-200 rounded-2xl p-12 text-center space-y-1">
+          <p className="text-sm font-medium text-slate-700">Chưa có đơn hàng nào.</p>
+          <p className="text-xs text-slate-500">Các đơn hàng sau khi thanh toán tại POS sẽ hiển thị tại đây để tra cứu Outbox và hoàn/hủy đơn.</p>
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-2">
+            {orders.map((o) => (
+              <button
+                key={o.orderId}
+                type="button"
+                onClick={() => {
+                  setSelectedId(o.orderId);
+                  setFundType(o.paymentMethod === "CASH" ? "CASH" : "BANK");
+                  setFeedback(null);
+                }}
+                className={`px-4 py-2 rounded-xl text-sm font-semibold border transition-all flex items-center gap-2 ${
+                  o.orderId === selected?.orderId
+                    ? "bg-[var(--color-bg-primary-soft,#eff6ff)] border-[var(--color-bg-primary,#0070f4)] text-[var(--color-bg-primary,#0070f4)]"
+                    : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                <span>
+                  {o.orderCode} ({o.tableName})
+                </span>
+                <Badge status={o.status === "PAID" ? "success" : "danger"}>{o.status}</Badge>
+              </button>
+            ))}
+          </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {selected && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left: Order Detail & Outbox Operations */}
         <div className="lg:col-span-7 bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-6 space-y-4">
           <div className="flex items-center justify-between">
@@ -291,6 +219,9 @@ export function OrdersRefundPage() {
           </Button>
         </form>
       </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

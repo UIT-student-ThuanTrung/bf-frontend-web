@@ -6,21 +6,9 @@ import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Input } from "@/shared/ui/Input";
 
-const INITIAL_ZONES: TableZone[] = [
-  { id: "z-1", name: "Tầng 1", sortOrder: 1 },
-  { id: "z-2", name: "Tầng 2", sortOrder: 2 },
-  { id: "z-3", name: "Sân vườn", sortOrder: 3 },
-];
+const INITIAL_ZONES: TableZone[] = [];
 
-const INITIAL_TABLES: ManagedTable[] = [
-  { id: "tb-1", zoneId: "z-1", zoneName: "Tầng 1", name: "Bàn 01", capacity: 4, status: "AVAILABLE", qrToken: "QR-T1-B01-A91" },
-  { id: "tb-2", zoneId: "z-1", zoneName: "Tầng 1", name: "Bàn 02", capacity: 4, status: "OCCUPIED", qrToken: "QR-T1-B02-B84" },
-  { id: "tb-3", zoneId: "z-1", zoneName: "Tầng 1", name: "Bàn 03", capacity: 2, status: "AVAILABLE", qrToken: "QR-T1-B03-C12" },
-  { id: "tb-4", zoneId: "z-1", zoneName: "Tầng 1", name: "Bàn 04", capacity: 6, status: "AVAILABLE", qrToken: "QR-T1-B04-D77" },
-  { id: "tb-5", zoneId: "z-1", zoneName: "Tầng 1", name: "Bàn 05", capacity: 4, status: "LOCKED", qrToken: "QR-T1-B05-E05", lockedBy: "Lan (PV)" },
-  { id: "tb-6", zoneId: "z-2", zoneName: "Tầng 2", name: "Bàn 06", capacity: 6, status: "RESERVED", qrToken: "QR-T2-B06-F19" },
-  { id: "tb-7", zoneId: "z-3", zoneName: "Sân vườn", name: "Sân 01", capacity: 4, status: "AVAILABLE", qrToken: "QR-SV-S01-G42" },
-];
+const INITIAL_TABLES: ManagedTable[] = [];
 
 /**
  * Figma WEB-05 — Quản lý Khu vực, Sơ đồ Bàn & Mã QR từng bàn (table-service US-26).
@@ -29,8 +17,8 @@ export function TableLayoutPage() {
   const { branch } = useActiveBranch();
   const [zones, setZones] = useState<TableZone[]>(INITIAL_ZONES);
   const [tables, setTables] = useState<ManagedTable[]>(INITIAL_TABLES);
-  const [activeZoneId, setActiveZoneId] = useState<string>(INITIAL_ZONES[0].id);
-  const [selectedTableId, setSelectedTableId] = useState<string>(INITIAL_TABLES[4].id);
+  const [activeZoneId, setActiveZoneId] = useState<string>("");
+  const [selectedTableId, setSelectedTableId] = useState<string>("");
 
   const [showZoneModal, setShowZoneModal] = useState(false);
   const [newZoneName, setNewZoneName] = useState("");
@@ -38,8 +26,8 @@ export function TableLayoutPage() {
   const [newTableName, setNewTableName] = useState("");
   const [newTableCapacity, setNewTableCapacity] = useState("4");
 
-  const activeZone = zones.find((z) => z.id === activeZoneId) ?? zones[0];
-  const zoneTables = tables.filter((t) => t.zoneId === activeZoneId);
+  const activeZone = zones.find((z) => z.id === activeZoneId) ?? zones[0] ?? null;
+  const zoneTables = activeZone ? tables.filter((t) => t.zoneId === activeZone.id) : [];
   const selectedTable = tables.find((t) => t.id === selectedTableId) ?? zoneTables[0] ?? null;
 
   async function handleAddZone(e: FormEvent) {
@@ -59,7 +47,7 @@ export function TableLayoutPage() {
 
   async function handleAddTable(e: FormEvent) {
     e.preventDefault();
-    if (!newTableName.trim()) return;
+    if (!newTableName.trim() || !activeZone) return;
     const capacity = Math.max(1, Number(newTableCapacity) || 4);
     const created: ManagedTable = {
       id: `tb-${Date.now()}`,
@@ -68,7 +56,7 @@ export function TableLayoutPage() {
       name: newTableName.trim(),
       capacity,
       status: "AVAILABLE",
-      qrToken: `QR-${branch.branchCode}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`,
+      qrToken: `QR-${branch?.branchCode ?? "MAIN"}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`,
     };
     setTables((prev) => [...prev, created]);
     setSelectedTableId(created.id);
@@ -82,7 +70,7 @@ export function TableLayoutPage() {
   }
 
   async function handleRegenerateQr(table: ManagedTable) {
-    const fallbackToken = `QR-${branch.branchCode}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+    const fallbackToken = `QR-${branch?.branchCode ?? "MAIN"}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
     try {
       const res = await regenerateTableQr(table.id);
       setTables((prev) => prev.map((t) => (t.id === table.id ? { ...t, qrToken: res.qrToken } : t)));
@@ -98,17 +86,17 @@ export function TableLayoutPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">
-              Sơ đồ Bố trí Bàn — {activeZone.name} ({zoneTables.length} bàn)
+              Sơ đồ Bố trí Bàn {activeZone ? `— ${activeZone.name} (${zoneTables.length} bàn)` : "(Chưa có khu vực)"}
             </h2>
             <p className="text-xs text-slate-500">
-              Đồng bộ Realtime qua STOMP <code>/ws/tables</code> &amp; Redis Soft-Lock theo {branch.branchName}
+              Đồng bộ Realtime qua STOMP <code>/ws/tables</code> &amp; Redis Soft-Lock theo {branch?.branchName ?? "cửa hàng"}
             </p>
           </div>
           <div className="flex gap-2">
             <Button variant="secondary" size="sm" onClick={() => setShowZoneModal(true)}>
               + Thêm khu vực
             </Button>
-            <Button size="sm" onClick={() => setShowTableModal(true)}>
+            <Button size="sm" onClick={() => setShowTableModal(true)} disabled={!activeZone}>
               + Thêm bàn mới
             </Button>
           </div>
@@ -251,7 +239,7 @@ export function TableLayoutPage() {
       )}
 
       {/* Add Table Modal */}
-      {showTableModal && (
+      {showTableModal && activeZone && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
           <form onSubmit={handleAddTable} className="w-full max-w-sm bg-white rounded-2xl p-6 space-y-4 shadow-xl">
             <h3 className="text-base font-semibold text-slate-900">Thêm bàn vào {activeZone.name}</h3>

@@ -55,18 +55,20 @@ export function AdminLayout() {
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
-          <select
-            aria-label="Chọn chi nhánh làm việc"
-            value={branchId}
-            onChange={(e) => setBranchId(e.target.value)}
-            className="bg-[var(--color-bg-subtle,#f1f5f9)] text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-full outline-none cursor-pointer"
-          >
-            {branches.map((b) => (
-              <option key={b.branchId} value={b.branchId}>
-                {b.branchName}
-              </option>
-            ))}
-          </select>
+          {branches.length > 0 && (
+            <select
+              aria-label="Chọn chi nhánh làm việc"
+              value={branchId}
+              onChange={(e) => setBranchId(e.target.value)}
+              className="bg-[var(--color-bg-subtle,#f1f5f9)] text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-full outline-none cursor-pointer"
+            >
+              {branches.map((b) => (
+                <option key={b.branchId} value={b.branchId}>
+                  {b.branchName}
+                </option>
+              ))}
+            </select>
+          )}
 
           {role && (
             <span className="text-xs font-semibold text-white/95 whitespace-nowrap">

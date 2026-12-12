@@ -22,7 +22,7 @@ export function PosLayout() {
             <Tablet className="w-4 h-4" />
           </div>
           <div>
-            <h1 className="text-sm font-bold leading-none">BF POS • {branch.branchName}</h1>
+            <h1 className="text-sm font-bold leading-none">BF POS • {branch?.branchName ?? "Cửa hàng"}</h1>
             <span className="text-[10px] text-blue-100">Sơ đồ bàn Realtime (/ws/tables) &amp; VietQR động</span>
           </div>
         </div>
@@ -61,7 +61,7 @@ export function PosLayout() {
 
       <PosPinLockModal
         open={locked}
-        branchLabel={`${branch.branchName} • Ca hiện tại`}
+        branchLabel={`${branch?.branchName ?? "Cửa hàng"} • Ca hiện tại`}
         onUnlock={(pin) => {
           if (pin.length >= 4) {
             setLocked(false);

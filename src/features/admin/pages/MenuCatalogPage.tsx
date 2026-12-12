@@ -1,318 +1,246 @@
 import { useState, type FormEvent } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createCategory,
   createProduct,
   deleteCategory,
   deleteProduct,
+  listCategories,
+  listProducts,
   updateProduct,
   updateProductStatus,
-  type Category,
-  type OptionGroup,
-  type Product,
+  type CategoryResponse,
+  type ProductResponse,
   type ProductStatus,
-  type ProductVariant,
+  type VariantRequest,
 } from "@/features/catalog/api/catalog-api";
+import { ApiError } from "@/shared/api/client";
 import { formatVnd } from "@/shared/lib/format";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Input } from "@/shared/ui/Input";
 
-const DEFAULT_OPTION_GROUPS: OptionGroup[] = [
-  {
-    id: "og-ice",
-    name: "Mức đá & Đường",
-    required: false,
-    multiSelect: false,
-    items: [
-      { id: "oi-1", name: "Ít đá / 70% đường", extraPrice: 0 },
-      { id: "oi-2", name: "Không đá / 50% đường", extraPrice: 0 },
-    ],
-  },
-  {
-    id: "og-topping",
-    name: "Topping thêm",
-    required: false,
-    multiSelect: true,
-    items: [
-      { id: "oi-3", name: "Trân châu đen", extraPrice: 8000 },
-      { id: "oi-4", name: "Thịt bò thêm", extraPrice: 20000 },
-      { id: "oi-5", name: "Kem cheese", extraPrice: 12000 },
-    ],
-  },
-];
-
-const INITIAL_CATEGORIES: Category[] = [
-  { id: "cat-1", code: "MON-NUOC", name: "Món nước", sortOrder: 1, productCount: 2 },
-  { id: "cat-2", code: "CA-PHE", name: "Cà phê", sortOrder: 2, productCount: 2 },
-  { id: "cat-3", code: "TRA-TRAI-CAY", name: "Trà trái cây", sortOrder: 3, productCount: 1 },
-];
-
-const INITIAL_PRODUCTS: Product[] = [
-  {
-    id: "p-1",
-    productCode: "SP001",
-    name: "Phở bò tái nạm",
-    categoryId: "cat-1",
-    categoryName: "Món nước",
-    vatRate: 8,
-    kdsStation: "Bếp Nóng",
-    status: "ACTIVE",
-    variants: [
-      { id: "v-1", sku: "SP001-M", name: "Tô nhỏ (Size M)", price: 45000 },
-      { id: "v-2", sku: "SP001-L", name: "Tô lớn (Size L)", price: 55000 },
-    ],
-    optionGroups: [DEFAULT_OPTION_GROUPS[1]],
-  },
-  {
-    id: "p-2",
-    productCode: "SP002",
-    name: "Bún bò Huế đặc biệt",
-    categoryId: "cat-1",
-    categoryName: "Món nước",
-    vatRate: 8,
-    kdsStation: "Bếp Nóng",
-    status: "ACTIVE",
-    variants: [{ id: "v-3", sku: "SP002-L", name: "Tô đặc biệt", price: 65000 }],
-    optionGroups: [],
-  },
-  {
-    id: "p-3",
-    productCode: "SP003",
-    name: "Cà phê sữa đá Sài Gòn",
-    categoryId: "cat-2",
-    categoryName: "Cà phê",
-    vatRate: 8,
-    kdsStation: "Quầy Bar",
-    status: "ACTIVE",
-    variants: [
-      { id: "v-4", sku: "SP003-M", name: "Size M", price: 29000 },
-      { id: "v-5", sku: "SP003-L", name: "Size L", price: 35000 },
-    ],
-    optionGroups: [DEFAULT_OPTION_GROUPS[0]],
-  },
-  {
-    id: "p-4",
-    productCode: "SP004",
-    name: "Bạc xỉu kem muối",
-    categoryId: "cat-2",
-    categoryName: "Cà phê",
-    vatRate: 8,
-    kdsStation: "Quầy Bar",
-    status: "OUT_OF_STOCK",
-    variants: [{ id: "v-6", sku: "SP004-M", name: "Size M", price: 39000 }],
-    optionGroups: [DEFAULT_OPTION_GROUPS[0], DEFAULT_OPTION_GROUPS[1]],
-  },
-  {
-    id: "p-5",
-    productCode: "SP005",
-    name: "Trà đào cam sả",
-    categoryId: "cat-3",
-    categoryName: "Trà trái cây",
-    vatRate: 8,
-    kdsStation: "Quầy Bar",
-    status: "ACTIVE",
-    variants: [
-      { id: "v-7", sku: "SP005-M", name: "Size M", price: 42000 },
-      { id: "v-8", sku: "SP005-L", name: "Size L", price: 49000 },
-    ],
-    optionGroups: [DEFAULT_OPTION_GROUPS[0], DEFAULT_OPTION_GROUPS[1]],
-  },
-];
+function toCodeSlug(input: string, prefix: string): string {
+  const normalized = input
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .toUpperCase();
+  const base = normalized.length >= 2 ? normalized : `${prefix}-${Date.now().toString().slice(-4)}`;
+  return `${prefix}-${base}`.slice(0, 30);
+}
 
 /**
- * Figma WEB-01 & CRUD-01 — Quản lý Thực đơn, Danh mục, Biến thể & Nhóm Tùy chọn (Catalog US-05).
+ * Figma WEB-01 & CRUD-01 — Quản lý Thực đơn, Danh mục & Biến thể (Catalog US-05), nối dữ liệu thật từ catalog-service.
  */
 export function MenuCatalogPage() {
-  const [categories, setCategories] = useState<Category[]>(INITIAL_CATEGORIES);
-  const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
+  const queryClient = useQueryClient();
 
-  // Filters (JPA Specification)
   const [keyword, setKeyword] = useState("");
   const [selectedCat, setSelectedCat] = useState<string>("ALL");
   const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
 
-  // Category creation
   const [newCatName, setNewCatName] = useState("");
-  const [catError, setCatError] = useState<string | null>(null);
+  const [pageError, setPageError] = useState<string | null>(null);
 
-  // Product modal (Create / Edit)
-  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  // Product modal state
+  const [editingProduct, setEditingProduct] = useState<ProductResponse | null>(null);
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
   const [formCode, setFormCode] = useState("");
   const [formName, setFormName] = useState("");
-  const [formCatId, setFormCatId] = useState(INITIAL_CATEGORIES[0].id);
-  const [formVat, setFormVat] = useState<0 | 5 | 8 | 10>(8);
-  const [formStation, setFormStation] = useState("Bếp Nóng");
-  const [formVariants, setFormVariants] = useState<ProductVariant[]>([]);
-  const [formOptionIds, setFormOptionIds] = useState<string[]>([]);
+  const [formCatId, setFormCatId] = useState("");
+  const [formPrice, setFormPrice] = useState("35000");
+  const [formUnit, setFormUnit] = useState("Phần");
+  const [formIsTopping, setFormIsTopping] = useState(false);
+  const [formVariants, setFormVariants] = useState<VariantRequest[]>([]);
+  const [newVariantCode, setNewVariantCode] = useState("");
   const [newVariantName, setNewVariantName] = useState("");
   const [newVariantPrice, setNewVariantPrice] = useState("45000");
 
-  // Delete confirmation modal (CRUD-01 right panel)
-  const [confirmDelete, setConfirmDelete] = useState<Product | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<ProductResponse | null>(null);
+
+  const categoriesQuery = useQuery({
+    queryKey: ["catalog", "categories"],
+    queryFn: () => listCategories(),
+  });
+
+  const productsQuery = useQuery({
+    queryKey: ["catalog", "products", selectedCat, selectedStatus],
+    queryFn: () =>
+      listProducts({
+        categoryId: selectedCat === "ALL" ? undefined : selectedCat,
+        status: selectedStatus === "ALL" ? undefined : (selectedStatus as ProductStatus),
+      }),
+  });
+
+  const categories = categoriesQuery.data ?? [];
+  const products = productsQuery.data ?? [];
+
+  const createCategoryMut = useMutation({
+    mutationFn: createCategory,
+    onSuccess: () => {
+      setNewCatName("");
+      setPageError(null);
+      void queryClient.invalidateQueries({ queryKey: ["catalog", "categories"] });
+    },
+    onError: (err) => setPageError(err instanceof ApiError ? err.message : "Không thể tạo danh mục."),
+  });
+
+  const deleteCategoryMut = useMutation({
+    mutationFn: deleteCategory,
+    onSuccess: (_, deletedId) => {
+      if (selectedCat === deletedId) setSelectedCat("ALL");
+      setPageError(null);
+      void queryClient.invalidateQueries({ queryKey: ["catalog", "categories"] });
+    },
+    onError: (err) => setPageError(err instanceof ApiError ? err.message : "Không thể xóa danh mục."),
+  });
+
+  const saveProductMut = useMutation({
+    mutationFn: async () => {
+      const price = Math.max(0, Number(formPrice) || 0);
+      if (editingProduct) {
+        return updateProduct(editingProduct.id, {
+          categoryId: formCatId,
+          productCode: formCode.trim(),
+          productName: formName.trim(),
+          price,
+          unit: formUnit.trim() || "Phần",
+          variants: formVariants.length > 0 ? formVariants : undefined,
+          isTopping: formIsTopping,
+          status: editingProduct.status,
+        });
+      }
+      return createProduct({
+        categoryId: formCatId,
+        productCode: formCode.trim(),
+        productName: formName.trim(),
+        price,
+        unit: formUnit.trim() || "Phần",
+        variants: formVariants.length > 0 ? formVariants : undefined,
+        isTopping: formIsTopping,
+        status: "ACTIVE",
+      });
+    },
+    onSuccess: () => {
+      setIsProductModalOpen(false);
+      setPageError(null);
+      void queryClient.invalidateQueries({ queryKey: ["catalog", "products"] });
+    },
+    onError: (err) => setPageError(err instanceof ApiError ? err.message : "Không thể lưu món ăn."),
+  });
+
+  const toggleStatusMut = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: ProductStatus }) => updateProductStatus(id, status),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["catalog", "products"] });
+    },
+    onError: (err) => setPageError(err instanceof ApiError ? err.message : "Không thể đổi trạng thái món."),
+  });
+
+  const deleteProductMut = useMutation({
+    mutationFn: deleteProduct,
+    onSuccess: () => {
+      setConfirmDelete(null);
+      setPageError(null);
+      void queryClient.invalidateQueries({ queryKey: ["catalog", "products"] });
+    },
+    onError: (err) => {
+      setConfirmDelete(null);
+      setPageError(err instanceof ApiError ? err.message : "Không thể xóa món ăn.");
+    },
+  });
 
   const filteredProducts = products.filter((p) => {
-    const matchKeyword =
-      !keyword.trim() ||
-      p.name.toLowerCase().includes(keyword.toLowerCase()) ||
-      p.productCode.toLowerCase().includes(keyword.toLowerCase());
-    const matchCat = selectedCat === "ALL" || p.categoryId === selectedCat;
-    const matchStatus = selectedStatus === "ALL" || p.status === selectedStatus;
-    return matchKeyword && matchCat && matchStatus;
+    if (!keyword.trim()) return true;
+    const q = keyword.toLowerCase();
+    return p.productName.toLowerCase().includes(q) || p.productCode.toLowerCase().includes(q);
   });
 
   function openCreateProduct() {
+    if (categories.length === 0) {
+      setPageError("Bạn cần tạo ít nhất 1 danh mục trước khi thêm món mới.");
+      return;
+    }
+    setPageError(null);
     setEditingProduct(null);
-    setFormCode(`SP00${products.length + 1}`);
+    setFormCode(`SP-${String(products.length + 1).padStart(3, "0")}`);
     setFormName("");
-    setFormCatId(categories[0]?.id ?? "");
-    setFormVat(8);
-    setFormStation("Bếp Nóng");
-    setFormVariants([{ id: `v-${Date.now()}`, sku: `SP00${products.length + 1}-M`, name: "Tiêu chuẩn (M)", price: 45000 }]);
-    setFormOptionIds([]);
+    setFormCatId(selectedCat !== "ALL" ? selectedCat : categories[0].id);
+    setFormPrice("35000");
+    setFormUnit("Phần");
+    setFormIsTopping(false);
+    setFormVariants([]);
     setIsProductModalOpen(true);
   }
 
-  function openEditProduct(p: Product) {
+  function openEditProduct(p: ProductResponse) {
+    setPageError(null);
     setEditingProduct(p);
     setFormCode(p.productCode);
-    setFormName(p.name);
+    setFormName(p.productName);
     setFormCatId(p.categoryId);
-    setFormVat(p.vatRate);
-    setFormStation(p.kdsStation);
-    setFormVariants(p.variants);
-    setFormOptionIds(p.optionGroups.map((og) => og.id));
+    setFormPrice(String(p.price));
+    setFormUnit(p.unit);
+    setFormIsTopping(p.isTopping);
+    setFormVariants(
+      (p.variants ?? []).map((v) => ({
+        sizeCode: v.sizeCode,
+        sizeName: v.sizeName,
+        basePrice: v.basePrice,
+        sortOrder: v.sortOrder,
+      })),
+    );
     setIsProductModalOpen(true);
   }
 
   function handleAddVariant() {
     if (!newVariantName.trim()) return;
-    const price = Math.max(0, Number(newVariantPrice) || 0);
+    const sizeCode = (newVariantCode.trim() || `S${formVariants.length + 1}`).toUpperCase().slice(0, 20);
     setFormVariants((prev) => [
       ...prev,
       {
-        id: `v-${Date.now()}`,
-        sku: `${formCode}-${prev.length + 1}`,
-        name: newVariantName.trim(),
-        price,
+        sizeCode,
+        sizeName: newVariantName.trim(),
+        basePrice: Math.max(0, Number(newVariantPrice) || 0),
+        sortOrder: prev.length + 1,
       },
     ]);
+    setNewVariantCode("");
     setNewVariantName("");
   }
 
-  async function handleSaveProduct(e: FormEvent) {
+  function handleAddCategory(e: FormEvent) {
     e.preventDefault();
-    if (!formName.trim() || formVariants.length === 0) return;
-    const cat = categories.find((c) => c.id === formCatId);
-    const selectedGroups = DEFAULT_OPTION_GROUPS.filter((g) => formOptionIds.includes(g.id));
-
-    const payload = {
-      productCode: formCode.trim(),
-      name: formName.trim(),
-      categoryId: formCatId,
-      vatRate: formVat,
-      kdsStation: formStation,
-      status: editingProduct?.status ?? ("ACTIVE" as ProductStatus),
-      variants: formVariants,
-      optionGroups: selectedGroups,
-    };
-
-    if (editingProduct) {
-      setProducts((prev) =>
-        prev.map((p) =>
-          p.id === editingProduct.id
-            ? { ...editingProduct, ...payload, categoryName: cat?.name ?? editingProduct.categoryName }
-            : p,
-        ),
-      );
-      try {
-        await updateProduct(editingProduct.id, payload);
-      } catch {
-        // Optimistic update kept offline
-      }
-    } else {
-      const created: Product = {
-        id: `p-${Date.now()}`,
-        ...payload,
-        categoryName: cat?.name ?? "Khác",
-      };
-      setProducts((prev) => [created, ...prev]);
-      try {
-        await createProduct(payload);
-      } catch {
-        // Optimistic create kept offline
-      }
-    }
-    setIsProductModalOpen(false);
-  }
-
-  async function handleToggleStatus(p: Product) {
-    const nextStatus: ProductStatus = p.status === "ACTIVE" ? "OUT_OF_STOCK" : "ACTIVE";
-    setProducts((prev) => prev.map((item) => (item.id === p.id ? { ...item, status: nextStatus } : item)));
-    try {
-      await updateProductStatus(p.id, nextStatus);
-    } catch {
-      // Optimistic toggle
-    }
-  }
-
-  async function handleConfirmDeleteProduct() {
-    if (!confirmDelete) return;
-    const targetId = confirmDelete.id;
-    setProducts((prev) => prev.filter((p) => p.id !== targetId));
-    setConfirmDelete(null);
-    try {
-      await deleteProduct(targetId);
-    } catch {
-      // Optimistic delete
-    }
-  }
-
-  async function handleAddCategory(e: FormEvent) {
-    e.preventDefault();
-    setCatError(null);
     if (!newCatName.trim()) return;
-    const code = newCatName.trim().toUpperCase().replace(/\s+/g, "-");
-    const created: Category = {
-      id: `cat-${Date.now()}`,
-      code,
-      name: newCatName.trim(),
-      sortOrder: categories.length + 1,
-      productCount: 0,
-    };
-    setCategories((prev) => [...prev, created]);
-    setNewCatName("");
-    try {
-      await createCategory({ code: created.code, name: created.name, sortOrder: created.sortOrder });
-    } catch {
-      // Optimistic
-    }
+    createCategoryMut.mutate({
+      categoryCode: toCodeSlug(newCatName.trim(), "DM"),
+      categoryName: newCatName.trim(),
+      displayOrder: categories.length + 1,
+    });
   }
 
-  async function handleDeleteCategory(cat: Category) {
-    setCatError(null);
-    const hasProducts = products.some((p) => p.categoryId === cat.id);
-    if (hasProducts) {
-      setCatError(`Không thể xóa danh mục "${cat.name}" vì đang chứa món ăn (Ràng buộc xóa US-05).`);
-      return;
-    }
-    setCategories((prev) => prev.filter((c) => c.id !== cat.id));
-    if (selectedCat === cat.id) setSelectedCat("ALL");
-    try {
-      await deleteCategory(cat.id);
-    } catch {
-      // Optimistic
-    }
+  function handleSaveProduct(e: FormEvent) {
+    e.preventDefault();
+    if (!formName.trim() || !formCatId) return;
+    saveProductMut.mutate();
   }
 
   return (
     <div className="space-y-6">
+      {pageError && (
+        <div className="bg-red-50 border border-red-200 text-red-700 text-xs font-medium px-4 py-3 rounded-xl">
+          {pageError}
+        </div>
+      )}
+
       {/* Category Management Strip */}
       <div className="bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-slate-900">Danh mục Thực đơn (Catalog Service • US-05)</h2>
-            <p className="text-xs text-slate-500">Hỗ trợ lọc động JPA Specification &amp; kiểm tra ràng buộc xóa</p>
+            <p className="text-xs text-slate-500">Dữ liệu đồng bộ trực tiếp từ API <code>/api/v1/categories</code></p>
           </div>
           <form onSubmit={handleAddCategory} className="flex items-center gap-2">
             <input
@@ -321,8 +249,8 @@ export function MenuCatalogPage() {
               onChange={(e) => setNewCatName(e.target.value)}
               className="px-3 py-1.5 text-sm border border-slate-300 rounded-lg outline-none focus:border-[var(--color-bg-primary,#0070f4)]"
             />
-            <Button size="sm" type="submit">
-              + Thêm danh mục
+            <Button size="sm" type="submit" disabled={createCategoryMut.isPending}>
+              {createCategoryMut.isPending ? "Đang tạo..." : "+ Thêm danh mục"}
             </Button>
           </form>
         </div>
@@ -332,13 +260,14 @@ export function MenuCatalogPage() {
             type="button"
             onClick={() => setSelectedCat("ALL")}
             className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
-              selectedCat === "ALL" ? "bg-[var(--color-bg-primary,#0070f4)] text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+              selectedCat === "ALL"
+                ? "bg-[var(--color-bg-primary,#0070f4)] text-white"
+                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
             }`}
           >
             Tất cả ({products.length})
           </button>
-          {categories.map((cat) => {
-            const count = products.filter((p) => p.categoryId === cat.id).length;
+          {categories.map((cat: CategoryResponse) => {
             const active = selectedCat === cat.id;
             return (
               <div
@@ -348,11 +277,11 @@ export function MenuCatalogPage() {
                 }`}
               >
                 <button type="button" onClick={() => setSelectedCat(cat.id)}>
-                  {cat.name} ({count})
+                  {cat.categoryName}
                 </button>
                 <button
                   type="button"
-                  onClick={() => void handleDeleteCategory(cat)}
+                  onClick={() => deleteCategoryMut.mutate(cat.id)}
                   className={`ml-1 text-[10px] hover:underline ${active ? "text-blue-100" : "text-red-500"}`}
                   title="Xóa danh mục"
                 >
@@ -361,22 +290,22 @@ export function MenuCatalogPage() {
               </div>
             );
           })}
+          {!categoriesQuery.isLoading && categories.length === 0 && (
+            <span className="text-xs text-slate-400">Chưa có danh mục nào. Hãy thêm danh mục đầu tiên cho quán.</span>
+          )}
         </div>
-        {catError && <p className="text-xs text-red-600 bg-red-50 px-3 py-2 rounded-lg">{catError}</p>}
       </div>
 
-      {/* Product Table (WEB-01) */}
+      {/* Product Table */}
       <div className="bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold text-slate-900">
-            Danh sách Thực đơn, Biến thể (Variants) &amp; Nhóm tùy chọn (US-05)
-          </h2>
+          <h2 className="text-lg font-semibold text-slate-900">Danh sách Thực đơn &amp; Biến thể (US-05)</h2>
           <Button onClick={openCreateProduct}>+ Thêm món mới</Button>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           <input
-            placeholder="Tìm theo mã món (SP001) hoặc tên món..."
+            placeholder="Tìm theo mã món hoặc tên món..."
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
             className="flex-1 min-w-[220px] px-3.5 py-2 text-sm border border-slate-300 rounded-lg outline-none focus:border-[var(--color-bg-primary,#0070f4)]"
@@ -390,68 +319,89 @@ export function MenuCatalogPage() {
             <option value="ALL">Mọi trạng thái</option>
             <option value="ACTIVE">Đang bán (ACTIVE)</option>
             <option value="OUT_OF_STOCK">Hết món (OUT_OF_STOCK)</option>
+            <option value="INACTIVE">Ngừng kinh doanh (INACTIVE)</option>
           </select>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-[var(--color-bg-subtle,#f1f5f9)] text-xs font-semibold text-slate-600">
-                <th className="py-2.5 px-3 rounded-l-lg">Mã / Tên món</th>
-                <th className="py-2.5 px-3">Danh mục</th>
-                <th className="py-2.5 px-3">Biến thể &amp; Giá bán</th>
-                <th className="py-2.5 px-3">VAT / Trạm KDS</th>
-                <th className="py-2.5 px-3">Trạng thái nhanh</th>
-                <th className="py-2.5 px-3 rounded-r-lg text-right">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-sm">
-              {filteredProducts.map((p) => (
-                <tr key={p.id} className="hover:bg-slate-50/70">
-                  <td className="py-3 px-3">
-                    <p className="font-semibold text-slate-900">{p.name}</p>
-                    <p className="text-xs text-slate-500">{p.productCode}</p>
-                  </td>
-                  <td className="py-3 px-3 text-slate-700">{p.categoryName}</td>
-                  <td className="py-3 px-3">
-                    <div className="space-y-0.5">
-                      {p.variants.map((v) => (
-                        <p key={v.id} className="text-xs text-slate-700">
-                          <span className="font-medium">{v.name}:</span>{" "}
-                          <span className="font-semibold text-[var(--color-bg-primary,#0070f4)]">{formatVnd(v.price)}</span>
-                        </p>
-                      ))}
-                    </div>
-                  </td>
-                  <td className="py-3 px-3">
-                    <div className="flex items-center gap-1.5">
-                      <Badge status="neutral">VAT {p.vatRate}%</Badge>
-                      <Badge status="info">{p.kdsStation}</Badge>
-                    </div>
-                  </td>
-                  <td className="py-3 px-3">
-                    <button type="button" onClick={() => void handleToggleStatus(p)} title="Bấm để chuyển nhanh ACTIVE / OUT_OF_STOCK">
-                      <Badge status={p.status === "ACTIVE" ? "success" : "danger"}>
-                        {p.status === "ACTIVE" ? "ACTIVE • Đang bán" : "OUT_OF_STOCK • Hết món"}
-                      </Badge>
-                    </button>
-                  </td>
-                  <td className="py-3 px-3 text-right space-x-2">
-                    <Button size="sm" variant="secondary" onClick={() => openEditProduct(p)}>
-                      Sửa
-                    </Button>
-                    <Button size="sm" variant="danger" onClick={() => setConfirmDelete(p)}>
-                      Xóa
-                    </Button>
-                  </td>
+        {productsQuery.isLoading ? (
+          <p className="text-sm text-slate-500 py-8 text-center">Đang tải danh sách thực đơn...</p>
+        ) : filteredProducts.length === 0 ? (
+          <div className="py-12 text-center border border-dashed border-slate-200 rounded-xl space-y-2">
+            <p className="text-sm font-medium text-slate-700">Chưa có món ăn nào trong thực đơn của quán.</p>
+            <p className="text-xs text-slate-500">Hãy tạo danh mục ở trên rồi bấm &ldquo;+ Thêm món mới&rdquo;.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-[var(--color-bg-subtle,#f1f5f9)] text-xs font-semibold text-slate-600">
+                  <th className="py-2.5 px-3 rounded-l-lg">Mã / Tên món</th>
+                  <th className="py-2.5 px-3">Danh mục</th>
+                  <th className="py-2.5 px-3">Giá &amp; Biến thể</th>
+                  <th className="py-2.5 px-3">Loại / ĐVT</th>
+                  <th className="py-2.5 px-3">Trạng thái nhanh</th>
+                  <th className="py-2.5 px-3 rounded-r-lg text-right">Thao tác</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-sm">
+                {filteredProducts.map((p) => (
+                  <tr key={p.id} className="hover:bg-slate-50/70">
+                    <td className="py-3 px-3">
+                      <p className="font-semibold text-slate-900">{p.productName}</p>
+                      <p className="text-xs text-slate-500">{p.productCode}</p>
+                    </td>
+                    <td className="py-3 px-3 text-slate-700">{p.categoryName}</td>
+                    <td className="py-3 px-3">
+                      <p className="font-semibold text-[var(--color-bg-primary,#0070f4)]">{formatVnd(p.price)}</p>
+                      {p.variants && p.variants.length > 0 && (
+                        <div className="space-y-0.5 mt-0.5">
+                          {p.variants.map((v) => (
+                            <p key={v.id} className="text-xs text-slate-600">
+                              {v.sizeName} ({v.sizeCode}): {formatVnd(v.basePrice)}
+                            </p>
+                          ))}
+                        </div>
+                      )}
+                    </td>
+                    <td className="py-3 px-3">
+                      <div className="flex items-center gap-1.5">
+                        <Badge status="neutral">{p.unit}</Badge>
+                        {p.isTopping && <Badge status="info">Topping</Badge>}
+                      </div>
+                    </td>
+                    <td className="py-3 px-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          toggleStatusMut.mutate({
+                            id: p.id,
+                            status: p.status === "ACTIVE" ? "OUT_OF_STOCK" : "ACTIVE",
+                          })
+                        }
+                        title="Bấm để chuyển nhanh ACTIVE / OUT_OF_STOCK"
+                      >
+                        <Badge status={p.status === "ACTIVE" ? "success" : "danger"}>
+                          {p.status === "ACTIVE" ? "ACTIVE • Đang bán" : `${p.status}`}
+                        </Badge>
+                      </button>
+                    </td>
+                    <td className="py-3 px-3 text-right space-x-2">
+                      <Button size="sm" variant="secondary" onClick={() => openEditProduct(p)}>
+                        Sửa
+                      </Button>
+                      <Button size="sm" variant="danger" onClick={() => setConfirmDelete(p)}>
+                        Xóa
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
-      {/* CRUD-01 Modal: Create / Edit Product + Variants + Option Groups */}
+      {/* Create / Edit Product Modal */}
       {isProductModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 overflow-y-auto">
           <form
@@ -492,72 +442,73 @@ export function MenuCatalogPage() {
                   value={formCatId}
                   onChange={(e) => setFormCatId(e.target.value)}
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                  required
                 >
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name}
+                      {c.categoryName}
                     </option>
                   ))}
                 </select>
               </div>
-              <div className="space-y-1">
-                <label htmlFor="prod-vat" className="text-xs font-semibold text-slate-700">
-                  Thuế VAT (%)
-                </label>
-                <select
-                  id="prod-vat"
-                  value={formVat}
-                  onChange={(e) => setFormVat(Number(e.target.value) as 0 | 5 | 8 | 10)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-                >
-                  <option value={0}>0%</option>
-                  <option value={5}>5%</option>
-                  <option value={8}>8%</option>
-                  <option value={10}>10%</option>
-                </select>
-              </div>
-              <div className="space-y-1">
-                <label htmlFor="prod-kds" className="text-xs font-semibold text-slate-700">
-                  Khu vực KDS mặc định
-                </label>
-                <select
-                  id="prod-kds"
-                  value={formStation}
-                  onChange={(e) => setFormStation(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-                >
-                  <option value="Bếp Nóng">Bếp Nóng</option>
-                  <option value="Quầy Bar">Quầy Bar</option>
-                  <option value="Bếp Lạnh / Salad">Bếp Lạnh / Salad</option>
-                </select>
-              </div>
+              <Input
+                id="prod-price"
+                label="Giá bán niêm yết (VND)"
+                type="number"
+                min={0}
+                value={formPrice}
+                onChange={(e) => setFormPrice(e.target.value)}
+                required
+              />
+              <Input
+                id="prod-unit"
+                label="Đơn vị tính"
+                placeholder="Ly / Tô / Phần"
+                value={formUnit}
+                onChange={(e) => setFormUnit(e.target.value)}
+                required
+              />
             </div>
 
-            {/* Product Variants (v5 schema) */}
+            <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={formIsTopping}
+                onChange={(e) => setFormIsTopping(e.target.checked)}
+              />
+              Đánh dấu là Topping bán kèm
+            </label>
+
+            {/* Variants */}
             <div className="space-y-2">
-              <p className="text-sm font-semibold text-slate-900">Danh sách Biến thể (product_variants)</p>
-              {formVariants.map((v) => (
+              <p className="text-sm font-semibold text-slate-900">Biến thể kích cỡ (tùy chọn — để trống sẽ tạo DEFAULT)</p>
+              {formVariants.map((v, idx) => (
                 <div
-                  key={v.id}
+                  key={`${v.sizeCode}-${idx}`}
                   className="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm"
                 >
                   <span className="font-medium text-slate-900">
-                    {v.name} <span className="text-xs text-slate-500">({v.sku})</span>
+                    {v.sizeName} <span className="text-xs text-slate-500">({v.sizeCode})</span>
                   </span>
-                  <span className="font-semibold text-[var(--color-bg-primary,#0070f4)]">{formatVnd(v.price)}</span>
+                  <span className="font-semibold text-[var(--color-bg-primary,#0070f4)]">{formatVnd(v.basePrice)}</span>
                   <button
                     type="button"
-                    onClick={() => setFormVariants((prev) => prev.filter((item) => item.id !== v.id))}
+                    onClick={() => setFormVariants((prev) => prev.filter((_, i) => i !== idx))}
                     className="text-xs font-semibold text-red-600 hover:underline"
                   >
-                    Xóa size
+                    Xóa
                   </button>
                 </div>
               ))}
-
               <div className="flex flex-wrap gap-2 pt-1">
                 <input
-                  placeholder="Tên size (vd: Size L)"
+                  placeholder="Mã size (M, L)"
+                  value={newVariantCode}
+                  onChange={(e) => setNewVariantCode(e.target.value)}
+                  className="w-28 px-3 py-1.5 text-sm border border-slate-300 rounded-lg"
+                />
+                <input
+                  placeholder="Tên size (vd: Size Lớn)"
                   value={newVariantName}
                   onChange={(e) => setNewVariantName(e.target.value)}
                   className="flex-1 min-w-[140px] px-3 py-1.5 text-sm border border-slate-300 rounded-lg"
@@ -570,35 +521,8 @@ export function MenuCatalogPage() {
                   className="w-32 px-3 py-1.5 text-sm border border-slate-300 rounded-lg"
                 />
                 <Button size="sm" variant="ghost" onClick={handleAddVariant}>
-                  + Thêm biến thể
+                  + Thêm size
                 </Button>
-              </div>
-            </div>
-
-            {/* Option Groups (option_groups / option_items) */}
-            <div className="space-y-1.5">
-              <p className="text-sm font-semibold text-slate-900">Gán Nhóm Tùy chọn / Topping (option_groups)</p>
-              <div className="flex flex-wrap gap-3">
-                {DEFAULT_OPTION_GROUPS.map((og) => {
-                  const checked = formOptionIds.includes(og.id);
-                  return (
-                    <label
-                      key={og.id}
-                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium cursor-pointer"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={(e) =>
-                          setFormOptionIds((prev) =>
-                            e.target.checked ? [...prev, og.id] : prev.filter((id) => id !== og.id),
-                          )
-                        }
-                      />
-                      {og.name} ({og.items.length} lựa chọn)
-                    </label>
-                  );
-                })}
               </div>
             </div>
 
@@ -606,26 +530,31 @@ export function MenuCatalogPage() {
               <Button variant="secondary" onClick={() => setIsProductModalOpen(false)}>
                 Hủy bỏ
               </Button>
-              <Button type="submit">Lưu thay đổi</Button>
+              <Button type="submit" disabled={saveProductMut.isPending}>
+                {saveProductMut.isPending ? "Đang lưu..." : "Lưu thay đổi"}
+              </Button>
             </div>
           </form>
         </div>
       )}
 
-      {/* CRUD-01 Delete Confirmation Modal */}
+      {/* Delete Confirmation Modal */}
       {confirmDelete && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
           <div className="w-full max-w-md bg-white border-2 border-[var(--color-status-danger,#ef4444)] rounded-[var(--radius-xl,16px)] p-6 space-y-4 shadow-2xl">
             <h3 className="text-lg font-semibold text-slate-900">Xác nhận Xóa Món ăn</h3>
             <p className="text-sm text-slate-600">
-              Bạn chắc chắn muốn xóa món <strong>{confirmDelete.name}</strong> ({confirmDelete.productCode})? Hệ thống sẽ
-              kiểm tra ràng buộc đơn hàng đang mở trước khi thực thi <code>DELETE /api/v1/products/&#123;id&#125;</code>.
+              Bạn chắc chắn muốn xóa món <strong>{confirmDelete.productName}</strong> ({confirmDelete.productCode})?
             </p>
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={() => setConfirmDelete(null)}>
                 Hủy
               </Button>
-              <Button variant="danger" onClick={() => void handleConfirmDeleteProduct()}>
+              <Button
+                variant="danger"
+                disabled={deleteProductMut.isPending}
+                onClick={() => deleteProductMut.mutate(confirmDelete.id)}
+              >
                 Xác nhận xóa
               </Button>
             </div>

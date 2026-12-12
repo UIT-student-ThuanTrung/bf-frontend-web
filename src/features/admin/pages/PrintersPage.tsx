@@ -26,41 +26,7 @@ interface CashDrawerAudit {
   type: "MANUAL_OPEN" | "BLOCKED_PRE_BILL";
 }
 
-const INITIAL_PRINTERS: PrinterDevice[] = [
-  {
-    id: "pr-1",
-    name: "Epson TM-T82 Bếp Nóng",
-    role: "KITCHEN",
-    connection: "LAN",
-    protocol: "ESC_POS_80MM",
-    address: "192.168.1.101:9100",
-    failoverPrinter: "Xprinter Thu ngân #1",
-    hasCashDrawer: false,
-    status: "ONLINE",
-  },
-  {
-    id: "pr-2",
-    name: "Xprinter XP-365B Tem Quầy Bar",
-    role: "BAR_LABEL",
-    connection: "USB",
-    protocol: "TSPL_LABEL",
-    address: "USB001 • 50x30mm",
-    failoverPrinter: "Epson TM-T82 Bếp Nóng",
-    hasCashDrawer: false,
-    status: "ONLINE",
-  },
-  {
-    id: "pr-3",
-    name: "Xprinter Thu ngân #1",
-    role: "CASHIER_BILL",
-    connection: "LAN",
-    protocol: "ESC_POS_80MM",
-    address: "192.168.1.105:9100",
-    failoverPrinter: "Bluetooth Dự phòng",
-    hasCashDrawer: true,
-    status: "ONLINE",
-  },
-];
+const INITIAL_PRINTERS: PrinterDevice[] = [];
 
 /**
  * Figma WEB-02 — Quản lý Máy in (LAN/USB/BT), Failover & Két tiền (kitchen-service US-31).
@@ -71,15 +37,7 @@ export function PrintersPage() {
   const [showModal, setShowModal] = useState(false);
   const [drawerReason, setDrawerReason] = useState("");
   const [drawerError, setDrawerError] = useState<string | null>(null);
-  const [audits, setAudits] = useState<CashDrawerAudit[]>([
-    {
-      id: "au-1",
-      timestamp: "14:10",
-      staff: "Nguyễn Văn Minh (CASHIER)",
-      reason: "Đổi tiền lẻ cho khách bàn 03",
-      type: "MANUAL_OPEN",
-    },
-  ]);
+  const [audits, setAudits] = useState<CashDrawerAudit[]>([]);
 
   // Add printer form
   const [name, setName] = useState("");
@@ -156,7 +114,7 @@ export function PrintersPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">
-              Cấu hình Máy in {branch.branchName} &amp; Tự động Chuyển hướng Dự phòng (Auto Failover • US-31)
+              Cấu hình Máy in {branch?.branchName ?? "Cửa hàng"} &amp; Tự động Chuyển hướng Dự phòng (Auto Failover • US-31)
             </h2>
             <p className="text-xs text-slate-500">
               Hỗ trợ ESC/POS (58mm/80mm), TSPL in tem dán ly &amp; Redis Claim Lock chống in trùng (409 Conflict)

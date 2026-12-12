@@ -8,52 +8,7 @@ import { formatVnd } from "@/shared/lib/format";
 import { Badge, type BadgeStatus } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 
-const INITIAL_DISCREPANCIES: VietQrDiscrepancy[] = [
-  {
-    id: "dq-1",
-    referenceCode: "P9K2M7X4Q1AB",
-    orderCode: "ORD-0009",
-    tableName: "Bàn 04",
-    expectedAmount: 177000,
-    receivedAmount: 170000,
-    type: "REVIEW_UNDERPAID",
-    detail: "Thiếu 7.000đ so với số dư còn lại",
-    resolved: false,
-  },
-  {
-    id: "dq-2",
-    referenceCode: "P3N8R1L5W2CD",
-    orderCode: "ORD-0011",
-    tableName: "Mang về",
-    expectedAmount: 95000,
-    receivedAmount: 95000,
-    type: "REVIEW_TRANSFER_TIME",
-    detail: "Chuyển khoản trễ 2 phút sau khi phiên VietQR hết hạn 10 phút",
-    resolved: false,
-  },
-  {
-    id: "dq-3",
-    referenceCode: "P7V4T9K2M6EF",
-    orderCode: "ORD-0014",
-    tableName: "Bàn 09",
-    expectedAmount: 240000,
-    receivedAmount: 480000,
-    type: "REVIEW_OVERPAID",
-    detail: "Khách chuyển trùng 2 lần (thừa 240.000đ)",
-    resolved: false,
-  },
-  {
-    id: "dq-4",
-    referenceCode: "P1Q5W8E2R4TY",
-    orderCode: "ORD-0015",
-    tableName: "Bàn 01",
-    expectedAmount: 120000,
-    receivedAmount: 120000,
-    type: "REVIEW_CLOSED_SHIFT",
-    detail: "Callback ngân hàng về sau khi ca làm việc đã đóng",
-    resolved: false,
-  },
-];
+const INITIAL_DISCREPANCIES: VietQrDiscrepancy[] = [];
 
 const BADGE_MAP: Record<DiscrepancyType, { status: BadgeStatus; label: string }> = {
   REVIEW_UNDERPAID: { status: "danger", label: "REVIEW_UNDERPAID (Thiếu tiền)" },
@@ -93,6 +48,9 @@ export function VietQrReconciliationPage() {
         <h2 className="text-lg font-semibold text-slate-900">Danh sách giao dịch ngân hàng bất thường (REVIEW_*)</h2>
 
         <div className="space-y-3">
+          {items.length === 0 && (
+            <p className="text-sm text-slate-500 py-8 text-center">Không có giao dịch VietQR bất thường nào cần đối soát.</p>
+          )}
           {items.map((item) => {
             const badge = BADGE_MAP[item.type];
             return (

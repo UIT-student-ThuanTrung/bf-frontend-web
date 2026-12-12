@@ -1,83 +1,121 @@
 import { apiClient } from "@/shared/api/client";
 
 export type ProductStatus = "ACTIVE" | "OUT_OF_STOCK" | "INACTIVE";
+export type CategoryStatus = "ACTIVE" | "INACTIVE";
 
-export interface ProductVariant {
+export interface ProductVariantResponse {
   id: string;
-  sku: string;
-  name: string;
-  price: number;
-}
-
-export interface OptionItem {
-  id: string;
-  name: string;
-  extraPrice: number;
-}
-
-export interface OptionGroup {
-  id: string;
-  name: string;
-  required: boolean;
-  multiSelect: boolean;
-  items: OptionItem[];
-}
-
-export interface Category {
-  id: string;
-  code: string;
-  name: string;
+  sizeCode: string;
+  sizeName: string;
+  basePrice: number;
   sortOrder: number;
-  productCount: number;
+  isActive: boolean;
 }
 
-export interface Product {
+export interface VariantRequest {
+  sizeCode: string;
+  sizeName: string;
+  basePrice: number;
+  sortOrder: number;
+}
+
+export interface CategoryResponse {
   id: string;
-  productCode: string;
-  name: string;
+  tenantId: string;
+  categoryCode: string;
+  categoryName: string;
+  description?: string | null;
+  displayOrder: number;
+  status: CategoryStatus;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface CreateCategoryRequest {
+  categoryCode: string;
+  categoryName: string;
+  description?: string;
+  displayOrder?: number;
+}
+
+export interface ProductResponse {
+  id: string;
+  tenantId: string;
   categoryId: string;
   categoryName: string;
-  vatRate: 0 | 5 | 8 | 10;
-  kdsStation: string;
+  productCode: string;
+  productName: string;
+  price: number;
+  unit: string;
+  imageUrl?: string | null;
+  variants: ProductVariantResponse[];
+  isTopping: boolean;
   status: ProductStatus;
-  variants: ProductVariant[];
-  optionGroups: OptionGroup[];
+  isAvailable?: boolean;
+  unavailableReason?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
-export interface ProductFilterParams {
-  keyword?: string;
-  categoryId?: string;
+export interface CreateProductRequest {
+  categoryId: string;
+  productCode: string;
+  productName: string;
+  price: number;
+  unit: string;
+  imageUrl?: string;
+  variants?: VariantRequest[];
+  isTopping?: boolean;
   status?: ProductStatus;
 }
 
-export function listCategories(): Promise<Category[]> {
-  return apiClient<Category[]>("/api/v1/categories");
+export interface UpdateProductRequest {
+  categoryId?: string;
+  productCode?: string;
+  productName: string;
+  price: number;
+  unit: string;
+  imageUrl?: string;
+  variants?: VariantRequest[];
+  isTopping?: boolean;
+  status?: ProductStatus;
 }
 
-export function createCategory(body: { code: string; name: string; sortOrder?: number }): Promise<Category> {
-  return apiClient<Category>("/api/v1/categories", { method: "POST", body });
+export interface ProductFilterParams {
+  categoryId?: string;
+  isTopping?: boolean;
+  status?: ProductStatus;
+  branchId?: string;
+}
+
+export function listCategories(status?: CategoryStatus): Promise<CategoryResponse[]> {
+  return apiClient<CategoryResponse[]>("/api/v1/categories", { params: { status } });
+}
+
+export function createCategory(body: CreateCategoryRequest): Promise<CategoryResponse> {
+  return apiClient<CategoryResponse>("/api/v1/categories", { method: "POST", body });
 }
 
 export function deleteCategory(id: string): Promise<void> {
   return apiClient<void>(`/api/v1/categories/${id}`, { method: "DELETE" });
 }
 
-export function listProducts(params?: ProductFilterParams): Promise<Product[]> {
-  return apiClient<Product[]>("/api/v1/products", {
+export function listProducts(params?: ProductFilterParams): Promise<ProductResponse[]> {
+  return apiClient<ProductResponse[]>("/api/v1/products", {
     params: params as Record<string, string | number | boolean | undefined>,
   });
 }
 
-export function createProduct(body: Omit<Product, "id" | "categoryName">): Promise<Product> {
-  return apiClient<Product>("/api/v1/products", { method: "POST", body });
+export function createProduct(body: CreateProductRequest): Promise<ProductResponse> {
+  return apiClient<ProductResponse>("/api/v1/products", { method: "POST", body });
 }
 
-export function updateProduct(id: string, body: Omit<Product, "id" | "categoryName">): Promise<Product> {
-  return apiClient<Product>(`/api/v1/products/${id}`, { method: "PUT", body });
+export function updateProduct(id: string, body: UpdateProductRequest): Promise<ProductResponse> {
+  return apiClient<ProductResponse>(`/api/v1/products/${id}`, { method: "PUT", body });
 }
 
-export function updateProductStatus(id: string, status: ProductStatus): Promise<Product> {
-  return apiClient<Product>(`/api/v1/products/${id}/status`, { method: "PATCH", body: { status } });
+export function updateProductStatus(id: string, status: ProductStatus): Promise<ProductResponse> {
+  return apiClient<ProductResponse>(`/api/v1/products/${id}/status`, { method: "PATCH", body: { status } });
 }
 
 export function deleteProduct(id: string): Promise<void> {

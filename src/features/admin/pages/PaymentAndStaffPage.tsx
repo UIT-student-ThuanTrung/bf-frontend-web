@@ -14,48 +14,7 @@ import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Input } from "@/shared/ui/Input";
 
-const INITIAL_STAFF: StaffMember[] = [
-  {
-    staffId: "st-1",
-    username: "minh.tn",
-    fullName: "Nguyễn Văn Minh",
-    roleCode: "CASHIER",
-    branchId: "br-q1",
-    branchName: "Chi nhánh Quận 1",
-    kitchenStation: "—",
-    status: "ACTIVE",
-  },
-  {
-    staffId: "st-2",
-    username: "lan.pv",
-    fullName: "Trần Thị Lan",
-    roleCode: "WAITER",
-    branchId: "br-q1",
-    branchName: "Chi nhánh Quận 1",
-    kitchenStation: "—",
-    status: "ACTIVE",
-  },
-  {
-    staffId: "st-3",
-    username: "hung.bep",
-    fullName: "Lê Hoàng Hùng",
-    roleCode: "KITCHEN",
-    branchId: "br-q1",
-    branchName: "Chi nhánh Quận 1",
-    kitchenStation: "Bếp Nóng",
-    status: "ACTIVE",
-  },
-  {
-    staffId: "st-4",
-    username: "trang.bar",
-    fullName: "Phạm Thu Trang",
-    roleCode: "KITCHEN",
-    branchId: "br-q3",
-    branchName: "Chi nhánh Quận 3",
-    kitchenStation: "Quầy Bar",
-    status: "ACTIVE",
-  },
-];
+const INITIAL_STAFF: StaffMember[] = [];
 
 const BANKS = [
   { bin: "970422", name: "MB Bank (970422)" },
@@ -73,14 +32,14 @@ export function PaymentAndStaffPage() {
 
   // US-38 VietQR Payment Config
   const [config, setConfig] = useState<BranchPaymentConfig>({
-    branchId: branch.branchId,
+    branchId: branch?.branchId ?? "",
     bankBin: "970422",
     bankName: "MB Bank (970422)",
-    accountNumber: "0987 654 3210",
-    accountHolder: "CONG TY TNHH BF COFFEE",
-    vietQrEnabled: true,
-    verified: true,
-    webhookConnected: true,
+    accountNumber: "",
+    accountHolder: "",
+    vietQrEnabled: false,
+    verified: false,
+    webhookConnected: false,
   });
   const [configNotice, setConfigNotice] = useState<string | null>(null);
   const [verifySession, setVerifySession] = useState<{ referenceCode: string; amount: number } | null>(null);
@@ -91,13 +50,17 @@ export function PaymentAndStaffPage() {
   const [newFullName, setNewFullName] = useState("");
   const [newUsername, setNewUsername] = useState("");
   const [newRole, setNewRole] = useState<UserRole>("CASHIER");
-  const [newBranchId, setNewBranchId] = useState(branch.branchId);
+  const [newBranchId, setNewBranchId] = useState(branch?.branchId ?? "");
   const [newPin, setNewPin] = useState("");
   const [newStation, setNewStation] = useState("—");
 
   async function handleSavePaymentConfig(e: FormEvent) {
     e.preventDefault();
     setConfigNotice(null);
+    if (!branch?.branchId) {
+      setConfigNotice("Cửa hàng chưa có chi nhánh được chọn để lưu cấu hình VietQR.");
+      return;
+    }
     try {
       await saveBranchPaymentConfig(branch.branchId, {
         bankBin: config.bankBin,
@@ -108,12 +71,13 @@ export function PaymentAndStaffPage() {
       });
       setConfigNotice("Đã lưu cấu hình thanh toán VietQR lên auth-service.");
     } catch {
-      setConfigNotice("Đã cập nhật cấu hình VietQR cục bộ (chưa kết nối Gateway).");
+      setConfigNotice("Không thể lưu cấu hình VietQR lên auth-service.");
     }
   }
 
   async function handleVerify1000() {
     setConfigNotice(null);
+    if (!branch?.branchId) return;
     try {
       const res = await verifyBranchPaymentConfig(branch.branchId);
       setVerifySession({ referenceCode: res.referenceCode, amount: res.amount });
@@ -147,8 +111,8 @@ export function PaymentAndStaffPage() {
       username: newUsername.trim(),
       fullName: newFullName.trim(),
       roleCode: newRole,
-      branchId: targetBranch.branchId,
-      branchName: targetBranch.branchName,
+      branchId: targetBranch?.branchId ?? "",
+      branchName: targetBranch?.branchName ?? "Cửa hàng chính",
       kitchenStation: newRole === "KITCHEN" ? newStation : "—",
       status: "ACTIVE",
     };
@@ -189,7 +153,7 @@ export function PaymentAndStaffPage() {
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-slate-900">
-            Cấu hình Thanh toán VietQR — {branch.branchName} (US-38)
+            Cấu hình Thanh toán VietQR — {branch?.branchName ?? "Cửa hàng"} (US-38)
           </h2>
           <Badge status={config.verified ? "success" : "warning"}>
             {config.verified ? "Đã xác minh 1.000đ • Đang bật VietQR" : "Chưa xác minh tài khoản"}

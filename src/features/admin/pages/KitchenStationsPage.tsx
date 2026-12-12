@@ -5,28 +5,7 @@ import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Input } from "@/shared/ui/Input";
 
-const INITIAL_STATIONS: KitchenStation[] = [
-  {
-    id: "st-hot",
-    code: "BEP-NONG",
-    name: "Bếp Nóng",
-    printerName: "Epson TM-T82 Bếp Nóng (ESC/POS 80mm)",
-    fallbackPrinter: "Xprinter Thu ngân #1",
-    mappedCategories: ["Món nước", "Cơm & Món mặn"],
-    assignedStaff: ["Lê Hoàng Hùng (hung.bep)"],
-    online: true,
-  },
-  {
-    id: "st-bar",
-    code: "QUAY-BAR",
-    name: "Quầy Bar",
-    printerName: "Xprinter XP-365B Tem Quầy Bar (TSPL)",
-    fallbackPrinter: "Epson TM-T82 Bếp Nóng",
-    mappedCategories: ["Cà phê", "Trà trái cây", "Trà sữa"],
-    assignedStaff: ["Phạm Thu Trang (trang.bar)"],
-    online: true,
-  },
-];
+const INITIAL_STATIONS: KitchenStation[] = [];
 
 /**
  * Figma WEB-06 — Cấu hình Khu vực Chế biến, Ánh xạ Món & Phân công Trạm KDS (US-39 / QĐ-11).

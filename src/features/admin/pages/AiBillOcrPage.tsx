@@ -19,60 +19,20 @@ const INVENTORY_INGREDIENTS = [
   { id: "ing-tea", name: "Trà đen đặc biệt (gói)" },
 ];
 
-const INITIAL_RESULT: OcrBillResult = {
-  ocrJobId: "ocr-8841",
-  supplierName: "CÔNG TY THỰC PHẨM SẠCH SÀI GÒN",
-  invoiceNumber: "HD-2026-8841",
-  invoiceDate: "10/12/2026",
-  processingMs: 1800,
-  lines: [
-    {
-      id: "ln-1",
-      rawText: "Thit bo nac dui loai 1",
-      matchedIngredientId: "ing-beef",
-      matchedIngredientName: "Thịt bò tươi (kg)",
-      confidence: 0.96,
-      quantity: 5,
-      unit: "kg",
-      unitPrice: 245000,
-    },
-    {
-      id: "ln-2",
-      rawText: "Sua tuoi Vinamilk 1L",
-      matchedIngredientId: "ing-milk",
-      matchedIngredientName: "Sữa tươi không đường (lít)",
-      confidence: 0.94,
-      quantity: 24,
-      unit: "lít",
-      unitPrice: 32000,
-    },
-    {
-      id: "ln-3",
-      rawText: "Tran chau den 1kg",
-      matchedIngredientId: "ing-pearl",
-      matchedIngredientName: "Trân châu đen (kg)",
-      confidence: 0.89,
-      quantity: 10,
-      unit: "kg",
-      unitPrice: 48000,
-    },
-  ],
-};
-
 /**
  * Figma INV-01 — AI Bill OCR (Gemini) & Tạo Phiếu nhập kho nháp (ai-service + inventory-service).
  */
 export function AiBillOcrPage() {
   const [pilotEnabled, setPilotEnabled] = useState(true);
-  const [usedQuota, setUsedQuota] = useState(14);
+  const [usedQuota, setUsedQuota] = useState(0);
   const monthlyQuota = 100;
 
-  const [bill, setBill] = useState<OcrBillResult>(INITIAL_RESULT);
+  const [bill, setBill] = useState<OcrBillResult | null>(null);
   const [scanning, setScanning] = useState(false);
   const [approvedReceipt, setApprovedReceipt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const totalAmount = bill.lines.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0);
+  const totalAmount = bill ? bill.lines.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0) : 0;
 
   async function handleTogglePilot() {
     const next = !pilotEnabled;
@@ -99,26 +59,25 @@ export function AiBillOcrPage() {
       setBill(res);
       setUsedQuota((q) => q + 1);
     } catch {
-      // Fallback demo result when offline
-      setBill({
-        ...INITIAL_RESULT,
-        ocrJobId: `ocr-${Date.now()}`,
-        invoiceNumber: `HD-2026-${Math.floor(1000 + Math.random() * 9000)}`,
-      });
-      setUsedQuota((q) => q + 1);
+      setError("Không thể gọi AI Bill OCR (/api/v1/ai/bill-ocr). Kiểm tra ai-service.");
     } finally {
       setScanning(false);
     }
   }
 
   function updateLine(lineId: string, patch: Partial<OcrBillLine>) {
-    setBill((prev) => ({
-      ...prev,
-      lines: prev.lines.map((l) => (l.id === lineId ? { ...l, ...patch } : l)),
-    }));
+    setBill((prev) =>
+      prev
+        ? {
+            ...prev,
+            lines: prev.lines.map((l) => (l.id === lineId ? { ...l, ...patch } : l)),
+          }
+        : prev,
+    );
   }
 
   async function handleApprove() {
+    if (!bill) return;
     setError(null);
     try {
       const res = await approveOcrBillToDraftReceipt(bill.ocrJobId, {
@@ -128,7 +87,7 @@ export function AiBillOcrPage() {
       });
       setApprovedReceipt(res.receiptCode);
     } catch {
-      setApprovedReceipt(`PNK-DRAFT-${bill.invoiceNumber}`);
+      setError("Không thể duyệt hóa đơn để sinh phiếu nhập kho nháp.");
     }
   }
 
@@ -172,7 +131,15 @@ export function AiBillOcrPage() {
       )}
 
       {/* Split Panel (Figma INV-01) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      {!bill ? (
+        <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-12 text-center space-y-2">
+          <p className="text-sm font-semibold text-slate-700">Chưa có hóa đơn nào được tải lên</p>
+          <p className="text-xs text-slate-500">
+            Bấm &ldquo;Tải ảnh hóa đơn mới&rdquo; ở góc trên để Gemini OCR trích xuất dòng hàng và đối khớp nguyên liệu.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left: Original Bill Preview */}
         <div className="lg:col-span-4 bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-5 space-y-4">
           <div className="flex items-center justify-between">
@@ -286,6 +253,7 @@ export function AiBillOcrPage() {
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 }
