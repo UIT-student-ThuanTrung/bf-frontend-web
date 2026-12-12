@@ -57,6 +57,26 @@ export function startSession(
   return current;
 }
 
+export function updateSessionTokens(
+  accessToken: string,
+  refresh?: { refreshToken?: string | null; refreshExpiresAt?: string | null },
+  now: number = Date.now(),
+): Session {
+  const claims = decodeJwtClaims(accessToken);
+  if (claims.expiresAt <= now) {
+    throw new InvalidTokenError("Token đã hết hạn");
+  }
+  current = {
+    accessToken,
+    claims,
+    profile: current?.profile,
+    refreshToken: refresh?.refreshToken ?? current?.refreshToken,
+    refreshExpiresAt: refresh?.refreshExpiresAt ?? current?.refreshExpiresAt,
+  };
+  notify();
+  return current;
+}
+
 export function endSession(): void {
   if (current === null) return;
   current = null;
@@ -67,12 +87,27 @@ export function getSessionSnapshot(): Session | null {
   return current;
 }
 
+export function hasValidRefreshToken(session: Session | null, now: number = Date.now()): boolean {
+  if (!session?.refreshToken) return false;
+  if (!session.refreshExpiresAt) return true;
+  const expiresAt = Date.parse(session.refreshExpiresAt);
+  return Number.isFinite(expiresAt) && expiresAt > now;
+}
+
 export function isSessionActive(session: Session | null, now: number = Date.now()): session is Session {
-  return session !== null && session.claims.expiresAt > now;
+  return session !== null && (session.claims.expiresAt > now || hasValidRefreshToken(session, now));
 }
 
 export function getAccessToken(now: number = Date.now()): string | null {
-  return isSessionActive(current, now) ? current.accessToken : null;
+  return current !== null && current.claims.expiresAt > now ? current.accessToken : null;
+}
+
+export function getRefreshToken(now: number = Date.now()): string | null {
+  return hasValidRefreshToken(current, now) ? (current?.refreshToken ?? null) : null;
+}
+
+export function isAccessTokenExpiringSoon(bufferMs: number = 60_000, now: number = Date.now()): boolean {
+  return current !== null && current.claims.expiresAt <= now + bufferMs;
 }
 
 export function subscribeSession(listener: () => void): () => void {

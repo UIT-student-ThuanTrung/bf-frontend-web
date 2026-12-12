@@ -26,6 +26,8 @@ export interface OwnerLoginResponse extends AccessTokenResponse {
   user?: UserSummaryResponse;
   currentTenant?: TenantSummaryResponse;
   availableTenants?: TenantSummaryResponse[];
+  refreshToken?: string | null;
+  refreshExpiresAt?: string | null;
 }
 
 export interface OwnerLoginRequest {
@@ -245,6 +247,14 @@ export function validateResetToken(token: string): Promise<ValidateResetTokenRes
 
 export function resetPassword(body: ResetPasswordRequest): Promise<void> {
   return apiClient<void>("/api/v1/auth/reset-password", { method: "POST", body, skipAuth: true });
+}
+
+export function refreshSession(refreshToken: string): Promise<StaffLoginResponse> {
+  return apiClient<StaffLoginResponse>("/api/v1/auth/refresh", {
+    method: "POST",
+    body: { refreshToken },
+    skipAuth: true,
+  });
 }
 
 export function refreshStaffSession(refreshToken: string): Promise<StaffLoginResponse> {

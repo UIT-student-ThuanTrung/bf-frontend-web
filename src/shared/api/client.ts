@@ -1,5 +1,11 @@
 import { env } from "@/shared/config/env";
-import { getAccessToken } from "@/shared/auth/session";
+import {
+  getAccessToken,
+  getRefreshToken,
+  getSessionSnapshot,
+  isAccessTokenExpiringSoon,
+  updateSessionTokens,
+} from "@/shared/auth/session";
 import { getActiveBranchId } from "@/shared/auth/branch-context";
 import type { ApiErrorResponse } from "@/shared/api/types";
 
@@ -35,9 +41,53 @@ export class ApiError extends Error {
 
 type UnauthorizedHandler = () => void;
 let onUnauthorized: UnauthorizedHandler | null = null;
+let inflightRefresh: Promise<string | null> | null = null;
 
 export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
   onUnauthorized = handler;
+}
+
+interface RefreshPayload {
+  accessToken?: string;
+  refreshToken?: string | null;
+  refreshExpiresAt?: string | null;
+}
+
+async function performTokenRefresh(): Promise<string | null> {
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) return null;
+
+  try {
+    const response = await fetch(buildUrl("/api/v1/auth/refresh"), {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ refreshToken }),
+    });
+    if (!response.ok) return null;
+    const raw: unknown = await response.json();
+    const payload = (isEnvelope(raw) ? raw.data : raw) as RefreshPayload | null;
+    if (!payload?.accessToken) return null;
+
+    const updated = updateSessionTokens(payload.accessToken, {
+      refreshToken: payload.refreshToken,
+      refreshExpiresAt: payload.refreshExpiresAt,
+    });
+    return updated.accessToken;
+  } catch {
+    return null;
+  }
+}
+
+function refreshAccessToken(): Promise<string | null> {
+  if (!inflightRefresh) {
+    inflightRefresh = performTokenRefresh().finally(() => {
+      inflightRefresh = null;
+    });
+  }
+  return inflightRefresh;
 }
 
 function buildUrl(endpoint: string, params?: RequestOptions["params"]): string {
@@ -77,27 +127,51 @@ function isEnvelope(value: unknown): value is { data: unknown } {
 export async function apiClient<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
   const { body, params, skipAuth, tenantId, branchId, idempotencyKey, headers, ...init } = options;
 
-  const requestHeaders = new Headers(headers);
-  requestHeaders.set("Accept", "application/json");
+  let token = skipAuth ? null : getAccessToken();
+  if (!skipAuth && (!token || isAccessTokenExpiringSoon(60_000))) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed) {
+      token = refreshed;
+    } else if (!token && getSessionSnapshot() !== null) {
+      onUnauthorized?.();
+      throw new ApiError("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.", 401);
+    }
+  }
+
   const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
-  if (body !== undefined && !isFormData) requestHeaders.set("Content-Type", "application/json");
+  const serializedBody =
+    body !== undefined ? (isFormData ? (body as FormData) : JSON.stringify(body)) : undefined;
 
-  const token = skipAuth ? null : getAccessToken();
-  if (token) requestHeaders.set("Authorization", `Bearer ${token}`);
-  if (tenantId) requestHeaders.set("X-Tenant-Id", tenantId);
-  const resolvedBranchId = branchId ?? (token ? getActiveBranchId() : undefined);
-  if (resolvedBranchId) requestHeaders.set("X-Branch-Id", resolvedBranchId);
-  if (idempotencyKey) requestHeaders.set("Idempotency-Key", idempotencyKey);
+  const sendRequest = (bearer: string | null) => {
+    const requestHeaders = new Headers(headers);
+    requestHeaders.set("Accept", "application/json");
+    if (body !== undefined && !isFormData) requestHeaders.set("Content-Type", "application/json");
+    if (bearer) requestHeaders.set("Authorization", `Bearer ${bearer}`);
+    if (tenantId) requestHeaders.set("X-Tenant-Id", tenantId);
+    const resolvedBranchId = branchId ?? (bearer ? getActiveBranchId() : undefined);
+    if (resolvedBranchId) requestHeaders.set("X-Branch-Id", resolvedBranchId);
+    if (idempotencyKey) requestHeaders.set("Idempotency-Key", idempotencyKey);
 
-  const response = await fetch(buildUrl(endpoint, params), {
-    ...init,
-    headers: requestHeaders,
-    body: body !== undefined ? (isFormData ? (body as FormData) : JSON.stringify(body)) : undefined,
-  });
+    return fetch(buildUrl(endpoint, params), {
+      ...init,
+      headers: requestHeaders,
+      body: serializedBody,
+    });
+  };
+
+  let response = await sendRequest(token);
+
+  if (response.status === 401 && !skipAuth) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed && refreshed !== token) {
+      token = refreshed;
+      response = await sendRequest(token);
+    }
+  }
 
   if (!response.ok) {
     const error = await readError(response);
-    if (response.status === 401 && token) onUnauthorized?.();
+    if (response.status === 401 && !skipAuth) onUnauthorized?.();
     throw error;
   }
 
