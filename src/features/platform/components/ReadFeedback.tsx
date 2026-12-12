@@ -1,3 +1,1 @@
-import { errorMessage } from "@/shared/api/client";
-export function ReadError({ error, retry, busy = false }: { error: unknown; retry: () => void; busy?: boolean }) { return <div><p role="alert">{errorMessage(error)}</p><button type="button" disabled={busy} onClick={retry}>Thử tải lại</button></div>; }
-export function Pagination({ page, last, total, busy, change }: { page: number; last: boolean; total: number; busy: boolean; change: (page: number) => void }) { return <nav aria-label="Phân trang" className="cp4-actions"><button disabled={busy || page === 0} onClick={() => change(page - 1)}>Trang trước</button><span>Trang {page + 1} · Tổng {total}</span><button disabled={busy || last} onClick={() => change(page + 1)}>Trang sau</button></nav>; }
+export { Pagination, ReadError } from "@/shared/ui/ReadFeedback";

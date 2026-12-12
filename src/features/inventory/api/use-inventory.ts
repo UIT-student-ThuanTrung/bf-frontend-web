@@ -1,0 +1,43 @@
+import { useQuery } from "@tanstack/react-query";
+import { useSession } from "@/shared/auth/useSession";
+import { getSessionEpoch } from "@/shared/auth/session";
+import { branches } from "@/features/inventory/api/branch-api";
+import { balances, balance, ingredientDetail, listIngredients, lookupIngredients, movements, suppliers, type BalanceFilters, type MovementFilters } from "@/features/inventory/api/inventory-api";
+
+export function useInventoryScope() {
+  const session = useSession(); const epoch = getSessionEpoch();
+  const tenantId = session?.claims.tenantId ?? ""; const branchId = session?.claims.branchId;
+  return { session, epoch, tenantId, branchId, key: ["inventory", tenantId, branchId ?? "", session?.claims.subject ?? "", epoch] as const };
+}
+export function useBranches() {
+  const scope = useInventoryScope();
+  return useQuery({ queryKey: [...scope.key, "branches"], enabled: !!scope.session, retry: false, queryFn: ({ signal }) => branches(signal) });
+}
+export function useIngredients(q: string, active: boolean | undefined, page: number, size: number, lookup: boolean) {
+  const scope = useInventoryScope();
+  return useQuery({ queryKey: [...scope.key, "ingredients", q, active, page, size, lookup], enabled: !!scope.session, retry: false, queryFn: async ({ signal }) => {
+    if (!lookup) return listIngredients(q, active, page, size, signal);
+    const content = q ? await lookupIngredients(q, signal) : [];
+    return { content, page: 0, size: 20, totalElements: content.length, totalPages: 1 };
+  } });
+}
+export function useIngredient(id: string) {
+  const scope = useInventoryScope();
+  return useQuery({ queryKey: [...scope.key, "ingredient", id], enabled: !!id && !!scope.session, retry: false, refetchOnMount: "always", queryFn: ({ signal }) => ingredientDetail(id, signal) });
+}
+export function useSuppliers(page: number) {
+  const scope = useInventoryScope();
+  return useQuery({ queryKey: [...scope.key, "suppliers", page], enabled: !!scope.session, retry: false, queryFn: ({ signal }) => suppliers(page, signal) });
+}
+export function useBalances(filters: BalanceFilters, page: number, size: number, ready: boolean) {
+  const scope = useInventoryScope();
+  return useQuery({ queryKey: [...scope.key, "balances", filters, page, size], enabled: ready && !!scope.branchId, retry: false, queryFn: ({ signal }) => balances(filters, page, size, signal) });
+}
+export function useBalance(id: string, ready: boolean) {
+  const scope = useInventoryScope();
+  return useQuery({ queryKey: [...scope.key, "balance", id], enabled: ready && !!scope.branchId, retry: false, queryFn: ({ signal }) => balance(id, signal) });
+}
+export function useMovements(filters: MovementFilters, page: number, size: number, ready: boolean) {
+  const scope = useInventoryScope();
+  return useQuery({ queryKey: [...scope.key, "movements", filters, page, size], enabled: ready && !!scope.branchId, retry: false, queryFn: ({ signal }) => movements(filters, page, size, signal) });
+}

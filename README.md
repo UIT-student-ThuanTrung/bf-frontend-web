@@ -64,3 +64,18 @@ Quy tắc phụ thuộc giữa các thư mục nằm trong [.agent/rules/00-proj
 ## Trạng thái
 
 Phần xác thực (đăng nhập chủ cửa hàng, thiết lập thiết bị, đăng nhập PIN nhân viên) đã được nối với các endpoint trong tài liệu auth-service. Các màn hình POS, KDS và Web Admin vẫn dùng dữ liệu mẫu trong `src/mocks/`, chưa gọi API nghiệp vụ.
+
+
+## Batch 3 — US-40/US-45 inventory
+
+Approved tokens 1.1 and screens SCR-ADM-06, SCR-ADM-07, SCR-STK-01 govern the inventory views. Canonical Gateway input is Docs/main merge `8c115538246fc91e10d87c2dca6918e93227427e`; generated schema is produced with openapi-typescript, never edited manually.
+
+- `/admin/ingredients` and `/admin/stock`: OWNER/MANAGER catalogue administration, stock balances and movement cards.
+- `/warehouse`: responsive inventory workspace for OWNER/MANAGER/STOREKEEPER; STOREKEEPER is read-only and enters through device PIN login.
+- OWNER selects only server-provided eligible branches. A successful branch exchange replaces the in-memory token and clears requests/cache by session epoch. Staff remain bound to their assigned branch; the client cannot select scope using arbitrary headers.
+- Catalogue is tenant-wide; balances, movement cards and opening receipts are branch-bound. Query keys include tenant, branch, actor and epoch. No late response from a previous context is applied.
+- Ingredient PATCH uses the exact GET ETag; stale/missing versions require reload. Code, base unit, units and supplier remain immutable in editing. Hiding preserves history; duplicate-name override requires explicit acknowledgement of the server warning.
+- RAW opening stock has review/confirm steps and a stable idempotency key. Unknown outcomes retain the same payload/key for explicit retry within the SPA; there is no automatic retry, offline queue or persistence across page reloads. Viewing stock creates no transaction.
+- XLSX export goes through the authenticated API client and includes all rows matching applied filters, rather than the visible page. Movement dates use the server branch timezone and half-open UTC bounds. Missing costs display an em dash; zero stays zero.
+
+Run `pnpm type-check`, `pnpm lint`, `pnpm test`, then `pnpm build`. Tests cover role routing, branch exchanges, late-response isolation, ETags, opening retries, binary errors, pagination, filters and dialog focus. Existing dashboard/POS/KDS sample data is outside this delivery. Receipt processing beyond approved opening stock, supplier CRUD, purchasing, accounting and OWNER OTP P2 remain outside scope.

@@ -2,8 +2,8 @@ export const USER_ROLES = ["OWNER", "MANAGER", "CASHIER", "WAITER", "KITCHEN", "
 
 export type UserRole = (typeof USER_ROLES)[number];
 
-/** Các khu vực giao diện web. App Kho (STOREKEEPER) là ứng dụng mobile riêng, không nằm trong danh sách này. */
-export type AppArea = "admin" | "pos" | "kds" | "platform";
+/** Các khu vực giao diện; App Kho responsive dùng chung SPA theo approved Batch3. */
+export type AppArea = "admin" | "pos" | "kds" | "platform" | "warehouse";
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   SUPER_ADMIN: "Quản trị nền tảng",
@@ -16,6 +16,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 };
 
 const AREA_ROLES: Record<AppArea, readonly UserRole[]> = {
+  warehouse: ["OWNER", "MANAGER", "STOREKEEPER"],
   platform: ["SUPER_ADMIN"],
   admin: ["OWNER", "MANAGER"],
   pos: ["OWNER", "MANAGER", "CASHIER", "WAITER"],
@@ -43,6 +44,10 @@ export function defaultRouteForRole(role: UserRole): string {
     case "KITCHEN":
       return "/kds/kitchen";
     case "STOREKEEPER":
-      return "/";
+      return "/warehouse";
   }
 }
+
+export function canManageInventory(role: UserRole): boolean { return role === "OWNER" || role === "MANAGER"; }
+export function canSelectInventoryBranch(role: UserRole): boolean { return role === "OWNER"; }
+export function warehouseLoginPath(role?: UserRole): string { return role === "OWNER" ? "/login" : "/device/login"; }
