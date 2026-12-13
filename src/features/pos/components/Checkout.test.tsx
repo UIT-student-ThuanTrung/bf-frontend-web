@@ -10,7 +10,10 @@ function setup(mode = "cash") {
   const pos = { deviceId: receiptId, label: "Quầy A", tenantId, branchId: branchA, deviceType: "POS", status: "ACTIVE" };
   const table = { id: ingredientId, tableName: "Bàn A", areaName: "Sảnh", tenantId, branchId: branchA,
     capacity: 4, status: "OCCUPIED", currentOrderId: branchB, currentAmount: 15000 };
-  const rows = [{ orderItemId: otherId, quantity: 1, status: mode === "bank" ? "DRAFT" : "QUEUED", quote: { productName: "Cà phê", variantId: receiptId, options: [], unitPriceSnapshot: 12500 } }];
+  const free = { ...table, id: receiptId, tableName: "Bàn B", currentOrderId: null, status: "AVAILABLE" };
+  const busy = { ...table, id: otherId, tableName: "Bàn C", currentOrderId: receiptId };
+  const rows = [{ orderItemId: otherId, quantity: 1, status: mode === "bank" || mode === "paidQueue" ? "DRAFT" : "QUEUED", quote: { productName: "Cà phê", variantId: receiptId, options: [], unitPriceSnapshot: 12500 } }];
+  if (mode === "transfer") rows.push({ ...rows[0], orderItemId: branchA, quote: { ...rows[0].quote, productName: "Trà" } });
   let takeawayId = branchB;
   let contact: Record<string, unknown> | null = null;
   let version = 3;
@@ -27,7 +30,7 @@ function setup(mode = "cash") {
   const qr = { orderId: branchB, reference: "QA1", status: "PENDING", amount: 12500, expiresAt: new Date(Date.now() + 60000).toISOString(), qrCode: "test-only" };
   const fetcher = mockInventory(async (url, opts) => {
     const path = new URL(url).pathname;
-    if (path.endsWith("/overview")) return json({ tenantId, branchId: mode === "branch" ? branchB : branchA, areas: [{ id: otherId, areaName: "Sảnh", branchId: branchA, tenantId, tables: [table] }] });
+    if (path.endsWith("/overview")) return json({ tenantId, branchId: mode === "branch" ? branchB : branchA, areas: [{ id: otherId, areaName: "Sảnh", branchId: branchA, tenantId, tables: mode === "transfer" ? [table, free, busy] : [table] }] });
     if (path.endsWith("/current")) return json({ tenantId, branchId: branchA, actorId: otherId, device: pos });
     if (path.endsWith("/pos-devices")) return json([pos, { ...pos, deviceId: branchB, status: mode === "managerActive" ? "ACTIVE" : "REVOKED" }]);
     if (path.endsWith("/order-counters")) return json([{ shiftId: receiptId, label: "Quầy A" }]);
@@ -52,6 +55,12 @@ function setup(mode = "cash") {
       }
       return contact ? json({ ...contact, contactRetentionDays: 3 }) : failure("Empty", 404);
     }
+    if (mode === "paidQueue" && path.endsWith("/send-to-kitchen")) {
+      const headers = new Headers(opts?.headers);
+      writes.push({ body: bodyOf(opts), key: headers.get("Idempotency-Key"), version: headers.get("If-Match") });
+      rows[0].status = "QUEUED";
+      return json({ operationId: otherId, order: ticket() }, 202);
+    }
     if (path.endsWith("/tickets")) return json([]);
     if (path.endsWith("/takeaway-queue")) return json(mode === "newQueue" ? [] : [{ orderId: branchB, queueNo: "006" }]);
     if (path.endsWith("/orders") && mode === "newQueue") {
@@ -62,6 +71,15 @@ function setup(mode = "cash") {
       return json({ order: ticket() });
     }
     if (path.endsWith("/orders/" + takeawayId)) return json(ticket());
+    if (mode === "transfer" && /\/(merge|move-table|move-items|split)$/.test(path)) {
+      const headers = new Headers(opts?.headers);
+      const body = bodyOf(opts);
+      writes.push({ body, key: headers.get("Idempotency-Key"), version: headers.get("If-Match") });
+      const result = ticket();
+      if (path.endsWith("/merge")) return json({ order: { ...result, tableId: otherId, orderId: receiptId } });
+      if (path.endsWith("/move-table")) return json({ order: { ...result, tableId: receiptId } });
+      return json({ order: { ...result, items: [rows[1]] } });
+    }
     if (path.endsWith("/equal-bills")) {
       if (opts?.method === "POST") {
         const headers = new Headers(opts.headers);
@@ -219,6 +237,10 @@ it("requires explicit selection even with one open counter and keeps waiter away
   fill(/Quầy và ca đang mở/, receiptId);
   await screen.findByText(/Cà phê/);
   expect(screen.queryByText("Tiền mặt")).toBeNull();
+  fireEvent.click(screen.getByText("Thao tác bàn"));
+  expect(screen.queryByText("Gộp bàn")).toBeNull();
+  expect(screen.queryByText("Tách theo món")).toBeNull();
+  expect(screen.getByText("Chuyển món")).toBeVisible();
   expect(fetcher.mock.calls.some(([url]) => url.endsWith("/branch-shifts") || url.endsWith("/counter"))).toBe(false);
 });
 it("rejects substitute collection on a still active original counter", async () => {
@@ -357,4 +379,45 @@ it("withholds payment for a mismatched bill summary", async () => {
   await screen.findByText("Đọc lại bill");
   expect(screen.queryByLabelText(/Số tiền thu/)).toBeNull();
   expect(writes).toHaveLength(0);
+});
+
+it.each(["Chuyển bàn", "Chuyển món", "Gộp bàn", "Tách theo món"])("confirms %s with scoped destinations", async action => {
+  const { writes, fetcher } = setup("transfer");
+  fireEvent.click(await screen.findByText("Bàn A"));
+  fireEvent.click(await screen.findByText("Thao tác bàn"));
+  await click(action);
+  const merge = action === "Gộp bàn";
+  expect(screen.queryByRole("option", { name: merge ? /Bàn B/ : /Bàn C/ })).toBeNull();
+  fill(/Bàn đích/, merge ? otherId : receiptId);
+  if (action !== "Chuyển bàn" && !merge) {
+    expect(screen.getByText("Kiểm tra bàn đích")).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: /Cà phê/ }));
+  }
+  await click("Kiểm tra bàn đích");
+  expect(writes).toHaveLength(0);
+  await click("Xác nhận " + action.toLowerCase());
+  await waitFor(() => expect(screen.queryByText("Thao tác bàn")).toBeNull());
+  expect(writes).toHaveLength(1);
+  expect(writes[0].version).toBe('"3"');
+  expect(writes[0].key).toBeTruthy();
+  if (merge) expect(writes[0].body).toEqual({ targetOrderId: receiptId, orderItemIds: [otherId, branchA] });
+  else if (action === "Chuyển bàn") expect(writes[0].body).toEqual({ targetTableId: receiptId });
+  else expect(writes[0].body).toMatchObject({ newTableId: receiptId, orderItemIds: [otherId] });
+  expect(fetcher.mock.calls.some(([url]) => url.endsWith("/send-to-kitchen"))).toBe(false);
+});
+
+it("sends a paid takeaway line once and keeps the completed payment", async () => {
+  const { writes } = setup("paidQueue");
+  await click("Mang đi");
+  await click("#006");
+  await screen.findByLabelText(/Khách đưa/);
+  fill(/Khách đưa/, "12500");
+  await click("Kiểm tra khoản thu");
+  await click("Xác nhận thu");
+  await waitFor(() => expect(screen.queryByLabelText(/Khách đưa/)).toBeNull());
+  await click("Gửi bếp · 1 dòng nháp");
+  await waitFor(() => expect(screen.queryByText("Gửi bếp · 1 dòng nháp")).toBeNull());
+  expect(writes.map(w => w.body)).toEqual([{ paymentMethod: "CASH", amount: 12500 }, { orderItemIds: [otherId] }]);
+  expect(writes[1].key).toBeTruthy();
+  expect(writes[1].version).toBe('"4"');
 });

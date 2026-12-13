@@ -184,6 +184,8 @@ export function KitchenPage() {
                         <p className="text-sm font-semibold text-slate-900">
                           {item.quantity}x {item.productName} {item.variantName ? `(${item.variantName})` : ""}
                         </p>
+                        {ticket.orderType !== "TAKEAWAY" && item.servingTableName &&
+                          <p className="text-sm font-semibold">{item.servingTableName}</p>}
                         {item.note && <p className="text-xs text-slate-600">{item.note}</p>}
                         {item.prepDurationSeconds != null && (
                           <p className="text-[11px] text-emerald-700 font-medium">

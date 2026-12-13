@@ -35,6 +35,9 @@ export type QrSession = z.infer<typeof session>;
 export type Sale = { tableId: string | null; orderId: string; shiftId: string };
 export type Command = Sale & { key: string; version: number } & (
   | { kind: "discard" }
+  | { kind: "move-table"; body: Schema["Order_MoveTableInput"] }
+  | { kind: "move-items" | "split"; body: Schema["Order_SplitOrderInput"] }
+  | { kind: "merge"; targetTable: string; body: Schema["Order_MergeOrderInput"] }
   | { kind: "create"; body: Schema["Order_Create"] }
   | { kind: "items"; body: Schema["Order_ItemInput"] }
   | { kind: "send-to-kitchen"; body: Schema["Order_Send"] }
@@ -139,7 +142,7 @@ export async function menu(signal: AbortSignal) {
 }
 export async function commit(command: Command, signal: AbortSignal) {
   const { role } = scope();
-  if ((role === "WAITER" && ["pay","vietqr","discard","equal-bills"].includes(command.kind)) ||
+  if ((role === "WAITER" && ["pay","vietqr","discard","equal-bills","merge","split"].includes(command.kind)) ||
       ((role === "OWNER" || role === "MANAGER") && (command.kind !== "pay" || !command.body.substituteReason?.trim())))
     throw new ApiError("Không đủ quyền hoặc thiếu lý do xử lý thay.", 403);
   const { tableId, orderId, key, version, kind } = command;
@@ -158,7 +161,10 @@ export async function commit(command: Command, signal: AbortSignal) {
       codes.set(orderId, qr);
     } else {
       const result = z.object({ order: ticket, operationId: uuid.nullish() }).parse(data);
-      checked(result.order, command, kind === "discard");
+      const expected = command.kind === "merge"
+        ? { ...command, tableId: command.targetTable, orderId: command.body.targetOrderId }
+        : command.kind === "move-table" ? { ...command, tableId: command.body.targetTableId } : command;
+      checked(result.order, expected, kind === "discard");
     }
     pending.delete(slot);
   } catch (error) {

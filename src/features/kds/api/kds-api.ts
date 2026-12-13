@@ -80,6 +80,7 @@ export interface PrintAuditLogResponse {
 export type BackendKitchenItemStatus = "QUEUED" | "IN_PROGRESS" | "DONE" | "SERVED" | "CANCELLED";
 
 export interface KitchenTicketItemResponse {
+  servingTableName?: string | null;
   id: string;
   ticketId: string;
   orderId: string;
