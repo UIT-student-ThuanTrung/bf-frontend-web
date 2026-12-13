@@ -14,6 +14,7 @@ const NAV_ITEMS = [
   { to: "/admin/menu", label: "Thực đơn & Nhóm món", icon: Utensils },
   { to: "/admin/recipes", label: "Định lượng (BOM)", icon: BookOpen },
   { to: "/admin/employees", label: "Nhân viên & Phân quyền", icon: Users },
+  { to: "/pos/shift", label: "Ca làm việc", icon: LayoutDashboard },
   { to: "/admin/cashflow", label: "Sổ quỹ (Thu / Chi)", icon: Receipt },
   { to: "/admin/ai-reports", label: "Báo cáo thông minh (AI)", icon: Bot },
 ] as const;

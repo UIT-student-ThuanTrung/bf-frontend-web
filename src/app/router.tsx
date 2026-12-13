@@ -23,6 +23,7 @@ const TenantDirectoryPage = lazy(() => import("@/features/platform/pages/TenantD
 const TenantDetailPage = lazy(() => import("@/features/platform/pages/TenantDetailPage").then(m => ({ default: m.TenantDetailPage })));
 
 const AdminIngredientsPage = lazy(() => import("@/features/inventory/pages/InventoryPages").then(m => ({ default: m.AdminIngredientsPage })));
+const ShiftPage = lazy(() => import("@/features/pos/pages/ShiftPage").then(m => ({ default: m.ShiftPage })));
 const CashbookPage = lazy(() => import("@/features/inventory/cashbook/CashbookPage").then(m => ({ default: m.CashbookPage })));
 const RecipePage = lazy(() => import("@/features/recipes/pages/RecipePage").then(m => ({ default: m.RecipePage })));
 const AdminStockPage = lazy(() => import("@/features/inventory/pages/InventoryPages").then(m => ({ default: m.AdminStockPage })));
@@ -75,6 +76,7 @@ const router = createBrowserRouter([
     ),
     children: [
       { index: true, element: <Navigate to="tables" replace /> },
+      { path: "shift", element: <ShiftPage /> },
       { path: "tables", element: <PosTablesPage /> },
     ],
   },

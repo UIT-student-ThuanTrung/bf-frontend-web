@@ -1,4 +1,5 @@
-import { Outlet } from "react-router";
+import { canUseRegister } from "@/features/pos/api/register";
+import { Link, Outlet } from "react-router";
 import { Tablet, Home, Clock, Wifi } from "lucide-react";
 import { useLogout } from "@/shared/auth/useLogout";
 import { useSession } from "@/shared/auth/useSession";
@@ -16,19 +17,20 @@ export function PosLayout() {
           <div className="h-8 w-8 rounded bg-emerald-800 flex items-center justify-center font-bold text-white">
             <Tablet className="w-4 h-4" />
           </div>
-          <div>
+          <div className="hidden sm:block">
             <h1 className="text-sm font-bold leading-none">Web POS &amp; Tablet</h1>
             <span className="text-[10px] text-emerald-200">Giao diện Bán hàng Cảm ứng</span>
           </div>
         </div>
 
-        <div className="flex items-center gap-4 text-xs">
-          <div className="flex items-center gap-1.5 text-emerald-100">
+        <div className="flex items-center gap-2 text-xs">
+          {canUseRegister(role) && <Link className="min-h-12 min-w-12 inline-flex items-center px-2 text-base font-semibold" to="/pos/shift">Ca làm việc</Link>}
+          <div className="hidden lg:flex items-center gap-1.5 text-emerald-100">
             <Wifi className="w-3.5 h-3.5 text-emerald-300" />
             <span>Realtime: chưa kết nối</span>
           </div>
           {role && (
-            <div className="flex items-center gap-1.5 text-emerald-100">
+            <div className="hidden md:flex items-center gap-1.5 text-emerald-100">
               <Clock className="w-3.5 h-3.5" />
               <span>{ROLE_LABELS[role]}</span>
             </div>
@@ -39,7 +41,7 @@ export function PosLayout() {
             aria-label="Đăng xuất / Đổi nhân viên"
             className="min-h-12 min-w-12 text-lg flex items-center gap-2 bg-emerald-800 hover:bg-emerald-900 px-2.5 py-1.5 rounded transition-colors"
           >
-            <Home className="w-3.5 h-3.5" /> Đăng xuất / Đổi nhân viên
+            <Home className="w-4 h-4" /><span className="hidden md:inline">Đăng xuất / Đổi nhân viên</span><span className="md:hidden">Thoát</span>
           </button>
         </div>
       </header>

@@ -1,0 +1,14 @@
+.cp4-screen.shift-workspace {
+  height: 100%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 16px;
+  font-size: 16px;
+}
+.shift-workspace .cp4-panel { margin: 16px auto; }
+.shift-workspace .cp4-dialog, .shift-workspace :is(button, input, select, a) { font-size: 16px; }
+.shift-workspace :is(button, input, select, a) { min-height: 48px; min-width: 48px; }
+.shift-workspace h3 { font-size: 20px; font-weight: 600; }
+.shift-workspace form.cp4-actions { display: flex; align-items: end; }
+.shift-workspace label { min-width: 0; flex: 1 1 240px; }
+.shift-workspace button.primary { background: #047857; }
