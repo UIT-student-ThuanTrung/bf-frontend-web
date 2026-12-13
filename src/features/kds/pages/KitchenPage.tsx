@@ -6,6 +6,7 @@ import {
   advanceItemStatus,
   enqueueCupLabelsPrint,
   listKitchenTickets,
+  ticketLocation,
   listMyStations,
   listPrepAreaDishesStatus,
   markDishOutOfStock,
@@ -166,7 +167,7 @@ export function KitchenPage() {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h2 className="text-lg font-semibold text-slate-900">
-                    {ticket.tableName ?? "Mang về"} • {ticket.orderCode}
+                    {ticketLocation(ticket)} • {ticket.orderCode}
                   </h2>
                   <p className="text-xs text-slate-500">
                     Phiếu #{ticket.ticketNumber} • {ticket.prepAreaName}

@@ -2493,6 +2493,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders/{orderId}/contact/window": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Order_contactWindow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kitchen/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lấy danh sách phiếu chế biến (KDS/POS)
+         * @description Tra cứu các phiếu chế biến theo khu vực (prepAreaId) và trạng thái (QUEUED, IN_PROGRESS, READY...)
+         */
+        get: operations["Kitchen_getTickets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kitchen/orders/{orderId}/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Thu ngân xem toàn bộ phiếu của một đơn hàng trên mọi khu vực (US-10)
+         * @description Hiển thị tổng hợp các phiếu Bếp/Bar thuộc cùng một orderId cho màn hình Thu ngân/POS.
+         */
+        get: operations["Kitchen_getTicketsByOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6481,6 +6537,128 @@ export interface components {
             /** Format: uuid */
             orderId: string;
             queueNo: string;
+        };
+        Order_ApiResponseContactWindow: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Order_ContactWindow"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Order_ContactWindow: {
+            /** Format: int32 */
+            retentionDays?: number;
+            /** Format: int32 */
+            version?: number;
+        };
+        Kitchen_ApiResponseListKitchenTicketResponse: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Kitchen_KitchenTicketResponse"][];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Kitchen_KitchenTicketResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            tenantId?: string;
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: uuid */
+            orderId?: string;
+            /** Format: uuid */
+            batchId?: string;
+            /** Format: uuid */
+            prepAreaId?: string;
+            prepAreaName?: string;
+            ticketNumber?: string;
+            orderCode?: string;
+            /** Format: int64 */
+            sequenceNo?: number;
+            fallbackPrintTriggered?: boolean;
+            hasUnacknowledgedAlert?: boolean;
+            /** @enum {string} */
+            orderType?: "DINE_IN" | "TAKEAWAY";
+            /** Format: uuid */
+            tableId?: string;
+            tableName?: string;
+            queueNo?: string;
+            /** @enum {string} */
+            status?: "QUEUED" | "IN_PROGRESS" | "READY" | "SERVED" | "CANCELLED";
+            /** Format: int32 */
+            warningThresholdMinutes?: number;
+            /** Format: date-time */
+            receivedAt?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            completedAt?: string;
+            /** Format: date-time */
+            servedAt?: string;
+            /** Format: int64 */
+            waitingDurationSeconds?: number;
+            /** Format: int64 */
+            prepDurationSeconds?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            items?: components["schemas"]["Kitchen_KitchenTicketItemResponse"][];
+            overdue?: boolean;
+        };
+        Kitchen_KitchenTicketItemResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            ticketId?: string;
+            /** Format: uuid */
+            orderId?: string;
+            /** Format: uuid */
+            orderItemId?: string;
+            productName?: string;
+            /** Format: uuid */
+            variantId?: string;
+            variantName?: string;
+            /** Format: int32 */
+            quantity?: number;
+            optionsSummary?: string;
+            optionsJson?: string;
+            note?: string;
+            /** @enum {string} */
+            status?: "QUEUED" | "IN_PROGRESS" | "DONE" | "SERVED" | "CANCELLED";
+            /** @enum {string} */
+            previousStatus?: "QUEUED" | "IN_PROGRESS" | "DONE" | "SERVED" | "CANCELLED";
+            /** Format: date-time */
+            lastStatusChangedAt?: string;
+            /** Format: date-time */
+            receivedAt?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            completedAt?: string;
+            /** Format: date-time */
+            servedAt?: string;
+            cancelReason?: string;
+            /** Format: date-time */
+            cancelledAt?: string;
+            modified?: boolean;
+            modificationSummary?: string;
+            /** Format: date-time */
+            modifiedAt?: string;
+            /** Format: date-time */
+            alertAcknowledgedAt?: string;
+            /** Format: int64 */
+            prepDurationSeconds?: number;
+            canUndo?: boolean;
         };
     };
     responses: never;
@@ -13967,6 +14145,77 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Order_ApiResponseListTakeawayTicket"];
+                };
+            };
+        };
+    };
+    Order_contactWindow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseContactWindow"];
+                };
+            };
+        };
+    };
+    Kitchen_getTickets: {
+        parameters: {
+            query?: {
+                prepAreaId?: string;
+                statuses?: ("QUEUED" | "IN_PROGRESS" | "READY" | "SERVED" | "CANCELLED")[];
+            };
+            header?: {
+                "X-Branch-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Kitchen_ApiResponseListKitchenTicketResponse"];
+                };
+            };
+        };
+    };
+    Kitchen_getTicketsByOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Branch-Id"?: string;
+            };
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Kitchen_ApiResponseListKitchenTicketResponse"];
                 };
             };
         };

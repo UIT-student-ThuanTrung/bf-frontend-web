@@ -12,12 +12,14 @@ function setup(mode = "cash") {
     capacity: 4, status: "OCCUPIED", currentOrderId: branchB, currentAmount: 15000 };
   const rows = [{ orderItemId: otherId, quantity: 1, status: mode === "bank" ? "DRAFT" : "QUEUED", quote: { productName: "Cà phê", variantId: receiptId, options: [], unitPriceSnapshot: 12500 } }];
   let takeawayId = branchB;
+  let contact: Record<string, unknown> | null = null;
+  let version = 3;
   const payments: Record<string, unknown>[] = [];
   const ticket = () => {
     const paid = payments.reduce((sum, p) => sum + Number(p.amount), 0);
     return { orderId: takeawayId, branchId: branchA, tenantId,
       ...(mode.endsWith("Queue") ? { tableId: null, queueNo: "006", holdsTable: false, orderType: "TAKEAWAY" } : { tableId: ingredientId, holdsTable: true }), shiftId: mode === "foreign" ? branchA : receiptId,
-      version: 3 + payments.length, status: paid === 12500 ? "PAID" : "PENDING", finalPayable: 12500, balanceDue: 12500 - paid, paidTotal: paid, payments, items: rows };
+      version: version + payments.length, status: paid === 12500 ? "PAID" : "PENDING", finalPayable: 12500, balanceDue: 12500 - paid, paidTotal: paid, payments, items: rows };
   };
   const writes: { body: Record<string, unknown>; key: string | null; version: string | null }[] = [];
   let credited = false;
@@ -38,6 +40,18 @@ function setup(mode = "cash") {
     }
     if (path.endsWith("/counter")) return json({ deviceId: receiptId, configured: true, status: mode === "closed" ? "IDLE" : "OPEN", shiftId: receiptId });
     if (path.endsWith("/products")) return json([]);
+    if (path.endsWith("/contact/window")) return mode === "offQueue" ? failure("Disabled", 409) : json({ retentionDays: 3, version });
+    if (path.endsWith("/contact")) {
+      if (opts?.method === "PUT" || opts?.method === "DELETE") {
+        const headers = new Headers(opts.headers);
+        if (headers.get("If-Match") !== '"' + version + '"') return failure("Stale", 412);
+        contact = opts.method === "DELETE" ? null : bodyOf(opts);
+        version++;
+        return new Response(null, { status: 204 });
+      }
+      return contact ? json({ ...contact, contactRetentionDays: 3 }) : failure("Empty", 404);
+    }
+    if (path.endsWith("/tickets")) return json([]);
     if (path.endsWith("/takeaway-queue")) return json(mode === "newQueue" ? [] : [{ orderId: branchB, queueNo: "006" }]);
     if (path.endsWith("/orders") && mode === "newQueue") {
       const body = bodyOf(opts);
@@ -75,9 +89,8 @@ async function open() {
   fireEvent.click(await screen.findByText("VietQR / Thanh toán"));
 }
 async function click(label: string) {
-  const button = await screen.findByText(label);
-  await waitFor(() => expect(button).toBeEnabled());
-  fireEvent.click(button);
+  await waitFor(() => expect(screen.getByText(label)).toBeEnabled());
+  fireEvent.click(screen.getByText(label));
 }
 function fill(label: RegExp, value: string) { fireEvent.change(screen.getByLabelText(label), { target: { value } }); }
 it("uses the table's current order and server totals, splits card and wallet with references, prints again without collecting twice", async () => {
@@ -260,4 +273,30 @@ it("does not expose the queue to a waiter", async () => {
   setup("waiter");
   await screen.findByText("Bàn A");
   expect(screen.queryByText("Mang đi")).toBeNull();
+});
+
+it("requires a published policy before rendering any contact inputs", async () => {
+  setup("offQueue");
+  await click("Mang đi"); await click("#006"); await click("Liên hệ gọi món (tùy chọn)");
+  await screen.findByText(/chưa đủ điều kiện lưu liên hệ/);
+  expect(screen.queryByLabelText("Tên khách")).toBeNull();
+});
+it("writes, reloads and removes optional contact under successive order versions", async () => {
+  setup("contactQueue");
+  await click("Mang đi"); await click("#006"); await click("Liên hệ gọi món (tùy chọn)");
+  await screen.findByText(/Lưu 3 ngày/);
+  fill(/Tên khách/, "Khách thử");
+  await click("Lưu liên hệ");
+  await click("Liên hệ gọi món (tùy chọn)");
+  expect(await screen.findByLabelText("Tên khách")).toHaveValue("Khách thử");
+  await click("Xóa liên hệ"); await click("Xác nhận xóa liên hệ");
+  await click("Liên hệ gọi món (tùy chọn)");
+  expect(await screen.findByLabelText("Tên khách")).toHaveValue("");
+  expect(JSON.stringify(localStorage) + JSON.stringify(sessionStorage)).not.toContain("Khách thử");
+});
+it("keeps contact hidden from D08", async () => {
+  setup("managerQueue");
+  await click("Mang đi"); await click("#006");
+  await screen.findByLabelText(/Lý do thu thay/);
+  expect(screen.queryByText("Liên hệ gọi món (tùy chọn)")).toBeNull();
 });

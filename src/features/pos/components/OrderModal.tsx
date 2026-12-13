@@ -6,6 +6,7 @@ import { getSessionEpoch, getSessionSignal, getSessionSnapshot } from "@/shared/
 import { Dialog } from "@/shared/ui/Dialog";
 import { ReadError } from "@/shared/ui/ReadFeedback";
 import { formatVnd } from "@/shared/lib/format";
+import { TakeawayContact } from "./TakeawayContact";
 import { Checkout } from "./VietQrCheckoutModal";
 import { activeQr, commit, menu, orderDrawers, readTicket, unresolved, type Command, type Ticket } from "../api/tickets";
 import type { PosTable } from "../types";
@@ -98,6 +99,8 @@ export function OrderModal({ table, onClose, onTableUpdate }: { table: PosTable 
             query.isError ? <ReadError error={query.error} retry={refresh} /> : !order ? <p>Đang tải đơn…</p> : <>
               <p>{order.queueNo && <strong>#{order.queueNo} · </strong>}Đơn {order.orderId}</p>
               <button disabled={disabled} onClick={refresh}>Cập nhật đơn</button>
+              {cashier && order.orderType === "TAKEAWAY" &&
+                <TakeawayContact key={"contact-" + order.version} order={order} disabled={disabled} lock={setBusy} refresh={refresh} />}
               {!substitute && <Lines waiter={waiter} key={"lines-" + order.version} order={order} disabled={disabled} submit={send} />}
               {!waiter && !!order.items.length && <Checkout substitute={substitute} key={order.version} order={order} disabled={disabled} submit={send} refresh={refresh} />}
             </>}
