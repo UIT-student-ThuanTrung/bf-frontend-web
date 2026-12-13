@@ -6,7 +6,7 @@ import { TablesPage } from "../pages/TablesPage";
 
 // MOCK: canonical table, Auth, Cashflow and Order responses, no bank interaction.
 function setup(mode = "cash") {
-  startSession(token({ role: mode === "waiter" ? "WAITER" : "CASHIER", branch_id: branchA, sub: otherId }));
+  startSession(token({ role: mode === "waiter" ? "WAITER" : mode.startsWith("manager") ? "MANAGER" : "CASHIER", branch_id: branchA, sub: otherId }));
   const pos = { deviceId: receiptId, label: "Quầy A", tenantId, branchId: branchA, deviceType: "POS", status: "ACTIVE" };
   const table = { id: ingredientId, tableName: "Bàn A", areaName: "Sảnh", tenantId, branchId: branchA,
     capacity: 4, status: "OCCUPIED", currentOrderId: branchB, currentAmount: 15000 };
@@ -24,7 +24,16 @@ function setup(mode = "cash") {
     const path = new URL(url).pathname;
     if (path.endsWith("/overview")) return json({ tenantId, branchId: mode === "branch" ? branchB : branchA, areas: [{ id: otherId, areaName: "Sảnh", branchId: branchA, tenantId, tables: [table] }] });
     if (path.endsWith("/current")) return json({ tenantId, branchId: branchA, actorId: otherId, device: pos });
-    if (path.endsWith("/pos-devices")) return json([pos]);
+    if (path.endsWith("/pos-devices")) return json([pos, { ...pos, deviceId: branchB, status: mode === "managerActive" ? "ACTIVE" : "REVOKED" }]);
+    if (path.endsWith("/order-counters")) return json([{ shiftId: receiptId, label: "Quầy A" }]);
+    if (path.endsWith("/branch-shifts")) return json([{ shiftId: receiptId, label: "Quầy cũ", openedBy: otherId,
+      deviceId: branchB, openedAt: new Date().toISOString(), status: "OPEN" }]);
+    if (mode.startsWith("manager") && path.endsWith("/vietqr/QA1")) return json({ ...qr, status: "REVIEW" });
+    if (path.endsWith("/QA1/receipts")) return json([{ transactionId: "T1", status: "REVIEW_COUNTER_REVOKED", amount: mode === "managerMismatch" ? 10 : 12500 }]);
+    if (path.endsWith("/QA1/reconcile")) {
+      payments.push({ paymentId: crypto.randomUUID(), status: "COMPLETED", amount: 12500, paymentMethod: "VIETQR" });
+      return json([]);
+    }
     if (path.endsWith("/counter")) return json({ deviceId: receiptId, configured: true, status: mode === "closed" ? "IDLE" : "OPEN", shiftId: receiptId });
     if (path.endsWith("/products")) return json([]);
     if (path.endsWith("/orders/" + branchB)) return json(ticket());
@@ -161,4 +170,48 @@ it("opens an available table on the verified shift, adds the selected variant an
     { orderId: expect.any(String), tableId: ingredientId, shiftId: receiptId, source: "POS", orderType: "DINE_IN" },
     { quantity: 1, variantId: branchB, optionItemIds: [] }, { orderItemIds: [otherId] },
   ]);
+});
+
+it("requires explicit selection even with one open counter and keeps waiter away from payment", async () => {
+  const { fetcher } = setup("waiter");
+  fireEvent.click(await screen.findByText("Bàn A"));
+  await screen.findByText("Chọn quầy");
+  expect(fetcher.mock.calls.some(([url]) => url.endsWith("/orders/" + branchB))).toBe(false);
+  fill(/Quầy và ca đang mở/, receiptId);
+  await screen.findByText(/Cà phê/);
+  expect(screen.queryByText("Tiền mặt")).toBeNull();
+  expect(fetcher.mock.calls.some(([url]) => url.endsWith("/branch-shifts") || url.endsWith("/counter"))).toBe(false);
+});
+it("rejects substitute collection on a still active original counter", async () => {
+  setup("managerActive");
+  fireEvent.click(await screen.findByText("Bàn A"));
+  await screen.findByText(/Chỉ thu thay đơn/);
+  expect(screen.queryByText("Tiền mặt")).toBeNull();
+});
+it("requires reason and keeps the original sale on substitute collection", async () => {
+  const { writes } = setup("manager");
+  fireEvent.click(await screen.findByText("Bàn A"));
+  await screen.findByLabelText(/Khách đưa/);
+  fill(/Khách đưa/, "12500");
+  fill(/Lý do thu thay/, "  "); await click("Kiểm tra khoản thu");
+  expect(screen.queryByText("Xác nhận thu")).toBeNull();
+  fill(/Lý do thu thay/, "Quầy cũ bị thu hồi");
+  await click("Kiểm tra khoản thu"); await click("Xác nhận thu");
+  await screen.findByText("Đã thanh toán đủ");
+  expect(writes.map(w => w.body)).toEqual([{ paymentMethod: "CASH", amount: 12500, substituteReason: "Quầy cũ bị thu hồi" }]);
+});
+it.each(["manager", "managerMismatch"])("only reconciles an exact revoked-counter credit with a reason: %s", async mode => {
+  const { fetcher, writes } = setup(mode);
+  fireEvent.click(await screen.findByText("Bàn A"));
+  await click("Đối soát VietQR"); fill(/Mã tham chiếu/, "QA1"); await click("Tra cứu báo có");
+  if (mode === "managerMismatch") {
+    await screen.findByText(/Cần đúng một báo có/);
+    expect(fetcher.mock.calls.some(([url]) => url.endsWith("/reconcile"))).toBe(false);
+    return;
+  }
+  expect(await screen.findByText("Xác nhận đối soát")).toBeDisabled();
+  fill(/Lý do đối soát/, "Đã kiểm tra"); await click("Xác nhận đối soát");
+  await screen.findByText("Đã thanh toán đủ");
+  expect(fetcher.mock.calls.filter(([url]) => url.endsWith("/reconcile")).map(([,o]) => bodyOf(o))).toEqual([{ reason: "Đã kiểm tra" }]);
+  expect(writes).toHaveLength(0);
 });

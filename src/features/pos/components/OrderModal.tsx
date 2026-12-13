@@ -7,15 +7,20 @@ import { Dialog } from "@/shared/ui/Dialog";
 import { ReadError } from "@/shared/ui/ReadFeedback";
 import { formatVnd } from "@/shared/lib/format";
 import { Checkout } from "./VietQrCheckoutModal";
-import { activeQr, commit, menu, openDrawer, readTicket, unresolved, type Command, type Ticket } from "../api/tickets";
+import { activeQr, commit, menu, orderDrawers, readTicket, unresolved, type Command, type Ticket } from "../api/tickets";
 import type { PosTable } from "../types";
 import "./ticket.css";
 
 export function OrderModal({ table, onClose, onTableUpdate }: { table: PosTable; onClose: () => void; onTableUpdate: () => void }) {
-  const cashier = getSessionSnapshot()?.claims.role === "CASHIER";
+  const role = getSessionSnapshot()?.claims.role;
+  const cashier = role === "CASHIER";
+  const waiter = role === "WAITER";
+  const substitute = role === "MANAGER" || role === "OWNER";
+  const [selected, select] = useState("");
   const epoch = getSessionEpoch();
-  const drawer = useQuery({ queryKey: ["pos-drawer", epoch], enabled: cashier, queryFn: ({ signal }) => openDrawer(signal), retry: false, staleTime: 0, gcTime: 0 });
-  const shift = drawer.data?.shiftId;
+  const drawer = useQuery({ queryKey: ["pos-drawer", epoch, table.id, table.orderId], enabled: cashier || waiter || substitute, queryFn: ({ signal }) => orderDrawers(signal, table.orderId), retry: false, staleTime: 0, gcTime: 0 });
+  const origin = waiter ? drawer.data?.find(d => d.shiftId === selected) : drawer.data?.[0];
+  const shift = origin?.shiftId;
   const [orderId, opened] = useState(table.orderId ?? unresolved(table.id)?.orderId);
   const [busy, setBusy] = useState(false);
   const [retry, hold] = useState(() => unresolved(table.id));
@@ -67,7 +72,7 @@ export function OrderModal({ table, onClose, onTableUpdate }: { table: PosTable;
     if (!shift || orderId || table.status !== "AVAILABLE" || table.locked) return;
     const id = crypto.randomUUID();
     void send({ kind: "create", tableId: table.id, orderId: id, shiftId: shift, version: 0, key: crypto.randomUUID(),
-      body: { shiftId: shift, orderId: id, tableId: table.id, source: "POS", orderType: "DINE_IN" } });
+      body: { shiftId: shift, orderId: id, tableId: table.id, source: waiter ? "WAITER_TABLET" : "POS", orderType: "DINE_IN" } });
   }
   const order = query.data;
   return <Dialog title={table.name + " · " + table.area} busy={busy} onClose={onClose}>
@@ -75,19 +80,23 @@ export function OrderModal({ table, onClose, onTableUpdate }: { table: PosTable;
       {!online && <p role="alert">Mất kết nối. Chưa gửi thao tác mới.</p>}
       {problem && <p role="alert">{problem}</p>}
       {busy ? <p role="status">Đang gửi…</p> : notice && <p role="status">{notice}</p>}
-      {!cashier ? <p>Cần thu ngân tại quầy gốc để xử lý thanh toán.</p> :
-        drawer.isError ? <><ReadError error={drawer.error} retry={() => void drawer.refetch()} /><Link to="/pos/shift" onClick={onClose}>Kiểm tra quầy và ca</Link></> :
+      {!cashier && !waiter && !substitute ? <p>Không có quyền thao tác.</p> :
+        drawer.isError ? <><ReadError error={drawer.error} retry={() => void drawer.refetch()} />{!waiter && <Link to="/pos/shift" onClick={onClose}>Kiểm tra quầy và ca</Link>}</> :
         !drawer.data ? <p>Đang kiểm tra ca…</p> : <>
-          <p>{drawer.data.label} · Ca {shift}</p>
-          {retry ? retry.shiftId !== shift ? <p role="alert">Kiểm tra yêu cầu chưa rõ kết quả tại ca gốc.</p> :
+          {waiter && <label>Quầy và ca đang mở<select className="w-full min-h-12" value={selected} disabled={busy || !!retry && !!shift} onChange={e => select(e.target.value)}>
+            <option value="">{drawer.data.length ? "Chọn quầy" : "Chưa có quầy đang mở"}</option>
+            {drawer.data.map(d => <option key={d.shiftId} value={d.shiftId}>{d.label} · {d.shiftId}</option>)}
+          </select></label>}
+          {origin && <p>{substitute && "Thu thay · Quầy gốc "}{origin.label} · Ca {shift}</p>}
+          {!shift ? <p>Chọn đúng ca của đơn.</p> : retry ? retry.shiftId !== shift ? <p role="alert">Kiểm tra yêu cầu chưa rõ kết quả tại ca gốc.</p> :
             <button disabled={disabled} onClick={() => void send(retry)}>Gửi lại đúng yêu cầu</button> :
             !orderId ? table.status !== "AVAILABLE" || table.locked ? <p>Bàn chưa sẵn sàng. Hãy cập nhật sơ đồ.</p> :
               <button className="primary" disabled={disabled} onClick={create}>Mở đơn tại bàn</button> :
             query.isError ? <ReadError error={query.error} retry={refresh} /> : !order ? <p>Đang tải đơn…</p> : <>
               <p>Đơn {order.orderId}</p>
               <button disabled={disabled} onClick={refresh}>Cập nhật đơn</button>
-              <Lines key={"lines-" + order.version} order={order} disabled={disabled} submit={send} />
-              {!!order.items.length && <Checkout key={order.version} order={order} disabled={disabled} submit={send} refresh={refresh} />}
+              {!substitute && <Lines waiter={waiter} key={"lines-" + order.version} order={order} disabled={disabled} submit={send} />}
+              {!waiter && !!order.items.length && <Checkout substitute={substitute} key={order.version} order={order} disabled={disabled} submit={send} refresh={refresh} />}
             </>}
         </>}
     </div>
@@ -95,7 +104,7 @@ export function OrderModal({ table, onClose, onTableUpdate }: { table: PosTable;
 }
 
 type TicketProps = { order: Ticket; disabled: boolean; submit: (command: Command) => void };
-function Lines({ order, disabled, submit }: TicketProps) {
+function Lines({ order, disabled, submit, waiter }: TicketProps & { waiter: boolean }) {
   const [discard, confirmDiscard] = useState(false);
   const draft = order.items.filter(item => item.status === "DRAFT");
   const editable = ["DRAFT","PENDING"].includes(order.status) && !order.payments.some(p => p.status === "COMPLETED") && !activeQr(order.orderId);
@@ -108,7 +117,7 @@ function Lines({ order, disabled, submit }: TicketProps) {
       {item.quote.options.map(o => <p key={o.optionItemId}>{o.optionName ?? o.optionItemId} · {formatVnd(o.priceDeltaSnapshot)}</p>)}
       {item.note && <p>{item.note}</p>}
     </article>)}
-    {editable && order.status === "DRAFT" && !order.items.length && <button disabled={disabled} onClick={() => {
+    {!waiter && editable && order.status === "DRAFT" && !order.items.length && <button disabled={disabled} onClick={() => {
       if (!discard) return confirmDiscard(true);
       submit({ kind: "discard", tableId: order.tableId, orderId: order.orderId, shiftId: order.shiftId, version: order.version, key: crypto.randomUUID() });
     }}>{discard ? "Xác nhận bỏ nháp và nhả bàn" : "Bỏ đơn nháp trống"}</button>}
