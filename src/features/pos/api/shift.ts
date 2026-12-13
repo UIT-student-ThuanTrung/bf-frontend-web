@@ -24,7 +24,11 @@ const statement = z.object({
   opening: money, income: money, expense: money, expected: money, counted: money, variance: money,
   note: optional(text), orders: z.number().int(), cancelled: z.number().int(), cash: money,
   vietqr: money, card: money, other: money, discounts: money, refunds: money,
-}) satisfies z.ZodType<Schema["Cashflow_ShiftStatement"]>;
+  dineInOrders: z.number().int().nonnegative().optional(),
+  takeawayOrders: z.number().int().nonnegative().optional(),
+}).refine(s => (s.dineInOrders === undefined && s.takeawayOrders === undefined) ||
+  (s.dineInOrders !== undefined && s.takeawayOrders !== undefined &&
+    s.dineInOrders + s.takeawayOrders === s.orders)) satisfies z.ZodType<Schema["Cashflow_ShiftStatement"]>;
 const report = z.object({ status: z.enum(["VARIANCE_REVIEW","CLOSED","LOCKED"]), statement }) satisfies z.ZodType<Schema["Cashflow_CounterReport"]>;
 const branch = z.object({
   shiftId: id, deviceId: id, label: text, openedBy: id, openedAt: text.datetime(), status: text,

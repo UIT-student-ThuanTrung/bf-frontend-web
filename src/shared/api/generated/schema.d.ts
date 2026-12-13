@@ -6369,6 +6369,10 @@ export interface components {
             orders: number;
             /** Format: int64 */
             cancelled: number;
+            /** Format: int64 */
+            dineInOrders?: number;
+            /** Format: int64 */
+            takeawayOrders?: number;
             cash: string;
             vietqr: string;
             card: string;

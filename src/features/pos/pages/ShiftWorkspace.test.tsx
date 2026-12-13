@@ -1,9 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { endSession, startSession } from "@/shared/auth/session";
 import { bodyOf, branchA, branchB, failure, inventoryView, json, mockInventory, otherId, receiptId, token } from "@/test/inventory-fixtures";
 import { CounterWorkspace } from "./CounterWorkspace";
-import { BranchShifts } from "./ShiftReports";
+import { BranchShifts, ShiftReport } from "./ShiftReports";
 
 // MOCK: UC-35/36, canonical Cashflow responses for the bound POS.
 const statement = { shiftId: branchB, deviceId: receiptId, label: "Quầy 1", openedBy: otherId, closedBy: otherId,
@@ -11,18 +11,28 @@ const statement = { shiftId: branchB, deviceId: receiptId, label: "Quầy 1", op
   expected: "1050", counted: "1000", variance: "-50", note: "Thiếu", orders: 4, cancelled: 1,
   cash: "100", vietqr: "300", card: "450", other: "40", discounts: "20", refunds: "10" };
 afterEach(() => { cleanup(); endSession(); vi.unstubAllGlobals(); });
+it("shows order counts on printed reports, preserving zero and missing historical counts", () => {
+  const { rerender } = render(<ShiftReport data={statement} status="LOCKED" />);
+  expect(screen.getByText("Chưa có dữ liệu phân loại")).toBeTruthy();
+  expect(screen.queryByText(/Tại bàn/)).toBeNull();
+  rerender(<ShiftReport data={{ ...statement, dineInOrders: 0, takeawayOrders: 4 }} status="LOCKED" />);
+  expect(screen.getByText("Tại bàn 0 · Mang đi 4").closest(".shift-report")).toBeTruthy();
+  expect(screen.getByText("Tổng đơn 4 · Đơn hủy 1")).toBeTruthy();
+  expect(screen.getByText("Giao hàng · Chưa hỗ trợ")).toBeTruthy();
+  expect(screen.queryByText("Chưa có dữ liệu phân loại")).toBeNull();
+});
 function cashier(status: string, blocked = false) {
   startSession(token({ role: "CASHIER", sub: otherId, branch_id: branchA }));
   const posts: Record<string, unknown>[] = [];
   const current = { status, deviceId: receiptId, configured: true, suggestedCash: "1000", shiftId: branchB, openingCash: "900", openingNote: "Thiếu" };
   mockInventory(async (url, options) => {
-    if (url.endsWith("/reports")) return json(current.status === "VARIANCE_REVIEW" ? [{ status: current.status, statement }] : []);
+    if (url.endsWith("/reports")) return json(current.status === "VARIANCE_REVIEW" ? [{ status: current.status, statement: { ...statement, dineInOrders: 1, takeawayOrders: 3 } }] : []);
     if (url.endsWith("/closing")) return blocked ? failure("Còn đơn treo", 409) : json({ shiftId: branchB, blind: true, expectedCash: null });
     if (options?.method === "POST") {
       const body = bodyOf(options); posts.push(body);
       if (url.endsWith("/close")) {
         if (!body.note) return failure("Cần giải trình", 409);
-        current.status = "VARIANCE_REVIEW"; return json({ status: current.status, statement });
+        current.status = "VARIANCE_REVIEW"; return json({ status: current.status, statement: { ...statement, dineInOrders: 1, takeawayOrders: 3 } });
       }
       if (status === "IDLE" && posts.length === 1) return failure("Mất kết nối", 503);
       current.status = "OPEN"; current.shiftId = String(body.operationId);
@@ -73,6 +83,7 @@ it("conceals expected cash, retains count on rejection and prints the submitted 
   fireEvent.click(await screen.findByText(/Biên bản · Quầy/));
   expect(posts[1]).toEqual({ counted: "1000", note: "Thiếu", shiftId: branchB });
   const print = vi.spyOn(window, "print").mockImplementation(() => {});
+  expect(screen.getByText("Tại bàn 1 · Mang đi 3")).toBeTruthy();
   fireEvent.click(screen.getByText("In biên bản")); expect(print).toHaveBeenCalledOnce(); print.mockRestore();
   expect(screen.getByText("1.050 ₫")).toBeVisible();
   expect(screen.queryByText("Mở ca")).toBeNull();
