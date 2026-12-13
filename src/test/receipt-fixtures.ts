@@ -25,6 +25,7 @@ export function receiptService(initial: PurchaseReceipt[] = [receipt()]) {
     const parsed = new URL(url); const path = parsed.pathname; const method = options?.method ?? "GET"; const body = bodyOf(options); const headers = new Headers(options?.headers);
     state.received.push({ path, method, body: options?.body instanceof FormData ? options.body : body, headers });
     if (path === "/api/v1/auth/switch-branch") { const selected = z.string().parse(body.branchId); return json({ accessToken: token({ sub: getSessionSnapshot()?.claims.subject, branch_id: selected }), tokenType: "Bearer", expiresIn: 900, currentBranch: branchRows.find(row => row.branchId === selected) }); }
+    if (path === "/api/v1/stock-receipts/drawers" && method === "GET") return json([]);
     if (path === "/api/v1/stock-receipts" && method === "GET") {
       const scope = getSessionSnapshot()?.claims; const status = parsed.searchParams.get("status"); const all = [...rows.values()].filter(row => row.tenantId === scope?.tenantId && row.branchId === scope.branchId && (!status || row.status === status));
       const p = Number(parsed.searchParams.get("page") ?? 0); const size = Number(parsed.searchParams.get("size") ?? 20); return json(page(all.slice(p * size, (p + 1) * size), p, size, all.length));

@@ -36,6 +36,13 @@ export async function listReceipts(status: string, page: number, size: number, s
   if (data.content.some(row => row.tenantId !== who.tenantId || row.branchId !== who.branchId)) throw new ApiError("Danh sách phiếu không khớp chi nhánh.", 502);
   return data;
 }
+// SCR-STK-03 v1.1 · Gateway 6357599. Only labels and IDs are public here.
+const drawers = z.array(z.object({ shiftId: uuid, label: z.string().trim().min(1) }))
+  .refine(rows => new Set(rows.map(row => row.shiftId)).size === rows.length) satisfies z.ZodType<Schema["ReceiptDrawer"][]>;
+export async function receiptDrawers(signal: AbortSignal) {
+  scope();
+  return drawers.parse(await apiClient("/api/v1/stock-receipts/drawers", { signal }));
+}
 export async function getReceipt(id: string, signal: AbortSignal) {
   const who = scope(); return version(await apiClient(path(id), { signal, responseMode: "metadata" }), who, id);
 }
