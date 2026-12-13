@@ -8,6 +8,8 @@ import { endSession, getSessionEpoch, getSessionSignal } from "@/shared/auth/ses
 import { ApiError, errorMessage } from "@/shared/api/client";
 import { Dialog } from "@/shared/ui/Dialog";
 import { ReadError } from "@/shared/ui/ReadFeedback";
+import { BranchShifts } from "./ShiftReports";
+import { CounterWorkspace } from "./CounterWorkspace";
 import "@/features/pos/pages/shift.css";
 
 export function ShiftPage() {
@@ -87,6 +89,8 @@ function Registers({ branch, manager }: { branch: string; manager: boolean }) {
           <button disabled={blocked || !label.trim()}>Đăng ký quầy</button>
         </form>}
       </section>}
+    {current && !manager && !devices.isError && <CounterWorkspace key={current.deviceId} device={current.deviceId} disabled={blocked} />}
+    {manager && <BranchShifts disabled={blocked} />}
     {manager && (policy.isError ? <ReadError error={policy.error} retry={() => void policy.refetch()} /> : policy.isPending ? <p role="status">Đang tải cấu hình…</p> :
       <Settings key={policy.data?.revision ?? "first"} value={policy.data} disabled={blocked || policy.isFetching} submit={send} />)}
     {manager && <Link to="/admin/cashflow">Về sổ quỹ</Link>}

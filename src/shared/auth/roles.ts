@@ -39,6 +39,7 @@ export function defaultRouteForRole(role: UserRole): string {
     case "MANAGER":
       return "/admin/dashboard";
     case "CASHIER":
+      return "/pos/shift";
     case "WAITER":
       return "/pos/tables";
     case "KITCHEN":

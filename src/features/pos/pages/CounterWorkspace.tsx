@@ -1,0 +1,104 @@
+import { useRef, useState, type FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { closing, counter, reports, settle, type Opening, type Count } from "@/features/pos/api/shift";
+import { ApiError, errorMessage } from "@/shared/api/client";
+import { useLogout } from "@/shared/auth/useLogout";
+import { getSessionEpoch, getSessionSignal, getSessionSnapshot } from "@/shared/auth/session";
+import { ReadError } from "@/shared/ui/ReadFeedback";
+import { CountField, dong, ShiftReport, statusName } from "./ShiftReports";
+
+export function CounterWorkspace({ device, disabled }: { device: string; disabled: boolean }) {
+  const { logout, pending } = useLogout("/device/login");
+  const key = ["drawer", getSessionEpoch(), device];
+  const state = useQuery({ queryKey: key, queryFn: ({ signal }) => counter(device, signal), retry: false, staleTime: 0 });
+  const history = useQuery({ queryKey: [...key, "history"], queryFn: ({ signal }) => reports(device, signal), retry: false, staleTime: 0 });
+  const [checking, check] = useState("");
+  const [amount, setAmount] = useState("");
+  const [message, notify] = useState("");
+  const [problem, warn] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [retry, hold] = useState<Opening | Count>();
+  const lock = useRef(false);
+  const row = state.data;
+  const preview = useQuery({ queryKey: [...key, "closing", checking], enabled: !!checking && row?.shiftId === checking && row.status === "OPEN",
+    queryFn: ({ signal }) => closing(checking, signal), retry: false, staleTime: 0 });
+  const blocked = disabled || busy || state.isFetching || state.isError || !row;
+  const discrepancy = !!amount && row?.suggestedCash != null && row.suggestedCash !== amount;
+  const last = history.data?.find(item => item.statement.shiftId === row?.shiftId)?.statement;
+  async function refresh() { await Promise.all([state.refetch(), history.refetch()]); }
+  async function submit(body: Opening | Count) {
+    if (lock.current || !navigator.onLine || disabled) return;
+    lock.current = true; setBusy(true); warn(""); notify("");
+    const signal = getSessionSignal();
+    try {
+      const result = "operationId" in body ? await counter(device, signal, body) : await settle(body, signal);
+      if (signal.aborted) return;
+      notify(result.status === "OPEN" ? "Đã mở ca." : statusName(result.status));
+      hold(undefined); check(""); setAmount("");
+      await refresh();
+    } catch (error) {
+      if (signal.aborted) return;
+      warn(errorMessage(error));
+      if (error instanceof ApiError && [400,403,409,422].includes(error.status)) {
+        hold(undefined); await refresh();
+      } else hold(body);
+    } finally { lock.current = false; setBusy(false); }
+  }
+  function enter(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (blocked || retry || !row) return;
+    const data = new FormData(e.currentTarget);
+    const note = String(data.get("note") ?? "").trim() || undefined;
+    if (row.status === "IDLE") {
+      if (discrepancy && !note) return warn("Giải thích chênh lệch tiền đầu ca.");
+      void submit({ amount, operationId: crypto.randomUUID(), note });
+    } else if (row.shiftId === checking && preview.data && !preview.isError && !preview.isFetching) {
+      void submit({ shiftId: checking, counted: String(data.get("counted")), note });
+    }
+  }
+  return <section className="cp4-panel">
+    <h3>Két của tôi</h3>
+    <button disabled={busy || state.isFetching} onClick={() => void refresh()}>Cập nhật ca</button>
+    {message && <p role="status">{message}</p>}
+    {problem && <p role="alert">{problem}</p>}
+    {retry ? <button disabled={busy || disabled} onClick={() => void submit(retry)}>Gửi lại đúng yêu cầu</button> :
+      state.isError ? <ReadError error={state.error} retry={() => void refresh()} /> : !row ? <p>Đang kiểm tra ca…</p> : <>
+        {row.status === "IDLE" && (row.configured ? <>
+          <p>{row.suggestedCash == null ? "Chưa có số đếm ca trước." : "Ca trước còn " + dong(row.suggestedCash)}</p>
+          <form className="cp4-actions" onSubmit={enter}>
+            <label>Tiền đầu ca (₫)<input required value={amount} onChange={e => setAmount(e.target.value)} inputMode="numeric" pattern="0|[1-9][0-9]{0,13}" maxLength={14} disabled={blocked} /></label>
+            <label>Ghi chú đầu ca{discrepancy && " (bắt buộc)"}<input name="note" required={discrepancy} maxLength={1000} disabled={blocked} /></label>
+            <button className="primary" disabled={blocked}>Mở ca</button>
+          </form>
+          <p>Để bàn giao sau khi khóa ca, đăng xuất để người nhận đăng nhập và mở ca mới.</p>
+          <button disabled={blocked || pending} onClick={() => void logout()}>Đăng xuất bàn giao</button>
+        </> : <p>Quản lý cần cấu hình ca trước khi mở.</p>)}
+        {row.status === "OCCUPIED" && <p>Quầy đang có ca của nhân viên khác.</p>}
+        {(row.status === "PREPARED" || row.status === "OPENING") && row.shiftId && row.openingCash &&
+          <button disabled={blocked} onClick={() => { if (row.shiftId && row.openingCash) void submit({ operationId: row.shiftId, amount: row.openingCash, note: row.openingNote }); }}>Tiếp tục mở ca · {dong(row.openingCash)}</button>}
+        {row.status === "VARIANCE_REVIEW" && <p>Chờ quản lý duyệt chênh lệch trước khi bàn giao.</p>}
+        {row.status === "CLOSED" && (last && last.closedBy === getSessionSnapshot()?.claims.subject ?
+          <button disabled={blocked} onClick={() => void submit({ shiftId: last.shiftId, counted: last.counted, note: last.note })}>Tiếp tục khóa ca</button> : <p>Chờ quản lý hoàn tất khóa ca.</p>)}
+        {row.status === "OPEN" && row.shiftId && <>
+          <p>Đang mở · Ca {row.shiftId}</p>
+          {checking !== row.shiftId ? <button disabled={blocked} onClick={() => { check(row.shiftId ?? ""); warn(""); notify(""); }}>Chốt ca / Bàn giao</button> : <>
+            {preview.isError ? <ReadError error={preview.error} retry={() => void preview.refetch()} /> : !preview.data ? <p>Đang kiểm tra đơn treo…</p> : <>
+              <p>{preview.data.blind ? "Chốt mù · Nhập số đếm trước khi xem đối soát." : preview.data.expectedCash != null && "Kỳ vọng " + dong(preview.data.expectedCash)}</p>
+              <form onSubmit={enter}>
+                <fieldset className="cp4-actions" disabled={blocked || preview.isFetching}>
+                  <CountField />
+                  <label>Giải trình chênh lệch<input name="note" maxLength={1000} /></label>
+                  <button className="primary">Xác nhận chốt ca</button>
+                </fieldset>
+              </form>
+            </>}
+            <button disabled={busy} onClick={() => { check(""); warn(""); }}>Quay lại ca</button>
+          </>}
+        </>}
+      </>}
+    <h3>Biên bản của tôi tại quầy</h3>
+    {history.isError ? <ReadError error={history.error} retry={() => void history.refetch()} /> :
+      !history.data ? <p>Đang tải biên bản…</p> : !history.data.length ? <p>Chưa có biên bản.</p> :
+      history.data.map(item => <ShiftReport key={item.statement.shiftId} data={item.statement} status={item.status} />)}
+  </section>;
+}
