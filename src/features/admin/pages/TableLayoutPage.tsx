@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Download, Printer, QrCode, RefreshCw, Trash2 } from "lucide-react";
+import { Check, Copy, Download, LayoutGrid, Map, Minus, Plus, Printer, QrCode, RefreshCw, RotateCw, Trash2 } from "lucide-react";
 import QRCode from "qrcode";
 import {
   createArea,
@@ -8,16 +8,34 @@ import {
   deleteTable,
   getTableOverview,
   getTableQr,
+  updateTableLayout,
   type DiningTableResponse,
+  type TablePositionItem,
+  type TableShape,
 } from "@/features/tables/api/table-api";
+import { FloorPlanCanvas } from "@/features/tables/floor-plan/FloorPlanCanvas";
+import { FloorPlanToolbar } from "@/features/tables/floor-plan/FloorPlanToolbar";
+import {
+  autoArrangeDraftMap,
+  buildInitialDraftMap,
+  normalizeRotation,
+  type TableDraftState,
+} from "@/features/tables/floor-plan/geometry";
 import { ApiError } from "@/shared/api/client";
 import { useActiveBranch } from "@/shared/auth/branch-context";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Input } from "@/shared/ui/Input";
 
+const SHAPE_CYCLE: TableShape[] = ["SQUARE", "RECTANGLE", "ROUND"];
+const SHAPE_LABELS: Record<TableShape, string> = {
+  SQUARE: "Vuông",
+  RECTANGLE: "Chữ nhật",
+  ROUND: "Tròn",
+};
+
 /**
- * Figma WEB-05 — Quản lý Khu vực, Sơ đồ Bàn & Mã QR từng bàn (US-26), nối trực tiếp table-service.
+ * Figma WEB-05 — Quản lý Khu vực, Sơ đồ Bàn tương tác & Mã QR từng bàn (US-26), nối trực tiếp table-service.
  */
 export function TableLayoutPage() {
   const queryClient = useQueryClient();
@@ -26,6 +44,15 @@ export function TableLayoutPage() {
   const [activeAreaId, setActiveAreaId] = useState<string>("");
   const [selectedTableId, setSelectedTableId] = useState<string>("");
   const [pageError, setPageError] = useState<string | null>(null);
+  const [pageNotice, setPageNotice] = useState<string | null>(null);
+
+  const [viewMode, setViewMode] = useState<"map" | "grid">("map");
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [snapGrid, setSnapGrid] = useState(true);
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [drafts, setDrafts] = useState<Record<string, TableDraftState>>({});
+  const [baselineDrafts, setBaselineDrafts] = useState<Record<string, TableDraftState>>({});
 
   const [showAreaModal, setShowAreaModal] = useState(false);
   const [newAreaCode, setNewAreaCode] = useState("");
@@ -35,6 +62,7 @@ export function TableLayoutPage() {
   const [newTableCode, setNewTableCode] = useState("");
   const [newTableName, setNewTableName] = useState("");
   const [newTableCapacity, setNewTableCapacity] = useState("4");
+  const [newTableShape, setNewTableShape] = useState<TableShape>("SQUARE");
 
   const overviewQuery = useQuery({
     queryKey: ["tables", "overview", branch?.branchId],
@@ -43,8 +71,54 @@ export function TableLayoutPage() {
 
   const areas = overviewQuery.data?.areas ?? [];
   const activeArea = areas.find((a) => a.id === activeAreaId) ?? areas[0] ?? null;
-  const areaTables: DiningTableResponse[] = activeArea?.tables ?? [];
+  const areaTables: DiningTableResponse[] = useMemo(() => activeArea?.tables ?? [], [activeArea]);
   const selectedTable = areaTables.find((t) => t.id === selectedTableId) ?? areaTables[0] ?? null;
+
+  // Sync draft state from server whenever area changes or fresh data arrives (outside edit mode)
+  useEffect(() => {
+    if (isEditMode) return;
+    const initial = buildInitialDraftMap(areaTables);
+    setDrafts(initial);
+    setBaselineDrafts(initial);
+  }, [areaTables, isEditMode]);
+
+  const changedItems: TablePositionItem[] = useMemo(() => {
+    const items: TablePositionItem[] = [];
+    for (const tb of areaTables) {
+      const cur = drafts[tb.id];
+      const base = baselineDrafts[tb.id];
+      if (!cur || !base) continue;
+
+      const serverDiff =
+        cur.posX !== (tb.posX ?? 0) ||
+        cur.posY !== (tb.posY ?? 0) ||
+        cur.capacity !== tb.capacity ||
+        cur.shape !== (tb.shape ?? "SQUARE") ||
+        cur.rotation !== normalizeRotation(tb.rotation ?? 0);
+
+      const draftDiff =
+        cur.posX !== base.posX ||
+        cur.posY !== base.posY ||
+        cur.capacity !== base.capacity ||
+        cur.shape !== base.shape ||
+        cur.rotation !== base.rotation;
+
+      if (draftDiff || (isEditMode && serverDiff)) {
+        items.push({
+          tableId: tb.id,
+          posX: cur.posX,
+          posY: cur.posY,
+          capacity: cur.capacity,
+          shape: cur.shape,
+          rotation: cur.rotation,
+        });
+      }
+    }
+    return items;
+  }, [areaTables, drafts, baselineDrafts, isEditMode]);
+
+  const hasUnsavedChanges = changedItems.length > 0;
+  const selectedDraft = selectedTable ? drafts[selectedTable.id] : undefined;
 
   const qrQuery = useQuery({
     queryKey: ["tables", "qr", selectedTable?.id],
@@ -78,6 +152,139 @@ export function TableLayoutPage() {
       cancelled = true;
     };
   }, [qrQuery.data?.qrUrl]);
+
+  function showNotice(msg: string) {
+    setPageNotice(msg);
+    window.setTimeout(() => {
+      setPageNotice((prev) => (prev === msg ? null : prev));
+    }, 3200);
+  }
+
+  function handleSelectArea(areaId: string) {
+    if (areaId === activeArea?.id) return;
+    if (isEditMode && hasUnsavedChanges) {
+      const ok = window.confirm("Bạn có thay đổi sơ đồ chưa lưu ở khu vực này. Chuyển khu vực và hủy thay đổi?");
+      if (!ok) return;
+    }
+    setIsEditMode(false);
+    setActiveAreaId(areaId);
+    setSelectedTableId("");
+    setPan({ x: 0, y: 0 });
+    setZoom(1);
+    setPageError(null);
+  }
+
+  function handleEnterEditMode() {
+    const snapshot = buildInitialDraftMap(areaTables);
+    setDrafts(snapshot);
+    setBaselineDrafts(snapshot);
+    setViewMode("map");
+    setIsEditMode(true);
+    setPageError(null);
+  }
+
+  function handleCancelEditMode() {
+    setDrafts(baselineDrafts);
+    setIsEditMode(false);
+    setPageError(null);
+  }
+
+  function handleMoveTable(tableId: string, posX: number, posY: number) {
+    setDrafts((prev) => {
+      const cur = prev[tableId];
+      if (!cur) return prev;
+      return { ...prev, [tableId]: { ...cur, posX, posY } };
+    });
+  }
+
+  function handleTransferChair(sourceTableId: string, targetTableId: string) {
+    const sourceTable = areaTables.find((t) => t.id === sourceTableId);
+    const targetTable = areaTables.find((t) => t.id === targetTableId);
+    if (!sourceTable || !targetTable) return;
+    if (sourceTable.status !== "AVAILABLE") {
+      setPageError(`Không thể kéo ghế từ ${sourceTable.tableName} khi bàn đang ${sourceTable.status}.`);
+      return;
+    }
+
+    setDrafts((prev) => {
+      const src = prev[sourceTableId];
+      const dst = prev[targetTableId];
+      if (!src || !dst || src.capacity <= 1) return prev;
+      return {
+        ...prev,
+        [sourceTableId]: { ...src, capacity: src.capacity - 1 },
+        [targetTableId]: { ...dst, capacity: dst.capacity + 1 },
+      };
+    });
+    setPageError(null);
+    showNotice(`Đã chuyển 1 ghế từ ${sourceTable.tableName} sang ${targetTable.tableName} (bấm Lưu sơ đồ để xác nhận).`);
+  }
+
+  function handleRotateSelected() {
+    if (!selectedTable) return;
+    setDrafts((prev) => {
+      const cur = prev[selectedTable.id];
+      if (!cur) return prev;
+      return {
+        ...prev,
+        [selectedTable.id]: { ...cur, rotation: normalizeRotation(cur.rotation + 45) },
+      };
+    });
+  }
+
+  function handleCycleShapeSelected() {
+    if (!selectedTable) return;
+    setDrafts((prev) => {
+      const cur = prev[selectedTable.id];
+      if (!cur) return prev;
+      const idx = SHAPE_CYCLE.indexOf(cur.shape);
+      const nextShape = SHAPE_CYCLE[(idx + 1) % SHAPE_CYCLE.length];
+      return {
+        ...prev,
+        [selectedTable.id]: { ...cur, shape: nextShape },
+      };
+    });
+  }
+
+  function handleAdjustSelectedCapacity(delta: number) {
+    if (!selectedTable || !isEditMode) return;
+    if (delta < 0 && selectedTable.status !== "AVAILABLE") {
+      setPageError(`Không thể giảm ghế khi bàn ${selectedTable.tableName} đang ${selectedTable.status}.`);
+      return;
+    }
+    setDrafts((prev) => {
+      const cur = prev[selectedTable.id];
+      if (!cur) return prev;
+      const nextCap = Math.max(1, Math.min(24, cur.capacity + delta));
+      return {
+        ...prev,
+        [selectedTable.id]: { ...cur, capacity: nextCap },
+      };
+    });
+    setPageError(null);
+  }
+
+  function handleAutoArrange() {
+    setDrafts((prev) => autoArrangeDraftMap(areaTables, prev));
+    setPan({ x: 0, y: 0 });
+    setZoom(1);
+  }
+
+  function handleFitView() {
+    setPan({ x: 0, y: 0 });
+    setZoom(1);
+  }
+
+  const saveLayoutMut = useMutation({
+    mutationFn: () => updateTableLayout({ positions: changedItems }, branch?.branchId),
+    onSuccess: () => {
+      setIsEditMode(false);
+      setPageError(null);
+      showNotice(`Đã lưu sơ đồ cho ${changedItems.length} bàn trong khu vực ${activeArea?.areaName ?? ""}.`);
+      void queryClient.invalidateQueries({ queryKey: ["tables", "overview"] });
+    },
+    onError: (err) => setPageError(err instanceof ApiError ? err.message : "Không thể lưu sơ đồ bàn."),
+  });
 
   function handleDownloadQr() {
     if (!qrImageUrl || !selectedTable) return;
@@ -149,6 +356,7 @@ export function TableLayoutPage() {
         branch?.branchId,
       ),
     onSuccess: (created) => {
+      setIsEditMode(false);
       setActiveAreaId(created.id);
       setNewAreaCode("");
       setNewAreaName("");
@@ -160,22 +368,29 @@ export function TableLayoutPage() {
   });
 
   const createTableMut = useMutation({
-    mutationFn: () =>
-      createTable(
+    mutationFn: () => {
+      const idx = areaTables.length;
+      const posX = 128 + (idx % 4) * 208;
+      const posY = 128 + Math.floor(idx / 4) * 176;
+      return createTable(
         {
           areaId: activeArea!.id,
           tableCode: newTableCode.trim() || undefined,
           tableName: newTableName.trim(),
           capacity: Math.max(1, Number(newTableCapacity) || 4),
-          posX: 0,
-          posY: 0,
+          posX,
+          posY,
+          shape: newTableShape,
+          rotation: 0,
         },
         branch?.branchId,
-      ),
+      );
+    },
     onSuccess: (created) => {
       setSelectedTableId(created.id);
       setNewTableCode("");
       setNewTableName("");
+      setNewTableShape("SQUARE");
       setShowTableModal(false);
       setPageError(null);
       void queryClient.invalidateQueries({ queryKey: ["tables", "overview"] });
@@ -213,23 +428,53 @@ export function TableLayoutPage() {
         </div>
       )}
 
+      {pageNotice && (
+        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium px-4 py-3 rounded-xl">
+          {pageNotice}
+        </div>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left 2/3: Area Tabs & Table Grid */}
-        <div className="lg:col-span-2 bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-6 space-y-5">
+        {/* Left 2/3: Area Tabs & Interactive Floor Plan */}
+        <div className="lg:col-span-2 bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold text-slate-900">
                 Sơ đồ Bố trí Bàn {activeArea ? `— ${activeArea.areaName} (${areaTables.length} bàn)` : "(Chưa có khu vực)"}
               </h2>
               <p className="text-xs text-slate-500">
-                Quản lý khu vực phục vụ, sơ đồ bàn ăn và mã QR đặt món từng bàn
+                Quản lý khu vực phục vụ, bố trí sơ đồ mặt bằng, dồn ghế và mã QR đặt món từng bàn
               </p>
             </div>
-            <div className="flex gap-2">
-              <Button variant="secondary" size="sm" onClick={() => setShowAreaModal(true)}>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("map")}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
+                    viewMode === "map" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <Map className="w-3.5 h-3.5" /> Sơ đồ
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isEditMode && hasUnsavedChanges) return;
+                    setIsEditMode(false);
+                    setViewMode("grid");
+                  }}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
+                    viewMode === "grid" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" /> Danh sách
+                </button>
+              </div>
+              <Button variant="secondary" size="sm" onClick={() => setShowAreaModal(true)} disabled={isEditMode}>
                 + Thêm khu vực
               </Button>
-              <Button size="sm" onClick={() => setShowTableModal(true)} disabled={!activeArea}>
+              <Button size="sm" onClick={() => setShowTableModal(true)} disabled={!activeArea || isEditMode}>
                 + Thêm bàn mới
               </Button>
             </div>
@@ -241,7 +486,7 @@ export function TableLayoutPage() {
               <button
                 key={a.id}
                 type="button"
-                onClick={() => setActiveAreaId(a.id)}
+                onClick={() => handleSelectArea(a.id)}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors ${
                   a.id === activeArea?.id
                     ? "bg-[var(--color-bg-primary,#0070f4)] text-white"
@@ -261,6 +506,45 @@ export function TableLayoutPage() {
                 {activeArea ? `Khu vực "${activeArea.areaName}" chưa có bàn nào.` : "Chưa có khu vực bàn ăn nào."}
               </p>
               <p className="text-xs text-slate-500">Hãy bấm &ldquo;+ Thêm khu vực&rdquo; rồi &ldquo;+ Thêm bàn mới&rdquo;.</p>
+            </div>
+          ) : viewMode === "map" ? (
+            <div className="space-y-3">
+              <FloorPlanToolbar
+                isEditMode={isEditMode}
+                canEdit={Boolean(activeArea)}
+                hasUnsavedChanges={hasUnsavedChanges}
+                changedCount={changedItems.length}
+                isSaving={saveLayoutMut.isPending}
+                snapGrid={snapGrid}
+                zoom={zoom}
+                selectedShape={selectedDraft?.shape}
+                hasSelectedTable={Boolean(selectedTable)}
+                onEnterEditMode={handleEnterEditMode}
+                onCancelEditMode={handleCancelEditMode}
+                onSaveLayout={() => saveLayoutMut.mutate()}
+                onToggleSnapGrid={() => setSnapGrid((prev) => !prev)}
+                onAutoArrange={handleAutoArrange}
+                onRotateSelected={handleRotateSelected}
+                onCycleShapeSelected={handleCycleShapeSelected}
+                onZoomIn={() => setZoom((z) => Math.min(1.8, Number((z + 0.15).toFixed(2))))}
+                onZoomOut={() => setZoom((z) => Math.max(0.5, Number((z - 0.15).toFixed(2))))}
+                onFitView={handleFitView}
+              />
+
+              <FloorPlanCanvas
+                tables={areaTables}
+                drafts={drafts}
+                isEditMode={isEditMode}
+                snapGrid={snapGrid}
+                zoom={zoom}
+                pan={pan}
+                selectedTableId={selectedTable?.id ?? null}
+                onPanChange={setPan}
+                onZoomChange={setZoom}
+                onSelectTable={setSelectedTableId}
+                onMoveTable={handleMoveTable}
+                onTransferChair={handleTransferChair}
+              />
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -294,7 +578,7 @@ export function TableLayoutPage() {
                       </Badge>
                     </div>
                     <p className="text-xs text-slate-600">
-                      {tb.tableCode} • {tb.capacity} chỗ
+                      {tb.tableCode} • {tb.capacity} chỗ • {SHAPE_LABELS[tb.shape ?? "SQUARE"]}
                     </p>
                   </button>
                 );
@@ -303,7 +587,7 @@ export function TableLayoutPage() {
           )}
         </div>
 
-        {/* Right 1/3: Table QR Inspector */}
+        {/* Right 1/3: Table Inspector & QR */}
         <div className="bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-6 space-y-5 h-fit">
           <div className="flex items-center justify-between">
             <h3 className="text-base font-semibold text-slate-900">Chi tiết &amp; Mã QR Bàn</h3>
@@ -312,6 +596,79 @@ export function TableLayoutPage() {
 
           {selectedTable ? (
             <>
+              {isEditMode && selectedDraft && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase tracking-wide text-amber-900">
+                      Thuộc tính sơ đồ (Bản nháp)
+                    </span>
+                    <span className="text-[11px] font-mono text-amber-800">
+                      ({selectedDraft.posX}, {selectedDraft.posY})
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-700 font-medium">Số ghế ngồi</span>
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleAdjustSelectedCapacity(-1)}
+                        disabled={selectedDraft.capacity <= 1 || selectedTable.status !== "AVAILABLE"}
+                        className="h-7 w-7 rounded-lg border border-slate-300 bg-white flex items-center justify-center text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="min-w-[36px] text-center font-bold text-slate-900">
+                        {selectedDraft.capacity}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleAdjustSelectedCapacity(1)}
+                        className="h-7 w-7 rounded-lg border border-slate-300 bg-white flex items-center justify-center text-slate-700 hover:bg-slate-100"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-700 font-medium">Mẫu bàn</span>
+                    <div className="inline-flex gap-1">
+                      {SHAPE_CYCLE.map((shape) => (
+                        <button
+                          key={shape}
+                          type="button"
+                          onClick={() =>
+                            setDrafts((prev) => ({
+                              ...prev,
+                              [selectedTable.id]: { ...prev[selectedTable.id], shape },
+                            }))
+                          }
+                          className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-colors ${
+                            selectedDraft.shape === shape
+                              ? "bg-slate-900 text-white"
+                              : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
+                          }`}
+                        >
+                          {SHAPE_LABELS[shape]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-700 font-medium">Góc xoay</span>
+                    <button
+                      type="button"
+                      onClick={handleRotateSelected}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-slate-800 font-semibold hover:bg-slate-100"
+                    >
+                      <RotateCw className="w-3 h-3" /> {selectedDraft.rotation}° (+45°)
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="bg-slate-50 border border-slate-200 rounded-xl p-6 flex flex-col items-center gap-3 text-center">
                 <div className="h-44 w-44 rounded-xl bg-white border border-slate-200 flex items-center justify-center shadow-inner p-2">
                   {qrImageUrl ? (
@@ -340,7 +697,9 @@ export function TableLayoutPage() {
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
                   <span className="text-slate-500">Sức chứa</span>
-                  <span className="font-semibold text-slate-900">{selectedTable.capacity} khách</span>
+                  <span className="font-semibold text-slate-900">
+                    {selectedDraft?.capacity ?? selectedTable.capacity} khách
+                  </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">Trạng thái thao tác</span>
@@ -380,7 +739,7 @@ export function TableLayoutPage() {
                 </Button>
                 <Button
                   variant="danger"
-                  disabled={deleteTableMut.isPending}
+                  disabled={deleteTableMut.isPending || isEditMode}
                   onClick={() => deleteTableMut.mutate(selectedTable.id)}
                   className="w-full"
                 >
@@ -453,10 +812,30 @@ export function TableLayoutPage() {
               label="Số chỗ ngồi"
               type="number"
               min={1}
+              max={24}
               value={newTableCapacity}
               onChange={(e) => setNewTableCapacity(e.target.value)}
               required
             />
+            <div className="space-y-1.5">
+              <span className="block text-xs font-medium text-slate-700">Mẫu bàn</span>
+              <div className="grid grid-cols-3 gap-2">
+                {SHAPE_CYCLE.map((shape) => (
+                  <button
+                    key={shape}
+                    type="button"
+                    onClick={() => setNewTableShape(shape)}
+                    className={`py-2 rounded-lg text-xs font-semibold border transition-colors ${
+                      newTableShape === shape
+                        ? "bg-blue-600 text-white border-blue-600"
+                        : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                    }`}
+                  >
+                    {SHAPE_LABELS[shape]}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={() => setShowTableModal(false)}>
                 Hủy

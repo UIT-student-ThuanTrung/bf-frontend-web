@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { QrCode, RefreshCw } from "lucide-react";
+import { LayoutGrid, Map, Maximize2, QrCode, RefreshCw, ZoomIn, ZoomOut } from "lucide-react";
 import { getTableOverview, type DiningTableResponse } from "@/features/tables/api/table-api";
+import { FloorPlanCanvas } from "@/features/tables/floor-plan/FloorPlanCanvas";
+import { buildInitialDraftMap } from "@/features/tables/floor-plan/geometry";
 import { useActiveBranch } from "@/shared/auth/branch-context";
 import { formatVnd } from "@/shared/lib/format";
 import type { PosTable } from "@/features/pos/types";
@@ -32,6 +34,9 @@ export function TablesPage() {
   const queryClient = useQueryClient();
   const { branch } = useActiveBranch();
   const [selectedArea, setSelectedArea] = useState<string>("Tất cả");
+  const [viewMode, setViewMode] = useState<"grid" | "map">("grid");
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
   const [activeTable, setActiveTable] = useState<PosTable | null>(null);
   const [checkoutTable, setCheckoutTable] = useState<PosTable | null>(null);
 
@@ -47,9 +52,22 @@ export function TablesPage() {
   const filteredTables =
     selectedArea === "Tất cả" ? allTables : allTables.filter((t) => t.areaName === selectedArea);
 
+  const mapArea = areas.find((a) => a.areaName === selectedArea) ?? areas[0] ?? null;
+  const mapTables = useMemo(() => mapArea?.tables ?? [], [mapArea]);
+  const mapDrafts = useMemo(() => buildInitialDraftMap(mapTables), [mapTables]);
+
   const handleTableUpdate = () => {
     void queryClient.invalidateQueries({ queryKey: ["tables", "overview"] });
   };
+
+  function handleSwitchToMap() {
+    if (selectedArea === "Tất cả" && areas.length > 0) {
+      setSelectedArea(areas[0].areaName);
+    }
+    setPan({ x: 0, y: 0 });
+    setZoom(1);
+    setViewMode("map");
+  }
 
   return (
     <div className="h-full flex flex-col p-4 space-y-4">
@@ -59,7 +77,13 @@ export function TablesPage() {
             <button
               key={area}
               type="button"
-              onClick={() => setSelectedArea(area)}
+              onClick={() => {
+                setSelectedArea(area);
+                setPan({ x: 0, y: 0 });
+                if (area === "Tất cả" && viewMode === "map") {
+                  setViewMode("grid");
+                }
+              }}
               className={`px-4 py-2 rounded-[var(--radius-md,8px)] text-sm font-semibold transition-all whitespace-nowrap ${
                 selectedArea === area
                   ? "bg-[var(--color-bg-primary,#0070f4)] text-white shadow-sm"
@@ -71,7 +95,64 @@ export function TablesPage() {
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode("grid")}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+                viewMode === "grid" ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" /> Lưới
+            </button>
+            <button
+              type="button"
+              onClick={handleSwitchToMap}
+              disabled={areas.length === 0}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors disabled:opacity-40 ${
+                viewMode === "map" ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <Map className="w-3.5 h-3.5" /> Sơ đồ
+            </button>
+          </div>
+
+          {viewMode === "map" && (
+            <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.15).toFixed(2))))}
+                className="px-2 py-1.5 text-slate-600 hover:bg-slate-100"
+                title="Thu nhỏ"
+              >
+                <ZoomOut className="w-3.5 h-3.5" />
+              </button>
+              <span className="px-2 text-xs font-semibold text-slate-700 min-w-[44px] text-center">
+                {Math.round(zoom * 100)}%
+              </span>
+              <button
+                type="button"
+                onClick={() => setZoom((z) => Math.min(1.8, Number((z + 0.15).toFixed(2))))}
+                className="px-2 py-1.5 text-slate-600 hover:bg-slate-100"
+                title="Phóng to"
+              >
+                <ZoomIn className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPan({ x: 0, y: 0 });
+                  setZoom(1);
+                }}
+                className="px-2 py-1.5 text-slate-600 hover:bg-slate-100 border-l border-slate-200"
+                title="Căn vừa"
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
           <Button size="sm" variant="secondary" onClick={() => void overviewQuery.refetch()}>
             <RefreshCw className="w-3.5 h-3.5" /> Làm mới
           </Button>
@@ -94,6 +175,28 @@ export function TablesPage() {
         <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-12 text-center space-y-1">
           <p className="text-sm font-semibold text-slate-700">Chưa có bàn ăn nào được cấu hình.</p>
           <p className="text-xs text-slate-500">Vào Web Admin → Sơ đồ bàn để tạo khu vực và bàn mới.</p>
+        </div>
+      ) : viewMode === "map" ? (
+        <div className="flex-1 min-h-0">
+          <FloorPlanCanvas
+            tables={mapTables}
+            drafts={mapDrafts}
+            isEditMode={false}
+            snapGrid={false}
+            zoom={zoom}
+            pan={pan}
+            selectedTableId={activeTable?.id ?? null}
+            showPosInfo
+            heightClassName="h-full min-h-[520px]"
+            onPanChange={setPan}
+            onZoomChange={setZoom}
+            onSelectTable={(tableId) => {
+              const found = mapTables.find((t) => t.id === tableId);
+              if (found) setActiveTable(toPosTable(found));
+            }}
+            onMoveTable={() => undefined}
+            onTransferChair={() => undefined}
+          />
         </div>
       ) : (
         <div className="flex-1 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 content-start">

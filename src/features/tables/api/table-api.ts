@@ -1,6 +1,7 @@
 import { apiClient } from "@/shared/api/client";
 
 export type BackendTableStatus = "AVAILABLE" | "OCCUPIED" | "BILLING" | "RESERVED" | "CLEANING" | "INACTIVE";
+export type TableShape = "SQUARE" | "RECTANGLE" | "ROUND";
 
 export interface DiningTableResponse {
   id: string;
@@ -13,6 +14,8 @@ export interface DiningTableResponse {
   capacity: number;
   posX?: number | null;
   posY?: number | null;
+  shape?: TableShape | null;
+  rotation?: number | null;
   status: BackendTableStatus;
   currentOrderId?: string | null;
   currentOrderCode?: string | null;
@@ -70,6 +73,21 @@ export interface CreateTableRequest {
   capacity: number;
   posX?: number;
   posY?: number;
+  shape?: TableShape;
+  rotation?: number;
+}
+
+export interface TablePositionItem {
+  tableId: string;
+  posX: number;
+  posY: number;
+  capacity?: number;
+  shape?: TableShape;
+  rotation?: number;
+}
+
+export interface UpdateTablePositionsRequest {
+  positions: TablePositionItem[];
 }
 
 export function getTableOverview(branchId?: string): Promise<TableOverviewResponse> {
@@ -94,6 +112,17 @@ export function createTable(body: CreateTableRequest, branchId?: string): Promis
 
 export function deleteTable(id: string, branchId?: string): Promise<void> {
   return apiClient<void>(`/api/v1/tables/${id}`, { method: "DELETE", params: { branchId } });
+}
+
+export function updateTableLayout(
+  body: UpdateTablePositionsRequest,
+  branchId?: string,
+): Promise<DiningTableResponse[]> {
+  return apiClient<DiningTableResponse[]>("/api/v1/tables/layout", {
+    method: "PATCH",
+    body,
+    params: { branchId },
+  });
 }
 
 export function getTableQr(tableId: string, branchId?: string): Promise<TableQrResponse> {
