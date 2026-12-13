@@ -4307,6 +4307,8 @@ export interface components {
             /** Format: uuid */
             optionItemId?: string;
             topping?: boolean;
+            itemCode?: string;
+            itemName?: string;
         };
         Catalog_OptionGroupDefinition: {
             /** Format: uuid */
@@ -4318,6 +4320,8 @@ export interface components {
             maxSelect?: number;
             required?: boolean;
             options?: components["schemas"]["Catalog_OptionDefinition"][];
+            groupCode?: string;
+            groupName?: string;
         };
         Catalog_RecipeOwnerResponse: {
             /** @enum {string} */
