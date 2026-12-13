@@ -5,6 +5,7 @@ import QRCode from "qrcode";
 import {
   createArea,
   createTable,
+  deleteArea,
   deleteTable,
   getTableOverview,
   getTableQr,
@@ -398,6 +399,19 @@ export function TableLayoutPage() {
     onError: (err) => setPageError(err instanceof ApiError ? err.message : "Không thể tạo bàn."),
   });
 
+  const deleteAreaMut = useMutation({
+    mutationFn: (id: string) => deleteArea(id, branch?.branchId),
+    onSuccess: () => {
+      setIsEditMode(false);
+      setActiveAreaId("");
+      setSelectedTableId("");
+      setPageError(null);
+      showNotice("Đã xóa khu vực thành công.");
+      void queryClient.invalidateQueries({ queryKey: ["tables", "overview"] });
+    },
+    onError: (err) => setPageError(err instanceof ApiError ? err.message : "Không thể xóa khu vực."),
+  });
+
   const deleteTableMut = useMutation({
     mutationFn: (id: string) => deleteTable(id, branch?.branchId),
     onSuccess: () => {
@@ -410,8 +424,25 @@ export function TableLayoutPage() {
 
   function handleAddArea(e: FormEvent) {
     e.preventDefault();
-    if (!newAreaName.trim()) return;
+    const trimmed = newAreaName.trim();
+    if (!trimmed) return;
+    if (areas.some((a) => a.areaName.trim().toLowerCase() === trimmed.toLowerCase())) {
+      setPageError(`Khu vực "${trimmed}" đã tồn tại trong chi nhánh này.`);
+      return;
+    }
     createAreaMut.mutate();
+  }
+
+  function handleDeleteActiveArea() {
+    if (!activeArea || isEditMode) return;
+    const count = activeArea.tables?.length ?? 0;
+    const ok = window.confirm(
+      count > 0
+        ? `Xóa khu vực "${activeArea.areaName}" cùng ${count} bàn bên trong?`
+        : `Xóa khu vực "${activeArea.areaName}"?`,
+    );
+    if (!ok) return;
+    deleteAreaMut.mutate(activeArea.id);
   }
 
   function handleAddTable(e: FormEvent) {
@@ -471,17 +502,26 @@ export function TableLayoutPage() {
                   <LayoutGrid className="w-3.5 h-3.5" /> Danh sách
                 </button>
               </div>
-              <Button variant="secondary" size="sm" onClick={() => setShowAreaModal(true)} disabled={isEditMode}>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setShowAreaModal(true)}
+                disabled={isEditMode || overviewQuery.isLoading}
+              >
                 + Thêm khu vực
               </Button>
-              <Button size="sm" onClick={() => setShowTableModal(true)} disabled={!activeArea || isEditMode}>
+              <Button
+                size="sm"
+                onClick={() => setShowTableModal(true)}
+                disabled={!activeArea || isEditMode || overviewQuery.isLoading}
+              >
                 + Thêm bàn mới
               </Button>
             </div>
           </div>
 
           {/* Area tabs */}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {areas.map((a) => (
               <button
                 key={a.id}
@@ -496,6 +536,17 @@ export function TableLayoutPage() {
                 {a.areaName} ({a.tables?.length ?? a.totalCount ?? 0})
               </button>
             ))}
+            {activeArea && !isEditMode && (
+              <button
+                type="button"
+                onClick={handleDeleteActiveArea}
+                disabled={deleteAreaMut.isPending}
+                title={`Xóa khu vực ${activeArea.areaName}`}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-medium text-red-600 hover:bg-red-50 border border-transparent hover:border-red-200 transition-colors disabled:opacity-40"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Xóa khu vực
+              </button>
+            )}
           </div>
 
           {overviewQuery.isLoading ? (
