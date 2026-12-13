@@ -11,7 +11,9 @@ export function useInventoryScope() {
 }
 export function useBranches() {
   const scope = useInventoryScope();
-  return useQuery({ queryKey: [...scope.key, "branches"], enabled: !!scope.session, retry: false, queryFn: ({ signal }) => branches(signal) });
+  const role = scope.session?.claims.role;
+  const enabled = role === "OWNER" || role === "MANAGER" || role === "STOREKEEPER";
+  return useQuery({ queryKey: [...scope.key, "branches"], enabled, retry: false, queryFn: ({ signal }) => branches(signal) });
 }
 export function useIngredients(q: string, active: boolean | undefined, page: number, size: number, lookup: boolean) {
   const scope = useInventoryScope();

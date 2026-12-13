@@ -1,108 +1,257 @@
-import { useState } from "react";
-import { Users, Plus } from "lucide-react";
-import { mockPosTables } from "@/mocks/pos-tables";
+import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { LayoutGrid, Map, Maximize2, QrCode, RefreshCw, ZoomIn, ZoomOut } from "lucide-react";
+import { getTableOverview, type DiningTableResponse } from "@/features/tables/api/table-api";
+import { FloorPlanCanvas } from "@/features/tables/floor-plan/FloorPlanCanvas";
+import { buildInitialDraftMap } from "@/features/tables/floor-plan/geometry";
+import { useActiveBranch } from "@/shared/auth/branch-context";
 import { formatVnd } from "@/shared/lib/format";
 import type { PosTable } from "@/features/pos/types";
 import { OrderModal } from "@/features/pos/components/OrderModal";
+import { VietQrCheckoutModal } from "@/features/pos/components/VietQrCheckoutModal";
+import { TableTile, type TableTileState } from "@/shared/ui/TableTile";
+import { Button } from "@/shared/ui/Button";
+
+function toTileState(tb: DiningTableResponse): TableTileState {
+  if (tb.isLocked) return "LOCKED";
+  if (tb.status === "OCCUPIED" || tb.status === "BILLING") return "OCCUPIED";
+  if (tb.status === "RESERVED") return "RESERVED";
+  return "AVAILABLE";
+}
+
+function toPosTable(tb: DiningTableResponse): PosTable {
+  return {
+    id: tb.id,
+    name: tb.tableName,
+    area: tb.areaName,
+    status: tb.status === "OCCUPIED" || tb.status === "BILLING" ? "SERVING" : tb.status === "RESERVED" ? "RESERVED" : "AVAILABLE",
+    guestCount: tb.capacity,
+    totalAmount: tb.currentAmount ?? undefined,
+  };
+}
 
 export function TablesPage() {
-  const [tables, setTables] = useState<PosTable[]>(mockPosTables);
+  const queryClient = useQueryClient();
+  const { branch } = useActiveBranch();
   const [selectedArea, setSelectedArea] = useState<string>("Tất cả");
+  const [viewMode, setViewMode] = useState<"grid" | "map">("grid");
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
   const [activeTable, setActiveTable] = useState<PosTable | null>(null);
-  const areas = ["Tất cả", "Tầng 1", "Phòng VIP", "Ban công"];
+  const [checkoutTable, setCheckoutTable] = useState<PosTable | null>(null);
 
+  const overviewQuery = useQuery({
+    queryKey: ["tables", "overview", branch?.branchId],
+    queryFn: () => getTableOverview(branch?.branchId),
+    refetchInterval: 15000,
+  });
+
+  const areas = overviewQuery.data?.areas ?? [];
+  const allTables: DiningTableResponse[] = areas.flatMap((a) => a.tables ?? []);
+  const areaNames = ["Tất cả", ...areas.map((a) => a.areaName)];
   const filteredTables =
-    selectedArea === "Tất cả" ? tables : tables.filter((t) => t.area === selectedArea);
+    selectedArea === "Tất cả" ? allTables : allTables.filter((t) => t.areaName === selectedArea);
 
-  const handleTableClick = (table: PosTable) => {
-    if (table.status === "AVAILABLE") {
-      // Mở bàn mới
-      const updated: PosTable = { ...table, status: "SERVING", guestCount: 2, totalAmount: 110000 };
-      setTables((prev) => prev.map((t) => (t.id === table.id ? updated : t)));
-      setActiveTable(updated);
-    } else {
-      setActiveTable(table);
+  const mapArea = areas.find((a) => a.areaName === selectedArea) ?? areas[0] ?? null;
+  const mapTables = useMemo(() => mapArea?.tables ?? [], [mapArea]);
+  const mapDrafts = useMemo(() => buildInitialDraftMap(mapTables), [mapTables]);
+
+  const handleTableUpdate = () => {
+    void queryClient.invalidateQueries({ queryKey: ["tables", "overview"] });
+  };
+
+  function handleSwitchToMap() {
+    if (selectedArea === "Tất cả" && areas.length > 0) {
+      setSelectedArea(areas[0].areaName);
     }
-  };
-
-  const handleTableUpdate = (tableId: string, updates: Partial<PosTable>) => {
-    setTables((prev) =>
-      prev.map((t) => (t.id === tableId ? { ...t, ...updates } : t)),
-    );
-  };
+    setPan({ x: 0, y: 0 });
+    setZoom(1);
+    setViewMode("map");
+  }
 
   return (
     <div className="h-full flex flex-col p-4 space-y-4">
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 shrink-0">
-        {areas.map((area) => (
-          <button
-            key={area}
-            type="button"
-            onClick={() => setSelectedArea(area)}
-            className={`px-4 py-2.5 rounded-lg text-sm font-semibold transition-all whitespace-nowrap ${
-              selectedArea === area ? "bg-emerald-600 text-white shadow-sm" : "bg-white text-slate-700 hover:bg-slate-200"
-            }`}
-          >
-            {area}
-          </button>
-        ))}
-      </div>
-
-      <div className="flex-1 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-        {filteredTables.map((table) => {
-          const isServing = table.status === "SERVING";
-          const isReserved = table.status === "RESERVED";
-
-          return (
-            <div
-              key={table.id}
-              onClick={() => handleTableClick(table)}
-              className={`p-4 rounded-xl border flex flex-col justify-between cursor-pointer transition-all active:scale-95 shadow-sm min-h-[140px] ${
-                isServing
-                  ? "bg-emerald-50 border-emerald-300 text-emerald-950"
-                  : isReserved
-                  ? "bg-amber-50 border-amber-300 text-amber-950"
-                  : "bg-white border-slate-200 text-slate-800 hover:border-slate-300"
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-1 shrink-0">
+        <div className="flex items-center gap-2 overflow-x-auto">
+          {areaNames.map((area) => (
+            <button
+              key={area}
+              type="button"
+              onClick={() => {
+                setSelectedArea(area);
+                setPan({ x: 0, y: 0 });
+                if (area === "Tất cả" && viewMode === "map") {
+                  setViewMode("grid");
+                }
+              }}
+              className={`px-4 py-2 rounded-[var(--radius-md,8px)] text-sm font-semibold transition-all whitespace-nowrap ${
+                selectedArea === area
+                  ? "bg-[var(--color-bg-primary,#0070f4)] text-white shadow-sm"
+                  : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
               }`}
             >
-              <div className="flex items-start justify-between">
-                <div>
-                  <h3 className="font-bold text-base">{table.name}</h3>
-                  <span className="text-[11px] text-slate-500">{table.area}</span>
-                </div>
-                <span
-                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                    isServing ? "bg-emerald-600 text-white" : isReserved ? "bg-amber-500 text-white" : "bg-slate-200 text-slate-700"
-                  }`}
-                >
-                  {isServing ? "Đang phục vụ" : isReserved ? "Đã đặt" : "Trống"}
-                </span>
-              </div>
+              {area}
+            </button>
+          ))}
+        </div>
 
-              {isServing ? (
-                <div className="mt-2 text-xs">
-                  <div className="flex items-center gap-1 text-slate-600">
-                    <Users className="w-3.5 h-3.5" /> {table.guestCount} khách
-                  </div>
-                  <div className="font-bold text-emerald-700 mt-1">
-                    {table.totalAmount !== undefined ? formatVnd(table.totalAmount) : ""}
-                  </div>
-                </div>
-              ) : (
-                <div className="text-[11px] text-slate-400 mt-auto flex items-center gap-1">
-                  <Plus className="w-3.5 h-3.5" /> Chạm để mở bàn
-                </div>
-              )}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode("grid")}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+                viewMode === "grid" ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" /> Lưới
+            </button>
+            <button
+              type="button"
+              onClick={handleSwitchToMap}
+              disabled={areas.length === 0}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors disabled:opacity-40 ${
+                viewMode === "map" ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <Map className="w-3.5 h-3.5" /> Sơ đồ
+            </button>
+          </div>
+
+          {viewMode === "map" && (
+            <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.15).toFixed(2))))}
+                className="px-2 py-1.5 text-slate-600 hover:bg-slate-100"
+                title="Thu nhỏ"
+              >
+                <ZoomOut className="w-3.5 h-3.5" />
+              </button>
+              <span className="px-2 text-xs font-semibold text-slate-700 min-w-[44px] text-center">
+                {Math.round(zoom * 100)}%
+              </span>
+              <button
+                type="button"
+                onClick={() => setZoom((z) => Math.min(1.8, Number((z + 0.15).toFixed(2))))}
+                className="px-2 py-1.5 text-slate-600 hover:bg-slate-100"
+                title="Phóng to"
+              >
+                <ZoomIn className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPan({ x: 0, y: 0 });
+                  setZoom(1);
+                }}
+                className="px-2 py-1.5 text-slate-600 hover:bg-slate-100 border-l border-slate-200"
+                title="Căn vừa"
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+              </button>
             </div>
-          );
-        })}
+          )}
+
+          <Button size="sm" variant="secondary" onClick={() => void overviewQuery.refetch()}>
+            <RefreshCw className="w-3.5 h-3.5" /> Làm mới
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              const occupied = allTables.find((t) => t.status === "OCCUPIED" || t.status === "BILLING");
+              if (occupied) setCheckoutTable(toPosTable(occupied));
+            }}
+          >
+            <QrCode className="w-4 h-4" /> Thanh toán nhanh VietQR
+          </Button>
+        </div>
       </div>
+
+      {overviewQuery.isLoading ? (
+        <p className="text-sm text-slate-500 py-12 text-center">Đang tải sơ đồ bàn từ table-service...</p>
+      ) : filteredTables.length === 0 ? (
+        <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-12 text-center space-y-1">
+          <p className="text-sm font-semibold text-slate-700">Chưa có bàn ăn nào được cấu hình.</p>
+          <p className="text-xs text-slate-500">Vào Web Admin → Sơ đồ bàn để tạo khu vực và bàn mới.</p>
+        </div>
+      ) : viewMode === "map" ? (
+        <div className="flex-1 min-h-0">
+          <FloorPlanCanvas
+            tables={mapTables}
+            drafts={mapDrafts}
+            isEditMode={false}
+            snapGrid={false}
+            zoom={zoom}
+            pan={pan}
+            selectedTableId={activeTable?.id ?? null}
+            showPosInfo
+            heightClassName="h-full min-h-[520px]"
+            onPanChange={setPan}
+            onZoomChange={setZoom}
+            onSelectTable={(tableId) => {
+              const found = mapTables.find((t) => t.id === tableId);
+              if (found) setActiveTable(toPosTable(found));
+            }}
+            onMoveTable={() => undefined}
+            onTransferChair={() => undefined}
+          />
+        </div>
+      ) : (
+        <div className="flex-1 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 content-start">
+          {filteredTables.map((tb) => {
+            const tileState = toTileState(tb);
+            const subtitle = tb.isLocked
+              ? `Đang khóa bởi ${tb.lockedBy ?? "nhân viên"}`
+              : tb.status === "OCCUPIED"
+                ? `${tb.areaName} • ${tb.occupiedMinutes ?? 0}p`
+                : `${tb.areaName} • ${tb.capacity} chỗ`;
+            const posTb = toPosTable(tb);
+
+            return (
+              <div key={tb.id} className="space-y-1.5">
+                <TableTile
+                  name={tb.tableName}
+                  state={tileState}
+                  subtitle={subtitle}
+                  amountText={tb.currentAmount ? formatVnd(tb.currentAmount) : "—"}
+                  onClick={() => setActiveTable(posTb)}
+                />
+                {(tb.status === "OCCUPIED" || tb.status === "BILLING") && (
+                  <button
+                    type="button"
+                    onClick={() => setCheckoutTable(posTb)}
+                    className="w-full py-1 text-[11px] font-semibold text-[var(--color-bg-primary,#0070f4)] bg-blue-50 hover:bg-blue-100 rounded-md transition-colors"
+                  >
+                    VietQR / Thanh toán
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {activeTable && (
         <OrderModal
           table={activeTable}
           onClose={() => setActiveTable(null)}
           onTableUpdate={handleTableUpdate}
+        />
+      )}
+
+      {checkoutTable && (
+        <VietQrCheckoutModal
+          open={Boolean(checkoutTable)}
+          orderId={checkoutTable.id}
+          tableName={checkoutTable.name}
+          subtotal={checkoutTable.totalAmount ?? 0}
+          onClose={() => setCheckoutTable(null)}
+          onPaid={() => {
+            handleTableUpdate();
+            setCheckoutTable(null);
+          }}
         />
       )}
     </div>

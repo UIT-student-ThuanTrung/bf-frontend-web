@@ -1,8 +1,9 @@
 import { z } from "zod";
 
 const envSchema = z.object({
-  VITE_API_GATEWAY_URL: z.url().default("http://localhost:8080"),
-  VITE_WS_ENDPOINT: z.url().default("http://localhost:8080/ws-stomp"),
+  // Để trống khi chạy dev để đi qua Vite proxy (/api -> https://localhost:28080, tránh lỗi CORS & self-signed SSL).
+  VITE_API_GATEWAY_URL: z.string().default(""),
+  VITE_WS_ENDPOINT: z.string().default("/ws/tables"),
 });
 
 // Mọi biến môi trường của frontend đi qua module này. Không đọc import.meta.env ở nơi khác.

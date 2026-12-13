@@ -8,7 +8,7 @@ import "@/styles/inventory.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <AppProviders>
+    <AppProviders restoreSession>
       <AppRouter />
     </AppProviders>
   </StrictMode>,

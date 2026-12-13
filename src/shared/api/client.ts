@@ -1,12 +1,17 @@
 import { z } from "zod";
 import { env } from "@/shared/config/env";
-import { getSessionSnapshot, getSessionEpoch, getSessionSignal } from "@/shared/auth/session";
+import {
+  beginSessionBootstrap, finishSessionBootstrap, getSessionSnapshot, getSessionEpoch, getSessionSignal,
+  isBootstrapBlocked, refreshSessionWith, updateSessionTokens, type RefreshResult,
+} from "@/shared/auth/session";
 
 export interface RequestOptions extends Omit<RequestInit, "body"> {
   body?: unknown;
   params?: Record<string, string | number | boolean | undefined>;
   skipAuth?: boolean;
   tenantId?: string;
+  branchId?: string;
+  idempotencyKey?: string;
   noRefresh?: boolean;
   responseMode?: "json" | "metadata" | "blob";
 }
@@ -26,29 +31,86 @@ let unauthorized: (() => void) | null = null;
 let prepare: (() => Promise<void>) | null = null;
 export function setUnauthorizedHandler(handler: (() => void) | null) { unauthorized = handler; }
 export function setBeforeAuth(handler: (() => Promise<void>) | null) { prepare = handler; }
+const refreshSchema = z.object({
+  accessToken: z.string().min(1),
+  refreshToken: z.string().nullish(),
+  refreshExpiresAt: z.string().nullish(),
+  fullName: z.string().nullish(),
+  username: z.string().nullish(),
+  status: z.string().nullish(),
+});
+
+function gatewayUrl(path: string) {
+  return new URL(`${env.VITE_API_GATEWAY_URL}${path}`, window.location.origin).toString();
+}
+
+async function requestRefresh(token: string | null): Promise<RefreshResult> {
+  const response = await fetch(gatewayUrl("/api/v1/auth/refresh"), {
+    method: "POST", credentials: "include", signal: getSessionSignal(),
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify(token ? { refreshToken: token } : {}),
+  });
+  if (!response.ok) throw new ApiError("Không thể khôi phục phiên đăng nhập.", response.status);
+  const value: unknown = await response.json();
+  const payload = refreshSchema.parse(value && typeof value === "object" && "data" in value ? value.data : value);
+  return { ...payload, profile: {
+    fullName: payload.fullName ?? undefined, username: payload.username ?? undefined, status: payload.status ?? undefined,
+  } };
+}
+
+export function ensureSessionFresh(force = false) {
+  return refreshSessionWith(requestRefresh, force);
+}
+
+let bootstrap: Promise<void> | null = null;
+
+export function bootstrapSession(): Promise<void> {
+  if (getSessionSnapshot() || isBootstrapBlocked()) return Promise.resolve();
+  if (bootstrap) return bootstrap;
+  beginSessionBootstrap();
+  const generation = getSessionEpoch();
+  bootstrap = requestRefresh(null).then(result => {
+    if (generation === getSessionEpoch() && !getSessionSnapshot()) {
+      updateSessionTokens(result.accessToken, result, Date.now(), result.profile);
+    }
+  }).catch(() => undefined).finally(() => {
+    bootstrap = null;
+    finishSessionBootstrap();
+  });
+  return bootstrap;
+}
+
 const errorSchema = z.object({
   message: z.string().optional(), errorCode: z.string().optional(), requestId: z.string().optional(),
   errors: z.record(z.string(), z.union([z.string(), z.array(z.string())])).optional(),
 });
 export function apiClient(endpoint: string, options: RequestOptions & { responseMode: "blob" }): Promise<ApiResult<Blob>>;
 export function apiClient(endpoint: string, options: RequestOptions & { responseMode: "metadata" }): Promise<ApiResult<unknown>>;
-export function apiClient(endpoint: string, options?: RequestOptions): Promise<unknown>;
+export function apiClient<T = unknown>(endpoint: string, options?: RequestOptions): Promise<T>;
 export async function apiClient(endpoint: string, options: RequestOptions = {}): Promise<unknown> {
-  const { body, params, skipAuth, tenantId, noRefresh, responseMode, headers, signal, ...init } = options;
+  const { body, params, skipAuth, tenantId, branchId, idempotencyKey, noRefresh, responseMode, headers, signal, ...init } = options;
   if (!endpoint.startsWith("/api/")) throw new Error("Đường dẫn API không hợp lệ.");
   if (tenantId && !skipAuth) throw new Error("Không truyền tenant header vào request đã xác thực.");
   if (!skipAuth && !noRefresh) await prepare?.();
   const session = getSessionSnapshot();
-  const token = skipAuth ? null : session?.accessToken;
+  const token = skipAuth || (session && session.claims.expiresAt <= Date.now()) ? null : session?.accessToken;
   const generation = getSessionEpoch();
-  if (!skipAuth && !token) throw new ApiError("Phiên đã kết thúc. Vui lòng đăng nhập lại.", 401);
+  if (!skipAuth && !token) {
+    if (!noRefresh && session) unauthorized?.();
+    throw new ApiError("Phiên đã kết thúc. Vui lòng đăng nhập lại.", 401);
+  }
   const h = new Headers(headers);
   if (!h.has("Accept")) h.set("Accept", responseMode === "blob" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/json");
   const multipart = body instanceof FormData;
   if (multipart) h.delete("Content-Type");
   else if (body !== undefined) h.set("Content-Type", "application/json");
+  h.delete("Authorization");
+  h.delete("X-Tenant-Id");
+  h.delete("X-Branch-Id");
   if (token) h.set("Authorization", `Bearer ${token}`);
-  if (tenantId) h.set("X-Tenant-Id", tenantId);
+  if (skipAuth && tenantId) h.set("X-Tenant-Id", tenantId);
+  if (skipAuth && branchId) h.set("X-Branch-Id", branchId);
+  if (idempotencyKey) h.set("Idempotency-Key", idempotencyKey);
   const search = new URLSearchParams();
   Object.entries(params ?? {}).forEach(([k, v]) => { if (v !== undefined) search.set(k, String(v)); });
   const signals = [signal, token ? getSessionSignal() : null].filter((s): s is AbortSignal => !!s);
@@ -56,8 +118,8 @@ export async function apiClient(endpoint: string, options: RequestOptions = {}):
     if (signal?.aborted) throw new DOMException("Đã hủy yêu cầu", "AbortError");
     if (token && generation !== getSessionEpoch()) throw new DOMException("Phiên đã thay đổi", "AbortError");
   }
-  const response = await fetch(`${env.VITE_API_GATEWAY_URL}${endpoint}${search.size ? `?${search}` : ""}`, {
-    ...init, headers: h, signal: signals.length ? AbortSignal.any(signals) : undefined,
+  const response = await fetch(gatewayUrl(`${endpoint}${search.size ? `?${search}` : ""}`), {
+    ...init, credentials: "include", headers: h, signal: signals.length ? AbortSignal.any(signals) : undefined,
     body: body === undefined ? undefined : multipart ? body : JSON.stringify(body),
   });
   assertContext();
@@ -68,8 +130,8 @@ export async function apiClient(endpoint: string, options: RequestOptions = {}):
     const parsed = errorSchema.safeParse(raw);
     const data = parsed.success ? parsed.data : undefined;
     const fields = data?.errors ? Object.fromEntries(Object.entries(data.errors).map(([k, v]) => [k, typeof v === "string" ? [v] : v])) : undefined;
-    if (response.status === 401 && token && token === getSessionSnapshot()?.accessToken) unauthorized?.();
-    throw new ApiError(data?.message ?? `Yêu cầu thất bại (HTTP ${response.status}).`, response.status, data?.errorCode, fields, response.headers.get("Retry-After") ?? undefined, data?.requestId ?? response.headers.get("X-Request-Id") ?? undefined);
+    if (response.status === 401 && !noRefresh && token && token === getSessionSnapshot()?.accessToken) unauthorized?.();
+    throw new ApiError(data?.message ?? `Yêu cầu thất bại (HTTP ${response.status}).`, response.status, data?.errorCode ?? fields?.code?.[0] ?? fields?.reason?.[0], fields, response.headers.get("Retry-After") ?? undefined, data?.requestId ?? response.headers.get("X-Request-Id") ?? undefined);
   }
   if (responseMode === "blob") {
     const blob = await response.blob();

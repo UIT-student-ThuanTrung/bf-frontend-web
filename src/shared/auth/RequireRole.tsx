@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router";
 import { isSessionActive } from "@/shared/auth/session";
-import { useSession } from "@/shared/auth/useSession";
+import { useSession, useSessionBootstrapping } from "@/shared/auth/useSession";
 import { canAccessArea, defaultRouteForRole, warehouseLoginPath, type AppArea } from "@/shared/auth/roles";
 
 const LOGIN_PATH: Record<AppArea, string> = {
@@ -24,8 +24,11 @@ interface RequireRoleProps {
 export function RequireRole({ area, children }: RequireRoleProps) {
   const session = useSession();
   const location = useLocation();
+  const bootstrapping = useSessionBootstrapping();
   const lastRole = useRef(session?.claims.role);
   if (session) lastRole.current = session.claims.role;
+
+  if (bootstrapping && !session) return <p role="status">Đang khôi phục phiên…</p>;
 
   if (!isSessionActive(session)) {
     return <Navigate to={area === "warehouse" ? warehouseLoginPath(lastRole.current) : LOGIN_PATH[area]} replace state={{ from: location.pathname }} />;

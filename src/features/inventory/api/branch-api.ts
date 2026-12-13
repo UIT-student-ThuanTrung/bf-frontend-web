@@ -2,7 +2,7 @@ import { apiClient, ApiError } from "@/shared/api/client";
 import type { components } from "@/shared/api/generated/schema";
 import { getSessionSnapshot, getSessionEpoch, applyOwnerBranchToken } from "@/shared/auth/session";
 import { canSelectInventoryBranch } from "@/shared/auth/roles";
-import { branchListSchema, branchSelectionSchema } from "@/features/inventory/api/schemas";
+import { branchListSchema, branchSchema, branchSelectionSchema } from "@/features/inventory/api/schemas";
 
 // Nguồn: Auth/Gateway snapshots tại canonical Docs/main8c11553. Không gửi tenant/branch headers.
 export async function branches(signal: AbortSignal) {
@@ -22,4 +22,22 @@ export async function selectBranch(branchId: string, signal: AbortSignal) {
   if (data.currentBranch.branchId !== branchId) throw new ApiError("Chi nhánh trả về không khớp lựa chọn.", 502);
   // Token không đi qua Query mutation cache; chỉ shared session giữ chứng thực trong bộ nhớ.
   applyOwnerBranchToken(data.accessToken, { epoch, subject: session.claims.subject, tenantId: session.claims.tenantId, branchId });
+}
+
+
+export interface CreateBranchInput {
+  branchCode: string;
+  name: string;
+  address?: string;
+  phone?: string;
+}
+
+export async function createBranch(body: CreateBranchInput, signal: AbortSignal) {
+  const session = getSessionSnapshot();
+  if (!session || session.claims.profile !== "tenant" || session.claims.role !== "OWNER") {
+    throw new ApiError("Chỉ chủ gian hàng được tạo chi nhánh.", 403);
+  }
+  if (!body.name.trim()) throw new ApiError("Vui lòng nhập tên chi nhánh.", 400);
+  const data = await apiClient("/api/v1/auth/branches", { method: "POST", body, signal });
+  return branchSchema.parse(data);
 }
