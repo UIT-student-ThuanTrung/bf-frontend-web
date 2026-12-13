@@ -33,6 +33,10 @@ export function ShiftReport({ data: s, status }: { data: Statement; status: stri
       <p>Ca {s.shiftId} · {time(s.openedAt)} – {time(s.countedAt)}</p>
       <p>Người mở {s.openedBy} · Người chốt {s.closedBy}</p>
       <p>Tổng đơn {s.orders} · Đơn hủy {s.cancelled}</p>
+      <p>{s.dineInOrders != null && s.takeawayOrders != null
+        ? `Tại bàn ${s.dineInOrders} · Mang đi ${s.takeawayOrders}`
+        : "Chưa có dữ liệu phân loại"}</p>
+      <p>Giao hàng · Chưa hỗ trợ</p>
       <dl>{[["Đầu ca",s.opening],["Thu tiền mặt",s.income],["Chi tiền mặt",s.expense],
         ["Kỳ vọng",s.expected],["Thực đếm",s.counted],["Chênh lệch",s.variance],
         ["Bán hàng tiền mặt",s.cash],["VietQR",s.vietqr],["Thẻ",s.card],["Ví / khác",s.other],
