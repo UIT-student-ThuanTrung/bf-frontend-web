@@ -1,0 +1,93 @@
+import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSession } from "@/shared/auth/useSession";
+import { getSessionEpoch } from "@/shared/auth/session";
+import { ApiError } from "@/shared/api/client";
+import { useAction } from "@/shared/lib/use-action";
+import { Dialog } from "@/shared/ui/Dialog";
+import { ReadError, Pagination } from "@/shared/ui/ReadFeedback";
+import * as api from "@/features/recipes/api/recipe-api";
+import { blankLine, buildPublish, effectiveAt, type LineDraft, type PolicyDraft } from "@/features/recipes/lib/recipe-form";
+import { beginPublish, definiteRejection, finishPublish, pendingPublish } from "@/features/recipes/lib/publish-attempts";
+import { OptionPolicies } from "@/features/recipes/components/OptionPolicies";
+import "@/features/recipes/recipes.css";
+
+export function RecipePage() {
+  const session = useSession(); const epoch = getSessionEpoch();
+  const key = ["recipes", session?.claims.tenantId ?? "", session?.claims.branchId ?? "", session?.claims.subject ?? "", epoch];
+  if (!session) return null;
+  return <div className="cp4-screen recipe-screen"><p>Gian hàng: {session.tenantName ?? session.claims.tenantId}</p><RecipeWorkspace key={epoch} scope={key} /></div>;
+}
+function RecipeWorkspace({ scope }: { scope: (string | number)[] }) {
+  const [productId, setProductId] = useState(""); const [variantId, setVariantId] = useState(""); const [toppingId, setToppingId] = useState("");
+  const [search, setSearch] = useState(""); const [page, setPage] = useState(0);
+  const products = useQuery({ queryKey: [...scope, "products"], queryFn: ({ signal }) => api.products(signal), retry: false });
+  const materials = useQuery({ queryKey: [...scope, "materials"], queryFn: ({ signal }) => api.materials(signal), retry: false });
+  const graph = useQuery({ queryKey: [...scope, "owner", variantId], enabled: !!variantId, queryFn: ({ signal }) => api.owner({ ownerType: "PRODUCT_VARIANT", ownerId: variantId }, signal), retry: false });
+  const visible = (products.data ?? []).filter(row => !row.isTopping && row.status === "ACTIVE" && `${row.productName} ${row.productCode}`.toLocaleLowerCase("vi").includes(search.toLocaleLowerCase("vi")));
+  const selected = products.data?.find(row => row.id === productId);
+  const toppings = graph.data?.optionGroups.flatMap(group => group.options.filter(item => item.topping)) ?? [];
+  const target: api.Target = toppingId ? { ownerType: "OPTION_ITEM", ownerId: toppingId } : { ownerType: "PRODUCT_VARIANT", ownerId: variantId };
+  return <main><h1>Định lượng Size/Topping</h1><p>Công thức dùng chung trong gian hàng; dự toán không giữ hoặc ghi tồn kho.</p>
+    <label>Tìm món<input value={search} onChange={e => { setSearch(e.target.value); setPage(0); setProductId(""); setVariantId(""); setToppingId(""); }} /></label>
+    {products.isPending && <p role="status">Đang tải danh mục…</p>}{products.isError && <ReadError error={products.error} retry={() => void products.refetch()} busy={products.isFetching} />}
+    {products.data && <><label>Món<select value={productId} onChange={e => { setProductId(e.target.value); setVariantId(""); setToppingId(""); }}><option value="">Chọn món</option>{visible.slice(page * 20, (page + 1) * 20).map(row => <option key={row.id} value={row.id}>{row.productName} · {row.productCode}</option>)}</select></label><Pagination page={page} total={visible.length} last={(page + 1) * 20 >= visible.length} busy={false} change={next => { setPage(next); setProductId(""); setVariantId(""); setToppingId(""); }} />{!visible.length && <p>Chưa có món đang hoạt động phù hợp.</p>}</>}
+    {selected && <label>Size<select value={variantId} onChange={e => { setVariantId(e.target.value); setToppingId(""); }}><option value="">Chọn Size</option>{selected.variants.filter(row => row.isActive).map(row => <option key={row.id} value={row.id}>{row.sizeName} · {row.sizeCode}</option>)}</select></label>}
+    {graph.isFetching && <p role="status">Đang tải nhóm tùy chọn…</p>}{graph.isError && <ReadError error={graph.error} retry={() => void graph.refetch()} />}
+    {graph.data && <label>Công thức cần xem<select value={toppingId} onChange={e => setToppingId(e.target.value)}><option value="">Công thức nền của Size</option>{toppings.map(row => <option key={row.optionItemId} value={row.optionItemId}>Topping · {row.itemName}</option>)}</select></label>}
+    {materials.isError && <ReadError error={materials.error} retry={() => void materials.refetch()} />}
+    {target.ownerId && graph.data && materials.data && <RecipeDetail key={target.ownerType + target.ownerId} scope={scope} target={target} variantId={variantId} graph={graph.data} materials={materials.data} />}
+  </main>;
+}
+function RecipeDetail({ scope, target, variantId, graph, materials }: { scope: (string | number)[]; target: api.Target; variantId: string; graph: api.Owner; materials: api.Material[] }) {
+  const client = useQueryClient(); const action = useAction(); const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => { const update = () => setOnline(navigator.onLine); window.addEventListener("online", update); window.addEventListener("offline", update); return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); }; }, []); const attemptKey = JSON.stringify([...scope, target.ownerType, target.ownerId]);
+  const [unknown, setUnknown] = useState(!!pendingPublish(attemptKey)); const [checked, setChecked] = useState(false); const [ack, setAck] = useState(false);
+  const [editor, setEditor] = useState(false); const [historyOpen, setHistoryOpen] = useState(false); const [lines, setLines] = useState<LineDraft[]>([]); const [policies, setPolicies] = useState<Record<string, PolicyDraft>>({}); const [effective, setEffective] = useState(""); const [validation, setValidation] = useState(""); const [success, setSuccess] = useState("");
+  const [previewQuantity, setPreviewQuantity] = useState(""); const [previewAt, setPreviewAt] = useState(""); const [selectedOptions, setSelectedOptions] = useState<string[]>([]); const [previewInput, setPreviewInput] = useState<{ quantity: string; options: string[]; at?: string } | null>(null);
+  const owner = useQuery({ queryKey: [...scope, "target", target], queryFn: ({ signal }) => api.owner(target, signal), retry: false });
+  const current = useQuery({ queryKey: [...scope, "current", target], enabled: !!owner.data, queryFn: ({ signal }) => api.current(target, signal), retry: false, refetchOnMount: "always" });
+  const history = useQuery({ queryKey: [...scope, "history", target], enabled: !!owner.data, queryFn: ({ signal }) => api.history(target, signal), retry: false, refetchOnMount: "always" });
+  const preview = useQuery({ queryKey: [...scope, "preview", variantId, previewInput], enabled: !!previewInput, queryFn: ({ signal }) => {
+    if (!previewInput) throw new Error("Chưa chọn dự toán.");
+    return api.preview(variantId, previewInput.quantity, previewInput.options, previewInput.at, signal);
+  }, retry: false });
+  const labels = new Map(materials.map(row => [row.ingredientId, `${row.name} · ${row.ingredientCode}`]));
+  function updateLine(key: string, patch: Partial<LineDraft>) { setLines(rows => rows.map(row => row.key === key ? { ...row, ...patch } : row)); }
+  function newVersion() { setLines([blankLine()]); setPolicies({}); setEffective(""); setValidation(""); setSuccess(""); setEditor(true); }
+  function submit() {
+    setValidation(""); if (!owner.data || !navigator.onLine) return;
+    let body: api.Publish;
+    try { body = buildPublish(lines, policies, owner.data, materials, effective); } catch (error) { setValidation(error instanceof Error ? error.message : "Kiểm tra dữ liệu."); return; }
+    void action.run(async signal => {
+      beginPublish(attemptKey, body); setUnknown(true); setChecked(false); setAck(false);
+      try {
+        const result = await api.publish(target, body, signal); finishPublish(attemptKey); setUnknown(false); setEditor(false); setSuccess(`Đã công bố phiên bản${result.version}.`);
+        await client.invalidateQueries({ queryKey: scope });
+      } catch (error) { if (definiteRejection(error)) { finishPublish(attemptKey); setUnknown(false); } throw error; }
+    });
+  }
+  const blocked = action.busy || unknown || !online;
+  return <section aria-label="Công thức đã chọn"><h2>{target.ownerType === "OPTION_ITEM" ? "Công thức topping" : "Công thức Size"}</h2>
+    {!online && <p role="alert">Mất kết nối. Không gửi hoặc tự phát lại thao tác công bố; tải lại khi kết nối ổn định.</p>}
+    {(owner.isPending || (!!owner.data && current.isPending)) && <p role="status">Đang tải công thức…</p>}
+    {owner.isError && <ReadError error={owner.error} retry={() => void owner.refetch()} />}{current.isError && <ReadError error={current.error} retry={() => void current.refetch()} />}
+    {current.data === null && <p role="alert">Thiếu công thức hiệu lực. Bán hàng vẫn được phép; nguyên liệu chưa có công thức bị loại khỏi dự toán và được cảnh báo.</p>}
+    {current.data && <RecipeRead recipe={current.data} labels={labels} />}
+    <div className="cp4-actions"><button disabled={!owner.data || !current.isSuccess || !history.isSuccess || blocked} onClick={newVersion}>Tạo phiên bản mới</button><button data-dialog-return-focus disabled={action.busy || !history.data} onClick={() => setHistoryOpen(true)}>Xem lịch sử</button></div>
+    {history.isError && <ReadError error={history.error} retry={() => void history.refetch()} />}
+    {unknown && <div role="alert"><p>Chưa xác định kết quả công bố. Không tự gửi lại. Hãy đọc lịch sử máy chủ; một phiên bản giống nội dung chưa chứng minh là lần gửi này.</p><button disabled={action.busy || history.isFetching} onClick={() => { void history.refetch().then(result => { setChecked(result.isSuccess); setHistoryOpen(result.isSuccess); }); }}>Kiểm tra lịch sử máy chủ</button>{checked && <><label><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} />Tôi đã đối chiếu lịch sử; lần tiếp theo là thao tác tạo mới có chủ ý, có thể tạo thêm phiên bản.</label><button disabled={!ack || action.busy} onClick={() => { finishPublish(attemptKey); setUnknown(false); setChecked(false); setAck(false); }}>Cho phép thao tác mới</button></>}</div>}
+    {action.message && <p role="alert">{action.message}</p>}{validation && <p role="alert" id="recipe-validation">{validation}</p>}{success && <p role="status">{success}</p>}
+    {editor && owner.data && <form aria-label="Phiên bản công thức mới" onSubmit={e => { e.preventDefault(); submit(); }} aria-describedby={validation ? "recipe-validation" : undefined}><fieldset disabled={blocked}><legend>Phiên bản mới — nhập và xác nhận lại toàn bộ</legend><p>Không sao chép xác nhận tùy chọn từ phiên bản cũ. Công bố thành công không sửa lịch sử đơn hàng.</p><label>Hiệu lực từ (giờ Việt Nam; trống = thời điểm máy chủ)<input type="datetime-local" value={effective} onChange={e => setEffective(e.target.value)} /></label>
+      {lines.map((line, index) => <fieldset key={line.key}><legend>Nguyên liệu {index + 1}</legend><div className="recipe-row"><label>Nguyên liệu {index + 1}<select required value={line.ingredientId} onChange={e => updateLine(line.key, { ingredientId: e.target.value })}><option value="">Chọn RAW đang hoạt động</option>{materials.filter(item => item.kind === "RAW" && item.isActive).map(item => <option key={item.ingredientId} value={item.ingredientId}>{labels.get(item.ingredientId)} · đơn vị kho {item.baseUnit}</option>)}</select></label><label>Định lượng {index + 1}<input required inputMode="decimal" value={line.quantity} onChange={e => updateLine(line.key, { quantity: e.target.value })} /></label><label>Đơn vị {index + 1}<input required maxLength={30} value={line.unit} onChange={e => updateLine(line.key, { unit: e.target.value })} /></label><label>Hao hụt % {index + 1}<input required inputMode="decimal" value={line.wastePct} onChange={e => updateLine(line.key, { wastePct: e.target.value })} /></label><label>Hệ số tùy chỉnh {index + 1}<input inputMode="decimal" value={line.customFactor} onChange={e => updateLine(line.key, { customFactor: e.target.value })} /></label></div><p>Hệ số: số đơn vị công thức trong1 đơn vị kho; trống dùng quy đổi chuẩn của máy chủ.</p><button type="button" onClick={() => setLines(rows => rows.filter(row => row.key !== line.key))}>Xóa nguyên liệu {index + 1}</button></fieldset>)}
+      <button type="button" onClick={() => setLines(rows => [...rows, blankLine()])}>Thêm nguyên liệu</button><OptionPolicies owner={owner.data} lines={lines} labels={labels} value={policies} change={setPolicies} /><div className="cp4-actions"><button className="primary" type="submit">Công bố phiên bản</button><button type="button" onClick={() => setEditor(false)}>Hủy bản nhập</button></div></fieldset></form>}
+    <section aria-label="Dự toán tiêu hao"><h3>Dự toán Size và tùy chọn đã chọn</h3><p>Chỉ đọc; không giữ tồn kho. Không tự chọn tùy chọn bắt buộc.</p><form onSubmit={e => { e.preventDefault(); try { setValidation(""); setPreviewInput({ quantity: api.previewQuantity(previewQuantity), options: [...selectedOptions], at: effectiveAt(previewAt) }); } catch (error) { setValidation(error instanceof Error ? error.message : "Kiểm tra dự toán."); } }}><fieldset disabled={action.busy}><label>Số lượng bán<input required inputMode="decimal" value={previewQuantity} onChange={e => { setPreviewQuantity(e.target.value); setPreviewInput(null); }} /></label><label>Thời điểm dự toán (giờ Việt Nam)<input type="datetime-local" value={previewAt} onChange={e => { setPreviewAt(e.target.value); setPreviewInput(null); }} /></label>{graph.optionGroups.map(group => <fieldset key={group.optionGroupId}><legend>{group.groupName} · chọn {group.minSelect}–{group.maxSelect}{group.required ? " · bắt buộc" : ""}</legend>{group.options.map(item => <label key={item.optionItemId}><input type="checkbox" checked={selectedOptions.includes(item.optionItemId)} onChange={e => { setSelectedOptions(ids => e.target.checked ? [...ids, item.optionItemId] : ids.filter(id => id !== item.optionItemId)); setPreviewInput(null); }} />{item.itemName}{item.topping ? " · topping" : ""}</label>)}</fieldset>)}<button disabled={preview.isFetching}>Xem dự toán</button></fieldset></form>
+      {preview.isFetching && <p role="status">Đang tính dự toán…</p>}{preview.isError && <ReadError error={preview.error instanceof ApiError ? preview.error : new Error("Dữ liệu dự toán không hợp lệ.")} retry={() => void preview.refetch()} />}{preview.data && <div aria-live="polite"><p>Máy chủ tính tại {date(preview.data.at)}</p>{preview.data.warnings.map((warning, i) => <p role="alert" key={i}>{warning.message} · {warning.ownerId}</p>)}{!preview.data.deductions.length && <p>Không có lượng tiêu hao có thể tính từ công thức hiệu lực.</p>}<ul>{preview.data.deductions.map(row => <li key={row.ingredientId}>{labels.get(row.ingredientId) ?? row.ingredientId}: {row.totalStockDeduction} {row.stockUnit}</li>)}</ul><p>Phiên bản đã dùng: {preview.data.recipes.map(row => `${row.ownerType} v${row.version}`).join(", ") || "Chưa có"}</p></div>}
+    </section>
+    {historyOpen && <Dialog title="Lịch sử công thức — chỉ đọc" busy={action.busy} onClose={() => setHistoryOpen(false)}>{history.data?.length ? history.data.map(recipe => <RecipeRead key={recipe.recipeId} recipe={recipe} labels={labels} />) : <p>Chưa có phiên bản.</p>}</Dialog>}
+  </section>;
+}
+function date(value: string) { return new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "medium", timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(value)); }
+function RecipeRead({ recipe, labels }: { recipe: api.Recipe; labels: Map<string, string> }) {
+  return <article className="recipe-version"><h3>Phiên bản {recipe.version} · {recipe.status}</h3><p>Hiệu lực {date(recipe.effectiveFrom)} · {recipe.recipeId}</p><ul>{recipe.lines.map(row => <li key={row.ingredientId}>{labels.get(row.ingredientId) ?? row.ingredientId}: {row.quantity} {row.unit} · hao hụt {row.wastePct}% · quy đổi {row.conversionFactor} ({row.stockUnit})</li>)}</ul>{recipe.optionPolicies.map(policy => <details key={policy.optionGroupId}><summary>Nhóm {policy.optionGroupId}: {policy.impact === "DISPLAY_ONLY" ? "Chỉ hiển thị" : "Thay định lượng"}</summary>{policy.options.map(option => <p key={option.optionItemId}>{option.optionItemId}: {option.action === "NO_CHANGE" ? "Không đổi" : option.replacements.map(row => `${labels.get(row.ingredientId) ?? row.ingredientId}: ${row.quantity} ${row.unit}`).join("; ")}</p>)}</details>)}</article>;
+}

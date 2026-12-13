@@ -21,7 +21,7 @@ const NAV_ITEMS = [
 export function AdminLayout() {
   const session = useSession();
   const location = useLocation();
-  const inventory = ["/admin/ingredients", "/admin/stock"].includes(location.pathname);
+  const inventory = ["/admin/ingredients", "/admin/stock", "/admin/recipes"].includes(location.pathname);
   const [open, setOpen] = useState(false);
   const { logout, pending: loggingOut } = useLogout("/login");
   const role = session?.claims.role;
