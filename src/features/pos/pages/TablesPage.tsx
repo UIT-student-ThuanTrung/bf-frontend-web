@@ -253,6 +253,7 @@ function Tables() {
       {activeTable && (
         <OrderModal
           table={activeTable}
+          tables={allTables.map(toPosTable)}
           onClose={() => setActiveTable(null)}
           onTableUpdate={handleTableUpdate}
         />

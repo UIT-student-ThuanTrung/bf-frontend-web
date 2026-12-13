@@ -7,12 +7,13 @@ import { Dialog } from "@/shared/ui/Dialog";
 import { ReadError } from "@/shared/ui/ReadFeedback";
 import { formatVnd } from "@/shared/lib/format";
 import { TakeawayContact } from "./TakeawayContact";
+import { TableTransfer } from "./TableTransfer";
 import { Checkout } from "./VietQrCheckoutModal";
 import { activeQr, commit, menu, orderDrawers, readTicket, unresolved, type Command, type Ticket } from "../api/tickets";
 import type { PosTable } from "../types";
 import "./ticket.css";
 
-export function OrderModal({ table, onClose, onTableUpdate }: { table: PosTable | {
+export function OrderModal({ table, tables = [], onClose, onTableUpdate }: { tables?: PosTable[]; table: PosTable | {
   id: null; name: string; area: string; orderId?: string; status: "AVAILABLE" | "OCCUPIED"; locked: false;
 }; onClose: () => void; onTableUpdate: () => void }) {
   const role = getSessionSnapshot()?.claims.role;
@@ -54,7 +55,10 @@ export function OrderModal({ table, onClose, onTableUpdate }: { table: PosTable 
       await commit(command, signal);
       if (signal.aborted) return;
       hold(undefined);
-      if (command.kind === "discard") { onTableUpdate(); onClose(); return; }
+      if (command.kind === "discard" || command.kind === "move-table" || command.kind === "move-items" ||
+          command.kind === "merge" || command.kind === "split") {
+        onTableUpdate(); onClose(); return;
+      }
       if (command.kind === "create") opened(command.orderId);
       else await refetch();
       onTableUpdate();
@@ -101,6 +105,10 @@ export function OrderModal({ table, onClose, onTableUpdate }: { table: PosTable 
               <button disabled={disabled} onClick={refresh}>Cập nhật đơn</button>
               {cashier && order.orderType === "TAKEAWAY" &&
                 <TakeawayContact key={"contact-" + order.version} order={order} disabled={disabled} lock={setBusy} refresh={refresh} />}
+              {!substitute && order.tableId && order.holdsTable && !order.paidTotal && !activeQr(order.orderId) &&
+                ["DRAFT","PENDING"].includes(order.status) &&
+                <TableTransfer key={"transfer-" + order.version} tables={tables} order={order}
+                  waiter={waiter} disabled={disabled} submit={send} />}
               {!substitute && <Lines waiter={waiter} key={"lines-" + order.version} order={order} disabled={disabled} submit={send} />}
               {!waiter && !!order.items.length && <Checkout substitute={substitute} key={order.version} order={order} disabled={disabled} submit={send} refresh={refresh} />}
             </>}
