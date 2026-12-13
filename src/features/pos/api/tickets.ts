@@ -1,0 +1,163 @@
+import { z } from "zod";
+import { apiClient, ApiError } from "@/shared/api/client";
+import type { components } from "@/shared/api/generated/schema";
+import { getSessionSnapshot, registerSessionCleanup } from "@/shared/auth/session";
+import { branchShifts, counter } from "./shift";
+import { registers } from "./register";
+
+type Schema = components["schemas"];
+const uuid = z.string().uuid();
+const optional = z.string().nullish().transform(s => s ?? undefined);
+const money = z.number().int().nonnegative();
+const payment = z.object({
+  paymentId: uuid, paymentMethod: z.enum(["CARD", "CASH", "OTHER", "VIETQR"]),
+  status: z.enum(["PENDING", "FAILED", "COMPLETED"]), amount: money, transactionReference: optional,
+}) satisfies z.ZodType<Schema["Order_Payment"]>;
+const line = z.object({
+  orderItemId: uuid, quantity: z.number().int().positive(), note: optional,
+  status: z.enum(["DRAFT", "QUEUED", "IN_PROGRESS", "DONE", "SERVED", "CANCELLED"]),
+  quote: z.object({ variantId: uuid, productName: optional, variantName: optional, unitPriceSnapshot: money,
+    options: z.array(z.object({ optionItemId: uuid, optionName: optional, priceDeltaSnapshot: z.number().int() })) }),
+}) satisfies z.ZodType<Schema["Order_Item"]>;
+const ticket = z.object({
+  orderId: uuid, tenantId: uuid, branchId: uuid, tableId: uuid, shiftId: uuid, version: z.number().int(),
+  holdsTable: z.boolean(), status: z.enum(["DRAFT","PENDING","PAID","PARTIALLY_REFUNDED","REFUNDED","CANCELLED"]),
+  finalPayable: money, paidTotal: money, balanceDue: money, items: line.array(), payments: payment.array(),
+}) satisfies z.ZodType<Schema["Order_View"]>;
+const session = z.object({ orderId: uuid, amount: money.positive(), reference: z.string().min(1),
+  status: z.enum(["PENDING","PAID","CANCELED","EXPIRED","REVIEW"]), expiresAt: z.string().datetime({ offset: true }), qrCode: optional,
+}) satisfies z.ZodType<Schema["Order_VietQrSessionResponse"]>;
+const receipt = z.object({ orderId: uuid, printContent: z.string().min(1), isReprint: z.boolean(), printJobId: optional,
+}) satisfies z.ZodType<Schema["Order_PrintReceiptResponse"]>;
+export type Ticket = z.infer<typeof ticket>;
+export type QrSession = z.infer<typeof session>;
+export type Sale = { tableId: string; orderId: string; shiftId: string };
+export type Command = Sale & { key: string; version: number } & (
+  | { kind: "discard" }
+  | { kind: "create"; body: Schema["Order_Create"] }
+  | { kind: "items"; body: Schema["Order_ItemInput"] }
+  | { kind: "send-to-kitchen"; body: Schema["Order_Send"] }
+  | { kind: "pay"; body: Schema["Order_PaymentInput"] }
+  | { kind: "vietqr"; amount: number }
+);
+const prefix = "/api/v1/orders";
+function scope() {
+  const c = getSessionSnapshot()?.claims;
+  if (!c?.branchId || c.profile !== "tenant" || !["CASHIER","WAITER","MANAGER","OWNER"].includes(c.role)) throw new ApiError("Cần phiên thu ngân đúng chi nhánh.", 403);
+  return c;
+}
+function path(orderId: string) { scope(); return prefix + "/" + uuid.parse(orderId); }
+const choice = z.object({ shiftId: uuid, label: z.string().min(1) }) satisfies z.ZodType<Schema["Cashflow_OrderCounterChoice"]>;
+export async function orderDrawers(signal: AbortSignal, orderId?: string) {
+  const { role } = scope();
+  if (role === "WAITER") return choice.array().parse(await apiClient("/api/v1/cashbook/order-counters", { signal }));
+  if (role === "CASHIER") return [await openDrawer(signal)];
+  if (!orderId) throw new ApiError("Chỉ xử lý thay đơn tồn của quầy bị thu hồi.", 403);
+  const [{ all, current }, shifts] = await Promise.all([registers(signal), branchShifts(signal)]);
+  if (!current) throw new ApiError("Chọn POS đang hoạt động để xử lý thay.", 403);
+  const order = ticket.parse(await apiClient(path(orderId), { signal }));
+  const shift = shifts.find(s => s.shiftId === order.shiftId && s.status === "OPEN" &&
+    all.some(d => d.deviceId === s.deviceId && d.status === "REVOKED"));
+  if (!shift || order.orderId !== orderId || order.balanceDue <= 0)
+    throw new ApiError("Chỉ thu thay đơn còn nợ của quầy đã thu hồi.", 403);
+  return [{ shiftId: shift.shiftId, label: shift.label }];
+}
+async function openDrawer(signal: AbortSignal) {
+  const { current } = await registers(signal);
+  if (!current) throw new ApiError("Chọn quầy trước khi bán hàng.", 409);
+  const state = await counter(current.deviceId, signal);
+  if (!state.shiftId || state.status !== "OPEN") throw new ApiError("Cần ca đang mở tại quầy.", 409);
+  return { label: current.label, shiftId: state.shiftId };
+}
+function checked(data: unknown, sale: Sale, discarded = false) {
+  const value = ticket.parse(data);
+  const c = scope();
+  if (value.orderId !== sale.orderId || value.branchId !== c.branchId || value.tenantId !== c.tenantId ||
+    value.tableId !== sale.tableId || value.shiftId !== sale.shiftId || (discarded ? value.holdsTable || value.status !== "CANCELLED" : !value.holdsTable))
+    throw new ApiError("Đơn không thuộc bàn và ca hiện tại. Vui lòng kiểm tra quầy gốc.", 409);
+  if (value.status === "PAID" && (value.balanceDue !== 0 || value.finalPayable !== value.paidTotal))
+    throw new ApiError("Cần kiểm tra lại số tiền trên đơn.", 502);
+  return value;
+}
+export async function readTicket(sale: Sale, signal: AbortSignal) {
+  const order = checked(await apiClient(path(sale.orderId), { signal }), sale);
+  if (!signal.aborted && order.status === "PAID") codes.delete(order.orderId);
+  return order;
+}
+const pending = new Map<string, Command>();
+const codes = new Map<string, QrSession>();
+registerSessionCleanup(() => { pending.clear(); codes.clear(); });
+export function unresolved(tableId: string) { return pending.get(tableId); }
+export function activeQr(orderId: string) { return codes.get(orderId); }
+export async function menu(signal: AbortSignal) {
+  const c = scope();
+  const variant = z.object({ id: uuid, sizeName: z.string(), basePrice: money, isActive: z.boolean() });
+  const product = z.object({ id: uuid, tenantId: uuid, productName: z.string(), status: z.enum(["ACTIVE","INACTIVE","OUT_OF_STOCK"]),
+    variants: variant.array(), isTopping: z.boolean() }) satisfies z.ZodType<Schema["Catalog_ProductResponse"]>;
+  const products = product.array().parse(await apiClient("/api/v1/products", { signal, params: { isTopping: false } }));
+  if (products.some(p => p.tenantId !== c.tenantId)) throw new ApiError("Thực đơn không thuộc gian hàng.", 403);
+  return products.filter(p => !p.isTopping);
+}
+export async function commit(command: Command, signal: AbortSignal) {
+  const { role } = scope();
+  if ((role === "WAITER" && ["pay","vietqr","discard"].includes(command.kind)) ||
+      ((role === "OWNER" || role === "MANAGER") && (command.kind !== "pay" || !command.body.substituteReason?.trim())))
+    throw new ApiError("Không đủ quyền hoặc thiếu lý do xử lý thay.", 403);
+  const { tableId, orderId, key, version, kind } = command;
+  if (pending.has(tableId) && pending.get(tableId) !== command) throw new ApiError("Còn yêu cầu chưa rõ kết quả.", 409);
+  pending.set(tableId, command);
+  try {
+    const data = await apiClient(kind === "create" ? prefix : path(orderId) + "/" + kind, {
+      method: "POST", signal, idempotencyKey: key,
+      headers: kind === "create" || kind === "vietqr" ? {} : { "If-Match": '"' + version + '"' },
+      body: kind === "vietqr" || kind === "discard" ? undefined : command.body,
+    });
+    if (kind === "vietqr") {
+      const qr = session.parse(data);
+      if (qr.orderId !== orderId || qr.amount !== command.amount) throw new ApiError("Mã thanh toán không khớp đơn.", 502);
+      codes.set(orderId, qr);
+    } else {
+      const result = z.object({ order: ticket, operationId: uuid.nullish() }).parse(data);
+      checked(result.order, command, kind === "discard");
+    }
+    pending.delete(tableId);
+  } catch (error) {
+    if (error instanceof ApiError && [400,403,404,409,412,422,428].includes(error.status) && pending.get(tableId) === command)
+      pending.delete(tableId);
+    throw error;
+  }
+}
+export async function qrStatus(qr: QrSession, signal: AbortSignal, cancel = false) {
+  const result = session.parse(await apiClient(path(qr.orderId) + "/vietqr/" + encodeURIComponent(qr.reference), { method: cancel ? "DELETE" : "GET", signal }));
+  if (result.orderId !== qr.orderId || result.reference !== qr.reference || result.amount !== qr.amount) throw new ApiError("Sai phiên VietQR.", 502);
+  if (cancel && ["CANCELED","EXPIRED"].includes(result.status)) codes.delete(qr.orderId);
+  return result;
+}
+export async function printReceipt(order: Ticket, reprint: boolean, signal: AbortSignal) {
+  if (scope().role !== "CASHIER" || order.status !== "PAID" || order.balanceDue !== 0) throw new ApiError("Đơn chưa tất toán.", 409);
+  const body = { reprint, dispatchToPrintHub: true } satisfies Schema["Order_PrintReceiptRequest"];
+  const result = receipt.parse(await apiClient(path(order.orderId) + "/print/receipt", { method: "POST", body, signal }));
+  if (result.orderId !== order.orderId || result.isReprint !== reprint) throw new ApiError("Kiểm tra lại biên nhận.", 502);
+  return result;
+}
+
+export async function reviewCredit(order: Ticket, reference: string, signal: AbortSignal, reason?: string, transactionId?: string) {
+  if (!["OWNER","MANAGER"].includes(scope().role) || !/^[A-Za-z0-9_-]+$/.test(reference))
+    throw new ApiError("Kiểm tra mã tham chiếu và quyền đối soát.", 403);
+  const base = path(order.orderId) + "/vietqr/" + reference;
+  const qr = session.parse(await apiClient(base, { signal }));
+  if (qr.orderId !== order.orderId || qr.reference !== reference || qr.status !== "REVIEW" || qr.amount !== order.balanceDue)
+    throw new ApiError("Phiên không khớp số dư hoặc không chờ đối soát.", 409);
+  const rows = z.object({ transactionId: z.string().min(1), amount: money, status: z.string() }).array()
+    .parse(await apiClient(base + "/receipts", { signal }));
+  const row = rows[0];
+  if (rows.length !== 1 || !row || row.amount !== qr.amount || row.status !== "REVIEW_COUNTER_REVOKED")
+    throw new ApiError("Cần đúng một báo có đang chờ khớp số tiền.", 409);
+  if (reason !== undefined) {
+    const body = { reason: reason.trim() } satisfies Schema["Order_VietQrReconcileRequest"];
+    if (row.transactionId !== transactionId) throw new ApiError("Báo có đã thay đổi.", 409);
+    if (!body.reason || body.reason.length > 255) throw new ApiError("Nhập lý do đối soát.", 400);
+    await apiClient(base + "/reconcile", { method: "POST", signal, body });
+  }
+  return row;
+}

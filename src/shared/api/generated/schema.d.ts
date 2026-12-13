@@ -2381,6 +2381,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders/{orderId}/vietqr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Order_create_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{orderId}/vietqr/{reference}/reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Order_reconcile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{orderId}/print/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Order_printReceipt"];
+        put?: never;
+        post: operations["Order_enqueueReceiptPrint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{orderId}/vietqr/{reference}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Order_get_1"];
+        put?: never;
+        post?: never;
+        delete: operations["Order_cancel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{orderId}/vietqr/{reference}/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Order_receipts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5372,6 +5452,8 @@ export interface components {
             /** Format: uuid */
             optionItemId?: string;
             priceDeltaSnapshot?: number;
+            optionName?: string;
+            optionGroupName?: string;
         };
         Order_OrderDiscount: {
             /** @enum {string} */
@@ -5423,6 +5505,12 @@ export interface components {
             /** Format: date-time */
             verifiedAt?: string;
             options?: components["schemas"]["Order_Option"][];
+            /** Format: uuid */
+            productId?: string;
+            /** Format: uuid */
+            categoryId?: string;
+            productName?: string;
+            variantName?: string;
         };
         Order_RecipeReferenceSet: {
             recipes?: components["schemas"]["Order_Reference"][];
@@ -5547,6 +5635,7 @@ export interface components {
         Order_PaymentInput: {
             paymentMethod: string;
             amount: number;
+            /** @description Required nonblank external transaction ID for CARD and OTHER (up to 128 characters). */
             transactionReference?: string;
             substituteReason?: string;
         };
@@ -5609,6 +5698,11 @@ export interface components {
             printedAt?: string;
             printContent?: string;
             escPosBase64?: string;
+            paperWidth?: string;
+            openCashDrawer?: boolean;
+            htmlContent?: string;
+            /** Format: uuid */
+            printJobId?: string;
         };
         Order_ApiResponseOperation: {
             success?: boolean;
@@ -6224,6 +6318,66 @@ export interface components {
             shiftId?: string;
             openingCash?: string;
             openingNote?: string;
+        };
+        Order_ApiResponseListVietQrReceiptResponse: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Order_VietQrReceiptResponse"][];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Order_ApiResponseVietQrSessionResponse: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Order_VietQrSessionResponse"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Order_PrintReceiptRequest: {
+            paperWidth?: string;
+            reprint?: boolean;
+            reprintReason?: string;
+            /** Format: uuid */
+            printerId?: string;
+            tableName?: string;
+            cashierName?: string;
+            cashReceived?: number;
+            dispatchToPrintHub?: boolean;
+            storeName?: string;
+            storeAddress?: string;
+            storePhone?: string;
+        };
+        Order_VietQrReceiptResponse: {
+            transactionId?: string;
+            /** Format: int64 */
+            amount?: number;
+            /** Format: date-time */
+            occurredAt?: string;
+            status?: string;
+        };
+        Order_VietQrReconcileRequest: {
+            reason: string;
+        };
+        Order_VietQrSessionResponse: {
+            /** Format: uuid */
+            orderId?: string;
+            reference?: string;
+            /** Format: int64 */
+            amount?: number;
+            status?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            qrCode?: string;
         };
     };
     responses: never;
@@ -13363,6 +13517,177 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+        };
+    };
+    Order_create_1: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseVietQrSessionResponse"];
+                };
+            };
+        };
+    };
+    Order_reconcile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+                reference: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Order_VietQrReconcileRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseListVietQrReceiptResponse"];
+                };
+            };
+        };
+    };
+    Order_printReceipt: {
+        parameters: {
+            query?: {
+                reprint?: boolean;
+                paperWidth?: string;
+            };
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponsePrintReceiptResponse"];
+                };
+            };
+        };
+    };
+    Order_enqueueReceiptPrint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Order_PrintReceiptRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponsePrintReceiptResponse"];
+                };
+            };
+        };
+    };
+    Order_get_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+                reference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseVietQrSessionResponse"];
+                };
+            };
+        };
+    };
+    Order_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+                reference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseVietQrSessionResponse"];
+                };
+            };
+        };
+    };
+    Order_receipts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+                reference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseListVietQrReceiptResponse"];
                 };
             };
         };

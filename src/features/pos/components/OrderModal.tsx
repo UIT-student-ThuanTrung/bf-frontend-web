@@ -1,344 +1,159 @@
-import { useState } from "react";
-import { X, Printer, ArrowRightLeft, Merge, Split, Trash2, CheckCircle, CreditCard, Banknote, QrCode } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router";
+import { ApiError, errorMessage } from "@/shared/api/client";
+import { getSessionEpoch, getSessionSignal, getSessionSnapshot } from "@/shared/auth/session";
+import { Dialog } from "@/shared/ui/Dialog";
+import { ReadError } from "@/shared/ui/ReadFeedback";
 import { formatVnd } from "@/shared/lib/format";
-import type { PosTable } from "@/features/pos/types";
+import { Checkout } from "./VietQrCheckoutModal";
+import { activeQr, commit, menu, orderDrawers, readTicket, unresolved, type Command, type Ticket } from "../api/tickets";
+import type { PosTable } from "../types";
+import "./ticket.css";
 
-export interface OrderItem {
-  id: string;
-  name: string;
-  quantity: number;
-  price: number;
-  note?: string;
-  status: "QUEUED" | "COOKING" | "DONE" | "CANCELLED";
-}
-
-interface OrderModalProps {
-  table: PosTable;
-  onClose: () => void;
-  onTableUpdate: (tableId: string, updates: Partial<PosTable>) => void;
-}
-
-export function OrderModal({ table, onClose, onTableUpdate }: OrderModalProps) {
-  const [items, setItems] = useState<OrderItem[]>([
-    { id: "i1", name: "Cà phê Sữa Đá", quantity: 2, price: 35000, note: "Ít ngọt", status: "COOKING" },
-    { id: "i2", name: "Trà Đào Cam Sả", quantity: 1, price: 45000, status: "QUEUED" },
-    { id: "i3", name: "Bánh Croissant", quantity: 1, price: 30000, status: "DONE" },
-  ]);
-
-  const [discountPercent, setDiscountPercent] = useState<number>(0);
-  const [includeServiceFee, setIncludeServiceFee] = useState<boolean>(false);
-  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "TRANSFER" | "CARD">("CASH");
-  const [cashTendered, setCashTendered] = useState<number>(200000);
-  const [notification, setNotification] = useState<string | null>(null);
-
-  // Calculations
-  const activeItems = items.filter((i) => i.status !== "CANCELLED");
-  const subtotal = activeItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const discountAmount = Math.round((subtotal * discountPercent) / 100);
-  const serviceFeeAmount = includeServiceFee ? Math.round((subtotal - discountAmount) * 0.05) : 0;
-  const vatAmount = Math.round((subtotal - discountAmount + serviceFeeAmount) * 0.08);
-  const grandTotal = subtotal - discountAmount + serviceFeeAmount + vatAmount;
-  const changeDue = Math.max(0, cashTendered - grandTotal);
-
-  const handleCancelItem = (itemId: string) => {
-    const reason = prompt("Lý do hủy món (US-29):", "Khách đổi ý");
-    if (!reason) return;
-    setItems((prev) =>
-      prev.map((i) => (i.id === itemId ? { ...i, status: "CANCELLED" as const, note: `HỦY: ${reason}` } : i)),
-    );
-    setNotification("Đã hủy món và gửi thông báo tới Bếp/KDS");
-  };
-
-  const handleMoveTable = () => {
-    const newTable = prompt("Nhập số bàn chuyển đến (US-28):", "Bàn 02");
-    if (newTable) {
-      setNotification(`Đã chuyển order từ ${table.name} sang ${newTable}`);
-      onTableUpdate(table.id, { status: "AVAILABLE", totalAmount: 0, guestCount: 0 });
-      setTimeout(onClose, 1000);
-    }
-  };
-
-  const handleMergeOrder = () => {
-    const mergeWith = prompt("Nhập số bàn cần gộp vào đây (US-28):", "Bàn 04");
-    if (mergeWith) {
-      setNotification(`Đã gộp order của ${mergeWith} vào ${table.name}`);
-    }
-  };
-
-  const handleSplitOrder = () => {
-    prompt("Chọn món cần tách sang hóa đơn mới (US-28):", "1x Cà phê Sữa Đá");
-    setNotification("Đã tách hóa đơn thành công!");
-  };
-
-  const handlePrint = (type: "PRE_BILL" | "RECEIPT") => {
-    const title = type === "PRE_BILL" ? "PHIẾU TẠM TÍNH" : "HÓA ĐƠN THANH TOÁN";
-    alert(`[MÁY IN NHIỆT ESC/POS] Đang in ${title} cho ${table.name}...\nTổng tiền: ${formatVnd(grandTotal)}`);
-  };
-
-  const handleCompletePayment = () => {
-    alert(`Thanh toán thành công ${formatVnd(grandTotal)} qua ${paymentMethod}! Bàn ${table.name} đã được trả.`);
-    onTableUpdate(table.id, { status: "AVAILABLE", totalAmount: 0, guestCount: 0 });
-    onClose();
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-        {/* Header */}
-        <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-xl font-extrabold">{table.name}</h2>
-              <span className="text-xs px-2 py-0.5 rounded font-semibold bg-emerald-500 text-slate-950">
-                Đang phục vụ
-              </span>
-            </div>
-            <p className="text-xs text-slate-400 mt-0.5">Khu vực: {table.area} • Mã đơn: #ORD-0891</p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {notification && (
-          <div className="bg-emerald-50 border-b border-emerald-200 px-4 py-2 text-xs font-semibold text-emerald-800 flex items-center gap-2">
-            <CheckCircle className="w-4 h-4 text-emerald-600" />
-            {notification}
-          </div>
-        )}
-
-        {/* Content Body */}
-        <div className="flex-1 overflow-y-auto p-6 grid grid-cols-1 md:grid-cols-5 gap-6">
-          {/* Items & Table Actions (3 cols) */}
-          <div className="md:col-span-3 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-slate-800 text-sm">Danh sách món gọi</h3>
-              {/* Operations: Move / Merge / Split */}
-              <div className="flex gap-1.5 text-xs">
-                <button
-                  type="button"
-                  onClick={handleMoveTable}
-                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 flex items-center gap-1 font-semibold text-slate-700"
-                >
-                  <ArrowRightLeft className="w-3.5 h-3.5" /> Chuyển
-                </button>
-                <button
-                  type="button"
-                  onClick={handleMergeOrder}
-                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 flex items-center gap-1 font-semibold text-slate-700"
-                >
-                  <Merge className="w-3.5 h-3.5" /> Gộp
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSplitOrder}
-                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 flex items-center gap-1 font-semibold text-slate-700"
-                >
-                  <Split className="w-3.5 h-3.5" /> Tách
-                </button>
-              </div>
-            </div>
-
-            {/* Items Table */}
-            <div className="border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100">
-              {items.map((item) => {
-                const isCancelled = item.status === "CANCELLED";
-                return (
-                  <div
-                    key={item.id}
-                    className={`p-3 flex items-center justify-between text-sm ${
-                      isCancelled ? "bg-rose-50/50 opacity-50 line-through" : "hover:bg-slate-50"
-                    }`}
-                  >
-                    <div>
-                      <div className="font-bold text-slate-900 flex items-center gap-2">
-                        <span>{item.name}</span>
-                        <span className="text-xs px-1.5 py-0.5 rounded font-medium bg-slate-100 text-slate-600">
-                          {item.status}
-                        </span>
-                      </div>
-                      {item.note && <p className="text-xs text-rose-500 font-medium mt-0.5">{item.note}</p>}
-                    </div>
-
-                    <div className="flex items-center gap-4">
-                      <div className="text-right">
-                        <span className="font-bold text-slate-800">
-                          {item.quantity} x {formatVnd(item.price)}
-                        </span>
-                        <div className="text-xs font-semibold text-emerald-600">
-                          {formatVnd(item.quantity * item.price)}
-                        </div>
-                      </div>
-                      {!isCancelled && (
-                        <button
-                          type="button"
-                          onClick={() => handleCancelItem(item.id)}
-                          className="p-1.5 text-slate-400 hover:text-rose-600 rounded transition-colors"
-                          title="Hủy món (US-29)"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Quick Print actions */}
-            <div className="flex gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => handlePrint("PRE_BILL")}
-                className="flex-1 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 font-bold text-xs flex items-center justify-center gap-1.5 text-slate-700"
-              >
-                <Printer className="w-4 h-4" /> In tạm tính
-              </button>
-              <button
-                type="button"
-                onClick={() => handlePrint("RECEIPT")}
-                className="flex-1 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 font-bold text-xs flex items-center justify-center gap-1.5 text-slate-700"
-              >
-                <Printer className="w-4 h-4" /> In hóa đơn
-              </button>
-            </div>
-          </div>
-
-          {/* Payment & Breakdown (2 cols) */}
-          <div className="md:col-span-2 bg-slate-50 p-4 rounded-xl border border-slate-200 flex flex-col justify-between space-y-4">
-            <div>
-              <h3 className="font-bold text-slate-800 text-sm mb-3">Thanh toán & Chiết khấu</h3>
-
-              {/* Discounts & Fee */}
-              <div className="space-y-2 mb-4 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-600 font-medium">Giảm giá (%)</span>
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    value={discountPercent}
-                    onChange={(e) => setDiscountPercent(Number(e.target.value))}
-                    className="w-16 px-2 py-1 rounded border border-slate-300 text-right font-bold"
-                  />
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <label htmlFor="service-fee" className="text-slate-600 font-medium cursor-pointer">
-                    Phí phục vụ (5%)
-                  </label>
-                  <input
-                    id="service-fee"
-                    type="checkbox"
-                    checked={includeServiceFee}
-                    onChange={(e) => setIncludeServiceFee(e.target.checked)}
-                    className="w-4 h-4 rounded text-emerald-600"
-                  />
-                </div>
-              </div>
-
-              {/* Payment Methods */}
-              <div className="mb-4">
-                <span className="text-xs font-medium text-slate-600 block mb-1.5">Hình thức</span>
-                <div className="grid grid-cols-3 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod("CASH")}
-                    className={`p-2 rounded-lg border text-xs font-bold flex flex-col items-center gap-1 transition-all ${
-                      paymentMethod === "CASH"
-                        ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
-                        : "bg-white text-slate-700 border-slate-300 hover:bg-slate-100"
-                    }`}
-                  >
-                    <Banknote className="w-4 h-4" /> Tiền mặt
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod("TRANSFER")}
-                    className={`p-2 rounded-lg border text-xs font-bold flex flex-col items-center gap-1 transition-all ${
-                      paymentMethod === "TRANSFER"
-                        ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
-                        : "bg-white text-slate-700 border-slate-300 hover:bg-slate-100"
-                    }`}
-                  >
-                    <QrCode className="w-4 h-4" /> VietQR
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod("CARD")}
-                    className={`p-2 rounded-lg border text-xs font-bold flex flex-col items-center gap-1 transition-all ${
-                      paymentMethod === "CARD"
-                        ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
-                        : "bg-white text-slate-700 border-slate-300 hover:bg-slate-100"
-                    }`}
-                  >
-                    <CreditCard className="w-4 h-4" /> Thẻ
-                  </button>
-                </div>
-              </div>
-
-              {paymentMethod === "CASH" && (
-                <div className="p-2.5 bg-white rounded-lg border border-slate-200 text-xs space-y-1 mb-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-600">Khách đưa:</span>
-                    <input
-                      type="number"
-                      value={cashTendered}
-                      onChange={(e) => setCashTendered(Number(e.target.value))}
-                      className="w-24 px-2 py-0.5 rounded border border-slate-300 text-right font-bold"
-                    />
-                  </div>
-                  <div className="flex items-center justify-between font-bold text-emerald-700">
-                    <span>Tiền thối lại:</span>
-                    <span>{formatVnd(changeDue)}</span>
-                  </div>
-                </div>
-              )}
-
-              {/* Financial Breakdown */}
-              <div className="space-y-1.5 text-xs border-t border-slate-200 pt-3">
-                <div className="flex justify-between text-slate-600">
-                  <span>Tạm tính:</span>
-                  <span>{formatVnd(subtotal)}</span>
-                </div>
-                {discountAmount > 0 && (
-                  <div className="flex justify-between text-rose-600">
-                    <span>Giảm giá ({discountPercent}%):</span>
-                    <span>-{formatVnd(discountAmount)}</span>
-                  </div>
-                )}
-                {serviceFeeAmount > 0 && (
-                  <div className="flex justify-between text-slate-600">
-                    <span>Phí dịch vụ:</span>
-                    <span>{formatVnd(serviceFeeAmount)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between text-slate-600">
-                  <span>Thuế VAT (8%):</span>
-                  <span>{formatVnd(vatAmount)}</span>
-                </div>
-                <div className="flex justify-between text-sm font-extrabold text-slate-900 pt-2 border-t border-slate-200">
-                  <span>TỔNG CỘNG:</span>
-                  <span className="text-emerald-700">{formatVnd(grandTotal)}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Pay and Close */}
-            <button
-              type="button"
-              onClick={handleCompletePayment}
-              className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white rounded-xl font-bold text-sm shadow-md transition-all active:scale-[0.98]"
-            >
-              Thanh toán & Trả bàn
-            </button>
-          </div>
-        </div>
-      </div>
+export function OrderModal({ table, onClose, onTableUpdate }: { table: PosTable; onClose: () => void; onTableUpdate: () => void }) {
+  const role = getSessionSnapshot()?.claims.role;
+  const cashier = role === "CASHIER";
+  const waiter = role === "WAITER";
+  const substitute = role === "MANAGER" || role === "OWNER";
+  const [selected, select] = useState("");
+  const epoch = getSessionEpoch();
+  const drawer = useQuery({ queryKey: ["pos-drawer", epoch, table.id, table.orderId], enabled: cashier || waiter || substitute, queryFn: ({ signal }) => orderDrawers(signal, table.orderId), retry: false, staleTime: 0, gcTime: 0 });
+  const origin = waiter ? drawer.data?.find(d => d.shiftId === selected) : drawer.data?.[0];
+  const shift = origin?.shiftId;
+  const [orderId, opened] = useState(table.orderId ?? unresolved(table.id)?.orderId);
+  const [busy, setBusy] = useState(false);
+  const [retry, hold] = useState(() => unresolved(table.id));
+  const [online, setOnline] = useState(navigator.onLine);
+  const [notice, notify] = useState("");
+  const [problem, warn] = useState("");
+  const lock = useRef(false);
+  const { refetch, ...query } = useQuery({
+    queryKey: ["pos-ticket", epoch, table.id, orderId, shift], enabled: !!shift && !!orderId && retry?.kind !== "create",
+    retry: false, staleTime: 0, gcTime: 0, refetchOnWindowFocus: true,
+    queryFn: ({ signal }) => {
+      if (!orderId || !shift) throw new ApiError("Cần ca và mã đơn.", 409);
+      return readTicket({ tableId: table.id, orderId, shiftId: shift }, signal);
+    },
+  });
+  const refresh = useCallback(() => { void refetch(); }, [refetch]);
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener("online", update); window.addEventListener("offline", update);
+    return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); };
+  }, []);
+  const disabled = busy || !online || !shift || drawer.isFetching || drawer.isError || query.isFetching;
+  async function send(command: Command) {
+    if (lock.current || disabled || !navigator.onLine || command.shiftId !== shift) return;
+    lock.current = true; setBusy(true); warn(""); notify("");
+    const signal = getSessionSignal();
+    try {
+      await commit(command, signal);
+      if (signal.aborted) return;
+      hold(undefined);
+      if (command.kind === "discard") { onTableUpdate(); onClose(); return; }
+      if (command.kind === "create") opened(command.orderId);
+      else await refetch();
+      onTableUpdate();
+      notify({ create: "Đã mở đơn.", items: "Đã thêm món.", "send-to-kitchen": "Đã ghi nhận yêu cầu gửi bếp.", pay: "Đã ghi nhận khoản thu.", vietqr: "Đã nhận phiên VietQR." }[command.kind]);
+    } catch (error) {
+      if (signal.aborted) return;
+      const pending = unresolved(table.id);
+      hold(pending);
+      warn(errorMessage(error));
+      if (!pending) {
+        if (command.kind === "create") opened(undefined);
+        else await refetch();
+        onTableUpdate();
+      }
+    } finally { lock.current = false; setBusy(false); }
+  }
+  function create() {
+    if (!shift || orderId || table.status !== "AVAILABLE" || table.locked) return;
+    const id = crypto.randomUUID();
+    void send({ kind: "create", tableId: table.id, orderId: id, shiftId: shift, version: 0, key: crypto.randomUUID(),
+      body: { shiftId: shift, orderId: id, tableId: table.id, source: waiter ? "WAITER_TABLET" : "POS", orderType: "DINE_IN" } });
+  }
+  const order = query.data;
+  return <Dialog title={table.name + " · " + table.area} busy={busy} onClose={onClose}>
+    <div className="sale-ticket">
+      {!online && <p role="alert">Mất kết nối. Chưa gửi thao tác mới.</p>}
+      {problem && <p role="alert">{problem}</p>}
+      {busy ? <p role="status">Đang gửi…</p> : notice && <p role="status">{notice}</p>}
+      {!cashier && !waiter && !substitute ? <p>Không có quyền thao tác.</p> :
+        drawer.isError ? <><ReadError error={drawer.error} retry={() => void drawer.refetch()} />{!waiter && <Link to="/pos/shift" onClick={onClose}>Kiểm tra quầy và ca</Link>}</> :
+        !drawer.data ? <p>Đang kiểm tra ca…</p> : <>
+          {waiter && <label>Quầy và ca đang mở<select className="w-full min-h-12" value={selected} disabled={busy || !!retry && !!shift} onChange={e => select(e.target.value)}>
+            <option value="">{drawer.data.length ? "Chọn quầy" : "Chưa có quầy đang mở"}</option>
+            {drawer.data.map(d => <option key={d.shiftId} value={d.shiftId}>{d.label} · {d.shiftId}</option>)}
+          </select></label>}
+          {origin && <p>{substitute && "Thu thay · Quầy gốc "}{origin.label} · Ca {shift}</p>}
+          {!shift ? <p>Chọn đúng ca của đơn.</p> : retry ? retry.shiftId !== shift ? <p role="alert">Kiểm tra yêu cầu chưa rõ kết quả tại ca gốc.</p> :
+            <button disabled={disabled} onClick={() => void send(retry)}>Gửi lại đúng yêu cầu</button> :
+            !orderId ? table.status !== "AVAILABLE" || table.locked ? <p>Bàn chưa sẵn sàng. Hãy cập nhật sơ đồ.</p> :
+              <button className="primary" disabled={disabled} onClick={create}>Mở đơn tại bàn</button> :
+            query.isError ? <ReadError error={query.error} retry={refresh} /> : !order ? <p>Đang tải đơn…</p> : <>
+              <p>Đơn {order.orderId}</p>
+              <button disabled={disabled} onClick={refresh}>Cập nhật đơn</button>
+              {!substitute && <Lines waiter={waiter} key={"lines-" + order.version} order={order} disabled={disabled} submit={send} />}
+              {!waiter && !!order.items.length && <Checkout substitute={substitute} key={order.version} order={order} disabled={disabled} submit={send} refresh={refresh} />}
+            </>}
+        </>}
     </div>
-  );
+  </Dialog>;
+}
+
+type TicketProps = { order: Ticket; disabled: boolean; submit: (command: Command) => void };
+function Lines({ order, disabled, submit, waiter }: TicketProps & { waiter: boolean }) {
+  const [discard, confirmDiscard] = useState(false);
+  const draft = order.items.filter(item => item.status === "DRAFT");
+  const editable = ["DRAFT","PENDING"].includes(order.status) && !order.payments.some(p => p.status === "COMPLETED") && !activeQr(order.orderId);
+  const progress = { DRAFT: "Nháp", QUEUED: "Đã gửi", IN_PROGRESS: "Đang làm", DONE: "Đã xong", SERVED: "Đã phục vụ", CANCELLED: "Đã hủy" };
+  return <>
+    {!order.items.length && <p>Đơn chưa có món.</p>}
+    {order.items.map(item => <article key={item.orderItemId}>
+      <strong>{item.quantity} × {item.quote.productName ?? item.quote.variantId} {item.quote.variantName}</strong>
+      <p>{formatVnd(item.quote.unitPriceSnapshot)} · {progress[item.status]}</p>
+      {item.quote.options.map(o => <p key={o.optionItemId}>{o.optionName ?? o.optionItemId} · {formatVnd(o.priceDeltaSnapshot)}</p>)}
+      {item.note && <p>{item.note}</p>}
+    </article>)}
+    {!waiter && editable && order.status === "DRAFT" && !order.items.length && <button disabled={disabled} onClick={() => {
+      if (!discard) return confirmDiscard(true);
+      submit({ kind: "discard", tableId: order.tableId, orderId: order.orderId, shiftId: order.shiftId, version: order.version, key: crypto.randomUUID() });
+    }}>{discard ? "Xác nhận bỏ nháp và nhả bàn" : "Bỏ đơn nháp trống"}</button>}
+    {editable && <Menu key={order.version} order={order} disabled={disabled} submit={submit} />}
+    {!!draft.length && !activeQr(order.orderId) && <button disabled={disabled} onClick={() => submit({
+      kind: "send-to-kitchen", tableId: order.tableId, orderId: order.orderId, version: order.version, shiftId: order.shiftId,
+      key: crypto.randomUUID(), body: { orderItemIds: draft.slice(0,100).map(item => item.orderItemId) },
+    })}>Gửi bếp · {Math.min(draft.length, 100)} dòng nháp</button>}
+  </>;
+}
+
+function Menu({ order, disabled, submit }: TicketProps) {
+  const query = useQuery({ queryKey: ["pos-menu", getSessionEpoch()], queryFn: ({ signal }) => menu(signal), retry: false, staleTime: 0 });
+  const [search, setSearch] = useState("");
+  if (query.isError) return <ReadError error={query.error} retry={() => void query.refetch()} />;
+  if (!query.data) return <p>Đang tải thực đơn…</p>;
+  const items = query.data.filter(p => p.productName.toLocaleLowerCase("vi").includes(search.toLocaleLowerCase("vi").trim()));
+  return <details open={!order.items.length}>
+    <summary>Thêm món</summary>
+    <label>Tìm món<input value={search} onChange={e => setSearch(e.target.value)} /></label>
+    {!items.length && <p>Không có món phù hợp.</p>}
+    <form onSubmit={e => {
+      e.preventDefault();
+      const data = new FormData(e.currentTarget);
+      const button = e.nativeEvent instanceof SubmitEvent ? e.nativeEvent.submitter : null;
+      if (!(button instanceof HTMLButtonElement) || disabled || button.disabled) return;
+      const note = String(data.get("note") ?? "").trim();
+      submit({ kind: "items", tableId: order.tableId, orderId: order.orderId, shiftId: order.shiftId,
+        version: order.version, key: crypto.randomUUID(), body: { variantId: button.value, optionItemIds: [], quantity: Number(data.get("quantity")), note: note || undefined } });
+    }}>
+      <label>Số lượng<input type="number" name="quantity" min="1" step="1" required defaultValue="1" /></label>
+      <label>Ghi chú<input name="note" maxLength={200} /></label>
+      <div className="cp4-actions">{items.map(p => p.variants.map(v =>
+        <button disabled={disabled || query.isFetching || p.status !== "ACTIVE" || !v.isActive} value={v.id} key={v.id}>
+          {p.productName} · {v.sizeName} · {v.isActive && p.status === "ACTIVE" ? formatVnd(v.basePrice) : "Tạm ngưng"}
+        </button>))}</div>
+    </form>
+  </details>;
 }

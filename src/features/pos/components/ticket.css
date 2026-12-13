@@ -1,0 +1,11 @@
+.sale-ticket, .sale-ticket fieldset, .sale-ticket section { display: grid; gap: 12px; min-width: 0; }
+.sale-ticket { user-select: text; font-size: 16px; overflow-wrap: anywhere; }
+.sale-ticket :is(input, button, summary, a), .pos-tables button { min-height: 48px; min-width: 48px; font-size: 16px; }
+.sale-ticket :is(summary, h3) { font-weight: 600; }
+.sale-ticket summary { cursor: pointer; }
+.sale-ticket article { border-bottom: 1px solid #e2e8f0; padding: 8px 0; }
+.sale-ticket button.primary { background: #047857; color: white; }
+.sale-ticket [role=alert] { color: #be123c; }
+.sale-ticket .cp4-actions { gap: 8px; flex-wrap: wrap; }
+.sale-ticket pre { overflow-wrap: anywhere; font-size: 16px; }
+.cp4-dialog:has(.sale-ticket) { width: min(760px, 96vw); max-height: 92dvh; overflow: auto; }
