@@ -38,6 +38,7 @@ export type Command = Sale & { key: string; version: number } & (
   | { kind: "create"; body: Schema["Order_Create"] }
   | { kind: "items"; body: Schema["Order_ItemInput"] }
   | { kind: "send-to-kitchen"; body: Schema["Order_Send"] }
+  | { kind: "equal-bills"; body: Schema["Order_EqualBillRequest"] }
   | { kind: "pay"; body: Schema["Order_PaymentInput"] }
   | { kind: "vietqr"; amount: number }
 );
@@ -89,6 +90,27 @@ export async function readTicket(sale: Sale, signal: AbortSignal) {
   if (!signal.aborted && order.status === "PAID") codes.delete(order.orderId);
   return order;
 }
+const breakdown = z.object({
+  version: money, total: money, people: money.max(2147483647),
+  paid: z.record(z.string(), money),
+}) satisfies z.ZodType<Schema["Order_Breakdown"]>;
+
+export function share(total: number, count: number, number: number) {
+  const dong = BigInt(total);
+  const people = BigInt(count);
+  return Number(dong / people + (BigInt(number) <= dong % people ? 1n : 0n));
+}
+export async function readBills(order: Ticket, signal: AbortSignal) {
+  const state = breakdown.parse(await apiClient(path(order.orderId) + "/equal-bills", { signal }));
+  const { total, people, paid } = state;
+  const rows = Object.entries(paid);
+  if (state.version !== order.version || total !== order.finalPayable || people === 1 || people > total ||
+      rows.some(([n, value]) => !/^[1-9]\d*$/.test(n) || Number(n) > people || value > share(total, people, Number(n))) ||
+      (people && rows.reduce((sum, [, value]) => sum + value, 0) !== order.paidTotal)) {
+    throw new ApiError("Số dư bill đã thay đổi. Đọc lại đơn.", 409);
+  }
+  return state;
+}
 const pending = new Map<string, Command>();
 const codes = new Map<string, QrSession>();
 registerSessionCleanup(() => { pending.clear(); codes.clear(); });
@@ -117,7 +139,7 @@ export async function menu(signal: AbortSignal) {
 }
 export async function commit(command: Command, signal: AbortSignal) {
   const { role } = scope();
-  if ((role === "WAITER" && ["pay","vietqr","discard"].includes(command.kind)) ||
+  if ((role === "WAITER" && ["pay","vietqr","discard","equal-bills"].includes(command.kind)) ||
       ((role === "OWNER" || role === "MANAGER") && (command.kind !== "pay" || !command.body.substituteReason?.trim())))
     throw new ApiError("Không đủ quyền hoặc thiếu lý do xử lý thay.", 403);
   const { tableId, orderId, key, version, kind } = command;

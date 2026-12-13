@@ -58,7 +58,7 @@ export function OrderModal({ table, onClose, onTableUpdate }: { table: PosTable 
       if (command.kind === "create") opened(command.orderId);
       else await refetch();
       onTableUpdate();
-      notify({ create: "Đã mở đơn.", items: "Đã thêm món.", "send-to-kitchen": "Đã ghi nhận yêu cầu gửi bếp.", pay: "Đã ghi nhận khoản thu.", vietqr: "Đã nhận phiên VietQR." }[command.kind]);
+      notify({ "equal-bills": "Đã chia đều.", create: "Đã mở đơn.", items: "Đã thêm món.", "send-to-kitchen": "Đã ghi nhận yêu cầu gửi bếp.", pay: "Đã ghi nhận khoản thu.", vietqr: "Đã nhận phiên VietQR." }[command.kind]);
     } catch (error) {
       if (signal.aborted) return;
       const pending = unresolved(table.id, table.orderId ?? orderId);
