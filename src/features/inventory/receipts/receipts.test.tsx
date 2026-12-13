@@ -48,10 +48,55 @@ describe("US44/14 ba approved screens — client behavior, API fixtures MOCK", (
   });
   it("PAID confirm và double-submit/retry sau unknown giữ cùng key/body/ETag qua đóng mở", async () => {
     const service = receiptService(); const bodies: string[] = []; const matches: (string | null)[] = []; let unknown = true;
-    mockInventory(async (url, options) => { if (new URL(url).pathname.endsWith("/confirm")) { bodies.push(String(options?.body)); matches.push(new Headers(options?.headers).get("If-Match")); if (unknown) { unknown = false; return failure("Mất phản hồi xác nhận", 503); } } return service.handler(url, options); });
-    await openDraft(); await review(); const button = screen.getByRole("button", { name: "Xác nhận nhập kho" }); fireEvent.click(button); fireEvent.click(button); await screen.findByText("Mất phản hồi xác nhận"); expect(bodies).toHaveLength(1);
+    mockInventory(async (url, options) => { if (new URL(url).pathname.endsWith("/drawers")) return json([{ shiftId: eventId, label: "Quầy A" }]); if (new URL(url).pathname.endsWith("/confirm")) { bodies.push(String(options?.body)); matches.push(new Headers(options?.headers).get("If-Match")); if (unknown) { unknown = false; return failure("Mất phản hồi xác nhận", 503); } } return service.handler(url, options); });
+    await openDraft(); await review(); const button = screen.getByRole("button", { name: "Xác nhận nhập kho" }); expect(button).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Két chi tiền mặt"), { target: { value: eventId } });
+    fireEvent.click(button); fireEvent.click(button); await screen.findByText("Mất phản hồi xác nhận");
+    expect(JSON.parse(bodies[0])).toMatchObject({ shiftId: eventId }); expect(bodies).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Về danh sách phiếu" })); fireEvent.click(await screen.findByRole("button", { name: /Tiếp tục nháp/ })); fireEvent.click(await screen.findByRole("button", { name: "Thử lại cùng mã và nội dung xác nhận" }));
     expect(await screen.findByText(/Chờ ghi phiếu chi/)).toBeInTheDocument(); expect(bodies).toHaveLength(2); expect(bodies[0]).toBe(bodies[1]); expect(matches).toEqual(['"server-1"', '"server-1"']); expect(screen.queryByLabelText("Đơn giá mua (đ)")).not.toBeInTheDocument();
+  });
+  it("lỗi tải két chặn xác nhận, đổi ca phải chọn lại sau 409", async () => {
+    const service = receiptService();
+    let loads = 0;
+    mockInventory(async (url, options) => {
+      const path = new URL(url).pathname;
+      if (path.endsWith("/drawers")) {
+        loads++;
+        if (loads === 1) return failure("Không tải được két", 503);
+        return json([{ shiftId: eventId, label: "Quầy A" }, { shiftId: otherId, label: "Quầy B" }]);
+      }
+      if (path.endsWith("/confirm")) return failure("Ca đã đổi", 409);
+      return service.handler(url, options);
+    });
+    await openDraft();
+    fireEvent.click(screen.getByRole("button", { name: "Lưu và đối soát" }));
+    await screen.findByText("Không tải được két");
+    expect(screen.queryByRole("button", { name: "Xác nhận nhập kho" })).toBeNull();
+    await review();
+    fireEvent.change(screen.getByLabelText("Két chi tiền mặt"), { target: { value: otherId } });
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận nhập kho" }));
+    await screen.findByText("Ca đã đổi");
+    await review();
+    expect(loads).toBe(3);
+    expect(screen.getByLabelText("Két chi tiền mặt")).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Xác nhận nhập kho" })).toBeDisabled();
+  });
+  it.each(["BANK", "DEBT", "ZERO", "NO_OPEN"])("không gửi shiftId với %s", async mode => {
+    const draft = receipt();
+    const row = mode === "BANK" ? receipt({ fund: "BANK" })
+      : mode === "DEBT" ? receipt({ paymentMode: "DEBT", fund: undefined, supplierId: otherId })
+      : mode === "ZERO" ? receipt({ lines: draft.lines.map(line => ({ ...line, quantity: 0.001, unitPrice: 1 })) })
+      : draft;
+    const service = receiptService([row]);
+    mockInventory(service.handler);
+    await openDraft();
+    await review();
+    expect(screen.queryByLabelText("Két chi tiền mặt")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận nhập kho" }));
+    await waitFor(() => expect(service.state.received.some(req => req.path.endsWith("/confirm"))).toBe(true));
+    expect(service.state.received.find(req => req.path.endsWith("/confirm"))?.body).not.toHaveProperty("shiftId");
+    expect(service.state.received.some(req => req.path.endsWith("/drawers"))).toBe(mode === "NO_OPEN");
   });
   it("unknown create đóng/mở giữ body và Idempotency-Key", async () => {
     const service = receiptService([]); const keys: (string | null)[] = []; let unknown = true;
