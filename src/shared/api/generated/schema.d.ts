@@ -2461,6 +2461,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/branches/current/takeaway-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Auth_readTakeawayPolicy"];
+        put: operations["Auth_saveTakeawayPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6378,6 +6394,60 @@ export interface components {
             /** Format: date-time */
             expiresAt?: string;
             qrCode?: string;
+        };
+        Auth_ApiResponseTakeawayPolicy: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Auth_TakeawayPolicy"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Auth_TakeawayChange: {
+            /** Format: uuid */
+            branchId: string;
+            /** Format: uuid */
+            previousRevision?: string;
+            takeawayEnabled: boolean;
+            timezone: string;
+            businessDayStart: string;
+            /** Format: int64 */
+            queueStart: number;
+            /** Format: int64 */
+            queueLimit: number;
+            /** Format: date-time */
+            validFrom: string;
+            /** Format: date-time */
+            validUntil: string;
+            contactPolicyPublished: boolean;
+            /** Format: int32 */
+            contactRetentionDays?: number;
+        };
+        Auth_TakeawayPolicy: {
+            /** Format: uuid */
+            tenantId?: string;
+            /** Format: uuid */
+            branchId?: string;
+            takeawayEnabled?: boolean;
+            timezone?: string;
+            businessDayStart?: string;
+            /** Format: int64 */
+            queueStart?: number;
+            /** Format: int64 */
+            queueLimit?: number;
+            /** Format: uuid */
+            revision?: string;
+            /** Format: date-time */
+            validFrom?: string;
+            /** Format: date-time */
+            validUntil?: string;
+            contactPolicyPublished?: boolean;
+            /** Format: int32 */
+            contactRetentionDays?: number;
         };
     };
     responses: never;
@@ -13688,6 +13758,162 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Order_ApiResponseListVietQrReceiptResponse"];
+                };
+            };
+        };
+    };
+    Auth_readTakeawayPolicy: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verified branch takeaway policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponseTakeawayPolicy"];
+                };
+            };
+            /** @description Invalid fields */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description No branch configuration */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Policy revision changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access authority unavailable or admission deadline exceeded */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+        };
+    };
+    Auth_saveTakeawayPolicy: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Auth_TakeawayChange"];
+            };
+        };
+        responses: {
+            /** @description Verified branch takeaway policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponseTakeawayPolicy"];
+                };
+            };
+            /** @description Invalid fields */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description No branch configuration */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Policy revision changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access authority unavailable or admission deadline exceeded */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
                 };
             };
         };

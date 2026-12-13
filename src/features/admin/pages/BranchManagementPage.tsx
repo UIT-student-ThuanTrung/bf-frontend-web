@@ -7,17 +7,20 @@ import { Button } from "@/shared/ui/Button";
 import { Dialog } from "@/shared/ui/Dialog";
 import { Input } from "@/shared/ui/Input";
 import { ReadError } from "@/shared/ui/ReadFeedback";
+import { TakeawayDialog } from "./TakeawayDialog";
 import { createBranch } from "@/features/inventory/api/branch-api";
 import { useBranches } from "@/features/inventory/api/use-inventory";
 
 export function BranchManagementPage() {
   const session = useSession();
   if (session?.claims.role !== "OWNER") return <Navigate to="/admin/dashboard" replace />;
-  return <OwnerBranches key={session.claims.tenantId} />;
+  return <OwnerBranches key={session.claims.tenantId + "/" + session.claims.branchId} />;
 }
 
 function OwnerBranches() {
   const query = useBranches();
+  const [policy, setPolicy] = useState(false);
+  const current = query.data?.branches.find(branch => branch.branchId === query.data?.currentBranchId);
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState("");
 
@@ -30,6 +33,12 @@ function OwnerBranches() {
       {notice && <p role="status" className="text-sm text-emerald-700">{notice}</p>}
       {query.isPending && <p role="status">Đang tải danh sách chi nhánh…</p>}
       {query.isError && <ReadError error={query.error} busy={query.isFetching} retry={() => void query.refetch()} />}
+      {current && <Button type="button" variant="secondary" onClick={() => { setNotice(""); setPolicy(true); }}>
+        Cấu hình mang đi · {current.branchCode}
+      </Button>}
+      {query.isSuccess && !current && <p>Chọn chi nhánh để cấu hình bán mang đi.</p>}
+      {policy && current && <TakeawayDialog key={current.branchId} branch={current} onClose={() => setPolicy(false)}
+        saved={() => { setPolicy(false); setNotice("Đã lưu cấu hình mang đi cho " + current.name); }} />}
       {query.isSuccess && (
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
           <table className="w-full text-left text-sm" aria-label="Danh sách chi nhánh">
