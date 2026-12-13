@@ -3,19 +3,6 @@ import { apiClient } from "@/shared/api/client";
 export type OrderStatus = "OPEN" | "PAID" | "REFUNDED" | "CANCELLED";
 export type PaymentMethod = "CASH" | "VIETQR" | "CARD" | "MIXED";
 
-export interface VietQrSession {
-  sessionId: string;
-  orderId: string;
-  referenceCode: string;
-  amount: number;
-  bankBin: string;
-  accountNumber: string;
-  accountHolder: string;
-  qrDataUrl?: string;
-  expiresAt: string;
-  status: "PENDING" | "PAID" | "EXPIRED" | "DISCREPANCY";
-}
-
 export interface OrderOutboxOperation {
   operationId: string;
   target: "CASHFLOW" | "INVENTORY" | "TABLE";
@@ -57,18 +44,6 @@ export interface VietQrDiscrepancy {
   type: DiscrepancyType;
   detail: string;
   resolved: boolean;
-}
-
-export function createVietQrSession(
-  orderId: string,
-  amount: number,
-  idempotencyKey: string,
-): Promise<VietQrSession> {
-  return apiClient<VietQrSession>(`/api/v1/orders/${orderId}/vietqr`, {
-    method: "POST",
-    body: { amount },
-    idempotencyKey,
-  });
 }
 
 export function getOrderOperationStatus(orderId: string, operationId: string): Promise<OrderOutboxOperation> {

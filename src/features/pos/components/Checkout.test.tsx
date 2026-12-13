@@ -1,0 +1,164 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { endSession, startSession } from "@/shared/auth/session";
+import { bodyOf, branchA, branchB, failure, ingredientId, inventoryView, json, mockInventory, otherId, receiptId, tenantId, token } from "@/test/inventory-fixtures";
+import { TablesPage } from "../pages/TablesPage";
+
+// MOCK: canonical table, Auth, Cashflow and Order responses, no bank interaction.
+function setup(mode = "cash") {
+  startSession(token({ role: mode === "waiter" ? "WAITER" : "CASHIER", branch_id: branchA, sub: otherId }));
+  const pos = { deviceId: receiptId, label: "Quầy A", tenantId, branchId: branchA, deviceType: "POS", status: "ACTIVE" };
+  const table = { id: ingredientId, tableName: "Bàn A", areaName: "Sảnh", tenantId, branchId: branchA,
+    capacity: 4, status: "OCCUPIED", currentOrderId: branchB, currentAmount: 15000 };
+  const rows = [{ orderItemId: otherId, quantity: 1, status: mode === "bank" ? "DRAFT" : "QUEUED", quote: { productName: "Cà phê", variantId: receiptId, options: [], unitPriceSnapshot: 12500 } }];
+  const payments: Record<string, unknown>[] = [];
+  const ticket = () => {
+    const paid = payments.reduce((sum, p) => sum + Number(p.amount), 0);
+    return { orderId: branchB, branchId: branchA, tenantId, tableId: ingredientId, holdsTable: true, shiftId: mode === "foreign" ? branchA : receiptId,
+      version: 3 + payments.length, status: paid === 12500 ? "PAID" : "PENDING", finalPayable: 12500, balanceDue: 12500 - paid, paidTotal: paid, payments, items: rows };
+  };
+  const writes: { body: Record<string, unknown>; key: string | null; version: string | null }[] = [];
+  let credited = false;
+  const qr = { orderId: branchB, reference: "QA1", status: "PENDING", amount: 12500, expiresAt: new Date(Date.now() + 60000).toISOString(), qrCode: "test-only" };
+  const fetcher = mockInventory(async (url, opts) => {
+    const path = new URL(url).pathname;
+    if (path.endsWith("/overview")) return json({ tenantId, branchId: mode === "branch" ? branchB : branchA, areas: [{ id: otherId, areaName: "Sảnh", branchId: branchA, tenantId, tables: [table] }] });
+    if (path.endsWith("/current")) return json({ tenantId, branchId: branchA, actorId: otherId, device: pos });
+    if (path.endsWith("/pos-devices")) return json([pos]);
+    if (path.endsWith("/counter")) return json({ deviceId: receiptId, configured: true, status: mode === "closed" ? "IDLE" : "OPEN", shiftId: receiptId });
+    if (path.endsWith("/products")) return json([]);
+    if (path.endsWith("/orders/" + branchB)) return json(ticket());
+    if (path.endsWith("/pay")) {
+      const headers = new Headers(opts?.headers);
+      const body = bodyOf(opts);
+      writes.push({ body, key: headers.get("Idempotency-Key"), version: headers.get("If-Match") });
+      if (mode === "lost" && writes.length === 1) return failure("Thử lại", 503);
+      payments.push({ paymentId: crypto.randomUUID(), status: "COMPLETED", ...body });
+      return json({ operationId: otherId, order: ticket() });
+    }
+    if (mode === "bank" && path.endsWith("/vietqr")) return json(qr);
+    if (path.endsWith("/vietqr/QA1")) return json(credited ? { ...qr, qrCode: null, status: "PAID" } : qr);
+    if (path.endsWith("/vietqr")) return failure("Ngân hàng chưa phản hồi", 503);
+    if (path.endsWith("/print/receipt")) {
+      if (!bodyOf(opts).reprint) return failure("Lỗi máy in", 503);
+      return json({ orderId: branchB, isReprint: true, printContent: "BẢN IN LẠI", printJobId: receiptId });
+    }
+    return failure("Không có", 404);
+  });
+  inventoryView(<TablesPage />);
+  return { writes, fetcher, credit: () => {
+    credited = true;
+    payments.push({ paymentId: crypto.randomUUID(), status: "COMPLETED", amount: 12500, paymentMethod: "VIETQR" });
+  } };
+}
+afterEach(() => { cleanup(); endSession(); vi.unstubAllGlobals(); });
+async function open() {
+  fireEvent.click(await screen.findByText("VietQR / Thanh toán"));
+}
+async function click(label: string) {
+  const button = await screen.findByText(label);
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
+}
+function fill(label: RegExp, value: string) { fireEvent.change(screen.getByLabelText(label), { target: { value } }); }
+it("uses the table's current order and server totals, splits card and wallet with references, prints again without collecting twice", async () => {
+  const { writes, fetcher } = setup();
+  await open();
+  await click("Thẻ POS");
+  expect(fetcher.mock.calls.some(([url]) => url.endsWith("/orders/" + branchB))).toBe(true);
+  expect(screen.getByLabelText(/Số tiền thu/)).toHaveValue("12500");
+  fill(/Số tiền thu/, "5000");
+  await click("Kiểm tra khoản thu"); expect(screen.queryByText("Xác nhận thu")).toBeNull();
+  fill(/Mã giao dịch/, "T-1");
+  await click("Kiểm tra khoản thu"); await click("Xác nhận thu");
+  await screen.findByText("Còn lại 7.500 đ");
+  expect(screen.queryByText("Đã thanh toán đủ")).toBeNull();
+  expect(writes[0]).toMatchObject({ version: '"3"', body: { amount: 5000, paymentMethod: "CARD", transactionReference: "T-1" } });
+  await click("Ví điện tử");
+  fill(/Mã giao dịch/, "W-2");
+  await click("Kiểm tra khoản thu"); await click("Xác nhận thu");
+  await screen.findByText("Đã thanh toán đủ");
+  expect(writes[1]).toMatchObject({ version: '"4"', body: { amount: 7500, paymentMethod: "OTHER", transactionReference: "W-2" } });
+  await click("In biên nhận"); await screen.findByText(/Chưa xác nhận in/);
+  await click("In lại biên nhận"); await screen.findByText("BẢN IN LẠI");
+  expect(writes).toHaveLength(2);
+});
+it("blocks short tender, calculates change and replays the same key and exact applied amount", async () => {
+  const { writes } = setup("lost");
+  await open(); await screen.findByLabelText(/Khách đưa/);
+  fill(/Khách đưa/, "12000"); expect(screen.getByText("Kiểm tra khoản thu")).toBeDisabled();
+  fill(/Khách đưa/, "20000"); expect(screen.getByText("Tiền thối 7.500 đ")).toBeVisible();
+  await click("Kiểm tra khoản thu"); await click("Xác nhận thu");
+  await click("Gửi lại đúng yêu cầu");
+  await screen.findByText("Đã thanh toán đủ");
+  expect(writes[0].key).toBeTruthy(); expect(writes[0]).toEqual(writes[1]);
+  expect(writes[0].body).toEqual({ paymentMethod: "CASH", amount: 12500 });
+});
+it("never fabricates a QR code or payment on an unavailable provider", async () => {
+  const { writes } = setup(); await open(); await click("VietQR"); await click("Tạo mã cho 12.500 đ");
+  await screen.findByText(/Ngân hàng chưa phản hồi/);
+  expect(screen.queryByRole("img")).toBeNull(); expect(writes).toHaveLength(0);
+});
+it.each([["closed",/Cần ca đang mở/],["foreign",/Đơn không thuộc bàn/]] as const)("blocks checkout with %s shift", async (mode, error) => {
+  setup(mode); await open(); await screen.findByText(error);
+  expect(screen.queryByLabelText(/Khách đưa/)).toBeNull();
+});
+it("rejects foreign table data", async () => {
+  setup("branch"); await screen.findByText(/Sơ đồ bàn không khớp/); expect(screen.queryByText("VietQR / Thanh toán")).toBeNull();
+});
+it("never offers a waiter quick payment", async () => {
+  setup("waiter"); await screen.findByText("Bàn A"); expect(screen.queryByText("VietQR / Thanh toán")).toBeNull();
+});
+
+it("waits for VietQR credit and reloads the ticket without manual payment", async () => {
+  const { fetcher, writes, credit } = setup("bank");
+  await open(); await click("VietQR"); await click("Tạo mã cho 12.500 đ");
+  await screen.findByText("Đang chờ báo có");
+  const call = fetcher.mock.calls.find(([url]) => url.endsWith("/vietqr"));
+  expect(call?.[1]?.body).toBeUndefined();
+  expect(new Headers(call?.[1]?.headers).get("Idempotency-Key")).toBeTruthy();
+  expect(screen.queryByText("Đã thanh toán đủ")).toBeNull();
+  expect(screen.queryByText(/Gửi bếp/)).toBeNull();
+  credit(); await click("Kiểm tra báo có");
+  await screen.findByText("Gửi bếp · 1 dòng nháp");
+  await screen.findByText("Đã thanh toán đủ");
+  expect(writes).toHaveLength(0);
+});
+it("opens an available table on the verified shift, adds the selected variant and submits draft IDs exactly once", async () => {
+  startSession(token({ role: "CASHIER", branch_id: branchA, sub: otherId }));
+  const pos = { deviceId: receiptId, label: "Quầy A", tenantId, branchId: branchA, deviceType: "POS", status: "ACTIVE" };
+  const table = { id: ingredientId, tableName: "Bàn A", areaName: "Sảnh", tenantId, branchId: branchA, capacity: 4, status: "AVAILABLE" };
+  let version = 0;
+  let orderId = "";
+  const posted: Record<string, unknown>[] = [];
+  const order = () => ({ orderId, tenantId, branchId: branchA, tableId: table.id, shiftId: receiptId, holdsTable: true,
+    status: version > 1 ? "PENDING" : "DRAFT", payments: [], version, finalPayable: version ? 10000 : 0, paidTotal: 0, balanceDue: version ? 10000 : 0,
+    items: version ? [{ orderItemId: otherId, quantity: 1, status: version === 1 ? "DRAFT" : "QUEUED",
+      quote: { variantId: branchB, productName: "Trà", unitPriceSnapshot: 10000, options: [] } }] : [] });
+  mockInventory(async (url, opts) => {
+    const path = new URL(url).pathname;
+    if (path.endsWith("/overview")) return json({ tenantId, branchId: branchA, areas: [{ id: otherId, areaName: "Sảnh", branchId: branchA, tenantId, tables: [table] }] });
+    if (path.endsWith("/current")) return json({ tenantId, branchId: branchA, actorId: otherId, device: pos });
+    if (path.endsWith("/pos-devices")) return json([pos]);
+    if (path.endsWith("/counter")) return json({ deviceId: receiptId, configured: true, status: "OPEN", shiftId: receiptId });
+    if (path.endsWith("/products")) return json([{ id: otherId, tenantId, productName: "Trà", isTopping: false, status: "ACTIVE",
+      variants: [{ id: branchB, sizeName: "M", isActive: true, basePrice: 10000 }] }]);
+    if (opts?.method === "POST") {
+      const body = bodyOf(opts);
+      posted.push(body);
+      if (path.endsWith("/orders")) orderId = String(body.orderId); else version++;
+      return json({ operationId: version === 0 ? null : otherId, order: order() }, path.endsWith("/send-to-kitchen") ? 202 : 200);
+    }
+    return json(order());
+  });
+  inventoryView(<TablesPage />);
+  fireEvent.click(await screen.findByText("Bàn A"));
+  await click("Mở đơn tại bàn");
+  await click("Trà · M · 10.000 đ");
+  await click("Gửi bếp · 1 dòng nháp");
+  await screen.findByText("Đã ghi nhận yêu cầu gửi bếp.");
+  expect(posted).toEqual([
+    { orderId: expect.any(String), tableId: ingredientId, shiftId: receiptId, source: "POS", orderType: "DINE_IN" },
+    { quantity: 1, variantId: branchB, optionItemIds: [] }, { orderItemIds: [otherId] },
+  ]);
+});

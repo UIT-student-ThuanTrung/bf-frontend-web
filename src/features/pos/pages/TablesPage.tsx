@@ -1,14 +1,16 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { LayoutGrid, Map, Maximize2, QrCode, RefreshCw, ZoomIn, ZoomOut } from "lucide-react";
+import { LayoutGrid, Map, Maximize2, RefreshCw, ZoomIn, ZoomOut } from "lucide-react";
 import { getTableOverview, type DiningTableResponse } from "@/features/tables/api/table-api";
 import { FloorPlanCanvas } from "@/features/tables/floor-plan/FloorPlanCanvas";
 import { buildInitialDraftMap } from "@/features/tables/floor-plan/geometry";
-import { useActiveBranch } from "@/shared/auth/branch-context";
+import { getSessionEpoch } from "@/shared/auth/session";
+import { useSession } from "@/shared/auth/useSession";
+import { ApiError } from "@/shared/api/client";
+import { ReadError } from "@/shared/ui/ReadFeedback";
 import { formatVnd } from "@/shared/lib/format";
 import type { PosTable } from "@/features/pos/types";
 import { OrderModal } from "@/features/pos/components/OrderModal";
-import { VietQrCheckoutModal } from "@/features/pos/components/VietQrCheckoutModal";
 import { TableTile, type TableTileState } from "@/shared/ui/TableTile";
 import { Button } from "@/shared/ui/Button";
 
@@ -22,6 +24,8 @@ function toTileState(tb: DiningTableResponse): TableTileState {
 function toPosTable(tb: DiningTableResponse): PosTable {
   return {
     id: tb.id,
+    orderId: tb.currentOrderId ?? undefined,
+    locked: tb.isLocked ?? undefined,
     name: tb.tableName,
     area: tb.areaName,
     status: tb.status === "OCCUPIED" || tb.status === "BILLING" ? "SERVING" : tb.status === "RESERVED" ? "RESERVED" : "AVAILABLE",
@@ -31,18 +35,33 @@ function toPosTable(tb: DiningTableResponse): PosTable {
 }
 
 export function TablesPage() {
+  const user = useSession();
+  if (!user) return null;
+  return <Tables key={getSessionEpoch()} />;
+}
+
+function Tables() {
   const queryClient = useQueryClient();
-  const { branch } = useActiveBranch();
+  const user = useSession()?.claims;
   const [selectedArea, setSelectedArea] = useState<string>("Tất cả");
   const [viewMode, setViewMode] = useState<"grid" | "map">("grid");
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [activeTable, setActiveTable] = useState<PosTable | null>(null);
-  const [checkoutTable, setCheckoutTable] = useState<PosTable | null>(null);
+
 
   const overviewQuery = useQuery({
-    queryKey: ["tables", "overview", branch?.branchId],
-    queryFn: () => getTableOverview(branch?.branchId),
+    queryKey: ["tables", "overview", getSessionEpoch(), user?.tenantId, user?.branchId],
+    enabled: !!user?.branchId,
+    retry: false,
+    queryFn: async () => {
+      const result = await getTableOverview(user?.branchId);
+      if (!user || result.tenantId !== user.tenantId || result.branchId !== user.branchId ||
+        result.areas.some(a => a.branchId !== user.branchId || a.tenantId !== user.tenantId ||
+          a.tables?.some(t => t.branchId !== user.branchId || t.tenantId !== user.tenantId)))
+        throw new ApiError("Sơ đồ bàn không khớp chi nhánh.", 403);
+      return result;
+    },
     refetchInterval: 15000,
   });
 
@@ -70,7 +89,7 @@ export function TablesPage() {
   }
 
   return (
-    <div className="h-full flex flex-col p-4 space-y-4">
+    <div className="pos-tables h-full flex flex-col p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-1 shrink-0">
         <div className="flex items-center gap-2 overflow-x-auto">
           {areaNames.map((area) => (
@@ -156,20 +175,11 @@ export function TablesPage() {
           <Button size="sm" variant="secondary" onClick={() => void overviewQuery.refetch()}>
             <RefreshCw className="w-3.5 h-3.5" /> Làm mới
           </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              const occupied = allTables.find((t) => t.status === "OCCUPIED" || t.status === "BILLING");
-              if (occupied) setCheckoutTable(toPosTable(occupied));
-            }}
-          >
-            <QrCode className="w-4 h-4" /> Thanh toán nhanh VietQR
-          </Button>
         </div>
       </div>
 
-      {overviewQuery.isLoading ? (
+      {!user?.branchId ? <p role="alert">Chưa có chi nhánh được xác thực.</p> :
+        overviewQuery.isError ? <ReadError error={overviewQuery.error} retry={() => void overviewQuery.refetch()} /> : overviewQuery.isLoading ? (
         <p className="text-sm text-slate-500 py-12 text-center">Đang tải sơ đồ bàn từ table-service...</p>
       ) : filteredTables.length === 0 ? (
         <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-12 text-center space-y-1">
@@ -210,7 +220,7 @@ export function TablesPage() {
             const posTb = toPosTable(tb);
 
             return (
-              <div key={tb.id} className="space-y-1.5">
+              <div key={tb.id} className="space-y-2">
                 <TableTile
                   name={tb.tableName}
                   state={tileState}
@@ -218,11 +228,11 @@ export function TablesPage() {
                   amountText={tb.currentAmount ? formatVnd(tb.currentAmount) : "—"}
                   onClick={() => setActiveTable(posTb)}
                 />
-                {(tb.status === "OCCUPIED" || tb.status === "BILLING") && (
+                {user?.role === "CASHIER" && tb.currentOrderId && (
                   <button
                     type="button"
-                    onClick={() => setCheckoutTable(posTb)}
-                    className="w-full py-1 text-[11px] font-semibold text-[var(--color-bg-primary,#0070f4)] bg-blue-50 hover:bg-blue-100 rounded-md transition-colors"
+                    onClick={() => setActiveTable(posTb)}
+                    className="w-full min-h-12 py-1 text-base font-semibold text-[var(--color-bg-primary,#0070f4)] bg-blue-50 hover:bg-blue-100 rounded-md transition-colors"
                   >
                     VietQR / Thanh toán
                   </button>
@@ -241,19 +251,6 @@ export function TablesPage() {
         />
       )}
 
-      {checkoutTable && (
-        <VietQrCheckoutModal
-          open={Boolean(checkoutTable)}
-          orderId={checkoutTable.id}
-          tableName={checkoutTable.name}
-          subtotal={checkoutTable.totalAmount ?? 0}
-          onClose={() => setCheckoutTable(null)}
-          onPaid={() => {
-            handleTableUpdate();
-            setCheckoutTable(null);
-          }}
-        />
-      )}
     </div>
   );
 }
