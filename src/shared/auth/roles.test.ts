@@ -17,7 +17,7 @@ describe("canAccessArea", () => {
 describe("defaultRouteForRole", () => {
   it("trả về route nằm trong khu vực của vai trò đó", () => {
     expect(defaultRouteForRole("OWNER")).toBe("/admin/dashboard");
-    expect(defaultRouteForRole("CASHIER")).toBe("/pos/tables");
+    expect(defaultRouteForRole("CASHIER")).toBe("/pos/shift");
     expect(defaultRouteForRole("KITCHEN")).toBe("/kds/kitchen");
   });
 

@@ -2227,6 +2227,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cashbook/entries/{entryId}/reversal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Cashflow_cashbookReversalStatus"];
+        put?: never;
+        /** Reverse one whole locked manual entry in the current period */
+        post: operations["Cashflow_cashbookReverseManual"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cashbook/counter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cashier's server-bound POS and opening suggestion */
+        get: operations["Cashflow_counterState"];
+        put?: never;
+        /** Open one shift per bound POS. Retry identical content and operationId. */
+        post: operations["Cashflow_openCounter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cashbook/counter/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Count the bound drawer and submit the shift report */
+        post: operations["Cashflow_closeCounter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cashbook/branch-shifts/force-close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm another cashier's count with own PIN and reason */
+        post: operations["Cashflow_forceCloseShift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cashbook/branch-shifts/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Independent PIN approval without changing the sealed count */
+        post: operations["Cashflow_approveShiftVariance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cashbook/order-counters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open active counters for explicit order selection */
+        get: operations["Cashflow_orderCounters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cashbook/counter/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Review own submitted counts on this register */
+        get: operations["Cashflow_counterReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cashbook/counter/closing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check unpaid orders and apply the opening blind policy before count */
+        get: operations["Cashflow_previewCounterClosing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cashbook/branch-shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pending variance reviews first, branch shifts and locked reports */
+        get: operations["Cashflow_branchShifts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5394,6 +5548,7 @@ export interface components {
             paymentMethod: string;
             amount: number;
             transactionReference?: string;
+            substituteReason?: string;
         };
         Order_MoveTableInput: {
             /** Format: uuid */
@@ -5875,6 +6030,200 @@ export interface components {
             /** Format: uuid */
             shiftId: string;
             label: string;
+        };
+        Cashflow_ApiResponseListOrderCounterChoice: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Cashflow_OrderCounterChoice"][];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Cashflow_ApiResponseManualReversalStatus: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Cashflow_ManualReversalStatus"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Cashflow_ShiftIntervention: {
+            /** Format: uuid */
+            shiftId: string;
+            pin: string;
+            reason: string;
+            counted?: string;
+        };
+        Cashflow_ApiResponseCounterReport: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Cashflow_CounterReport"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Cashflow_ApiResponseListBranchShift: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Cashflow_BranchShift"][];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Cashflow_ApiResponseCounterShiftState: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Cashflow_CounterShiftState"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Cashflow_ApiResponseCounterClosingPreview: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Cashflow_CounterClosingPreview"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Cashflow_BranchShift: {
+            /** Format: uuid */
+            shiftId: string;
+            /** Format: uuid */
+            deviceId: string;
+            label: string;
+            /** Format: uuid */
+            openedBy: string;
+            /** Format: date-time */
+            openedAt: string;
+            status: string;
+            statement?: components["schemas"]["Cashflow_ShiftStatement"];
+            /** Format: uuid */
+            approvedBy?: string;
+            /** Format: date-time */
+            approvedAt?: string;
+            approvalReason?: string;
+        };
+        Cashflow_ApiResponseListCounterReport: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Cashflow_CounterReport"][];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Cashflow_CounterOpening: {
+            /** Format: uuid */
+            operationId: string;
+            amount: string;
+            note?: string;
+        };
+        Cashflow_CounterClosingPreview: {
+            /** Format: uuid */
+            shiftId: string;
+            blind: boolean;
+            expectedCash?: string | null;
+        };
+        Cashflow_ManualReversal: {
+            /** Format: uuid */
+            operationId: string;
+            reason: string;
+            /**
+             * Format: uuid
+             * @description Required OPEN drawer for CASH. Omit for BANK.
+             */
+            shiftId?: string;
+        };
+        Cashflow_ShiftStatement: {
+            /** Format: uuid */
+            shiftId: string;
+            /** Format: uuid */
+            deviceId: string;
+            label: string;
+            /** Format: uuid */
+            openedBy: string;
+            /** Format: uuid */
+            closedBy: string;
+            /** Format: date-time */
+            openedAt: string;
+            /** Format: date-time */
+            countedAt: string;
+            opening: string;
+            income: string;
+            expense: string;
+            expected: string;
+            counted: string;
+            variance: string;
+            note?: string;
+            /** Format: int64 */
+            orders: number;
+            /** Format: int64 */
+            cancelled: number;
+            cash: string;
+            vietqr: string;
+            card: string;
+            other: string;
+            discounts: string;
+            refunds: string;
+        };
+        Cashflow_ManualReversalStatus: {
+            eligible: boolean;
+            originalId?: string | null;
+            reversalId?: string | null;
+        };
+        Cashflow_DrawerCount: {
+            /** Format: uuid */
+            shiftId: string;
+            counted: string;
+            note?: string;
+        };
+        Cashflow_OrderCounterChoice: {
+            /** Format: uuid */
+            shiftId: string;
+            label: string;
+        };
+        Cashflow_CounterReport: {
+            status: string;
+            statement: components["schemas"]["Cashflow_ShiftStatement"];
+        };
+        Cashflow_CounterShiftState: {
+            /** Format: uuid */
+            deviceId: string;
+            status: string;
+            configured: boolean;
+            suggestedCash?: string;
+            /** Format: uuid */
+            shiftId?: string;
+            openingCash?: string;
+            openingNote?: string;
         };
     };
     responses: never;
@@ -12261,6 +12610,759 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseListReceiptDrawer"];
+                };
+            };
+        };
+    };
+    Cashflow_cashbookReversalStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Committed result in the verified branch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponseManualReversalStatus"];
+                };
+            };
+            /** @description Invalid fields or filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Invalid or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Verified management role and branch required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Entry or image unavailable in this scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Operation identity conflict or selected shift is not OPEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+        };
+    };
+    Cashflow_cashbookReverseManual: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Cashflow_ManualReversal"];
+            };
+        };
+        responses: {
+            /** @description Committed result in the verified branch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponseCashbookEntryView"];
+                };
+            };
+            /** @description Invalid fields or filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Invalid or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Verified management role and branch required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Entry or image unavailable in this scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Operation identity conflict or selected shift is not OPEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+        };
+    };
+    Cashflow_counterState: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Committed result in the verified branch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponseCounterShiftState"];
+                };
+            };
+            /** @description Invalid opening amount or note */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Invalid or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description A verified CASHIER session and active POS are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Counter occupied, configuration missing or drawer pending */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Counter provider unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+        };
+    };
+    Cashflow_openCounter: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Cashflow_CounterOpening"];
+            };
+        };
+        responses: {
+            /** @description Committed result in the verified branch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponseCounterShiftState"];
+                };
+            };
+            /** @description Invalid opening amount or note */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Invalid or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description A verified CASHIER session and active POS are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Counter occupied, configuration missing or drawer pending */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Counter provider unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+        };
+    };
+    Cashflow_closeCounter: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Cashflow_DrawerCount"];
+            };
+        };
+        responses: {
+            /** @description Committed result in the verified branch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponseCounterReport"];
+                };
+            };
+            /** @description Invalid opening amount or note */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Invalid or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description A verified CASHIER session and active POS are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Counter occupied, configuration missing or drawer pending */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Counter provider unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+        };
+    };
+    Cashflow_forceCloseShift: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Cashflow_ShiftIntervention"];
+            };
+        };
+        responses: {
+            /** @description Committed result in the verified branch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponseCounterReport"];
+                };
+            };
+            /** @description Invalid count or confirmation */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Invalid or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Manager authority and verified PIN required for confirmations */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Shift is unavailable or has pending operations */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Counter provider unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+        };
+    };
+    Cashflow_approveShiftVariance: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Cashflow_ShiftIntervention"];
+            };
+        };
+        responses: {
+            /** @description Committed result in the verified branch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponseCounterReport"];
+                };
+            };
+            /** @description Invalid count or confirmation */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Invalid or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Manager authority and verified PIN required for confirmations */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Shift is unavailable or has pending operations */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Counter provider unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+        };
+    };
+    Cashflow_orderCounters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Committed result in the verified branch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponseListOrderCounterChoice"];
+                };
+            };
+            /** @description Invalid count or confirmation */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Invalid or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Branch role required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Shift is unavailable or has pending operations */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Counter provider unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+        };
+    };
+    Cashflow_counterReports: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Committed result in the verified branch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponseListCounterReport"];
+                };
+            };
+            /** @description Invalid opening amount or note */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Invalid or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description A verified CASHIER session and active POS are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Counter occupied, configuration missing or drawer pending */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Counter provider unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+        };
+    };
+    Cashflow_previewCounterClosing: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Committed result in the verified branch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponseCounterClosingPreview"];
+                };
+            };
+            /** @description Invalid opening amount or note */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Invalid or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description A verified CASHIER session and active POS are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Counter occupied, configuration missing or drawer pending */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Counter provider unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+        };
+    };
+    Cashflow_branchShifts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Committed result in the verified branch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponseListBranchShift"];
+                };
+            };
+            /** @description Invalid count or confirmation */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Invalid or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Manager authority and verified PIN required for confirmations */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Shift is unavailable or has pending operations */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Counter provider unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
                 };
             };
         };

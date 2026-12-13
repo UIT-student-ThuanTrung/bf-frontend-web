@@ -13,7 +13,7 @@ const integer = z.string().regex(/^-?\d+$/);
 const balances = z.object({ cash: integer, bank: integer });
 const id = z.string().regex(/^[1-9]\d*$/);
 const row = z.object({
-  entryId: id, operationId: z.string().uuid(), sourceType: z.enum(["MANUAL", "ORDER_PAYMENT", "ORDER_REFUND", "RECEIPT_PAYMENT"]),
+  entryId: id, operationId: z.string().uuid(), sourceType: z.enum(["MANUAL", "MANUAL_REVERSAL", "ORDER_PAYMENT", "ORDER_REFUND", "RECEIPT_PAYMENT"]),
   direction: z.enum(["IN", "OUT"]), fund: z.enum(["CASH", "BANK"]), amount: integer,
   category: z.string().nullish(), note: z.string().nullish(), shiftId: z.string().uuid().nullish(),
   createdAt: z.string().datetime({ offset: true }), hasAttachment: z.boolean(), editable: z.literal(false),
@@ -85,4 +85,21 @@ export async function submitManual(body: Manual, signal: AbortSignal) {
     if (pending === body && error instanceof ApiError && [400, 403, 409, 413, 422].includes(error.status)) pending = undefined;
     throw error;
   }
+}
+
+export type Reversal = Schema["Cashflow_ManualReversal"];
+const link = z.object({ eligible: z.boolean(), originalId: id.nullish(), reversalId: id.nullish() }) satisfies z.ZodType<Schema["Cashflow_ManualReversalStatus"]>;
+function reversalPath(key: string) {
+  scope();
+  return base + "/entries/" + id.parse(key) + "/reversal";
+}
+export async function reversalStatus(key: string, signal: AbortSignal) {
+  return link.parse(await apiClient(reversalPath(key), { signal }));
+}
+export async function reverse(original: Entry, body: Reversal, signal: AbortSignal) {
+  const result = row.parse(await apiClient(reversalPath(original.entryId), { method: "POST", signal, body }));
+  if (result.operationId !== body.operationId || result.sourceType !== "MANUAL_REVERSAL" ||
+    result.amount !== original.amount || result.direction === original.direction || result.fund !== original.fund ||
+    (result.shiftId ?? undefined) !== body.shiftId) throw new ApiError("Chưa xác định kết quả đối ứng.", 502);
+  return result;
 }

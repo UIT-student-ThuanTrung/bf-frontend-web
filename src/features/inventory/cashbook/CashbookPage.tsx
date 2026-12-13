@@ -7,7 +7,9 @@ import { Pagination, ReadError } from "@/shared/ui/ReadFeedback";
 import { boundary, categories, detail, formatTime, image, list, money, type Entry, type Filters } from "@/features/inventory/api/cashbook";
 import { ManualDialog } from "@/features/inventory/cashbook/ManualDialog";
 
-const source = { MANUAL: "Thủ công", ORDER_PAYMENT: "Bán hàng", ORDER_REFUND: "Hoàn tiền", RECEIPT_PAYMENT: "Nhập kho" };
+import { ReversalPanel } from "./ReversalPanel";
+
+const source = { MANUAL_REVERSAL: "Đối ứng", MANUAL: "Thủ công", ORDER_PAYMENT: "Bán hàng", ORDER_REFUND: "Hoàn tiền", RECEIPT_PAYMENT: "Nhập kho" };
 const funds = { CASH: "Tiền mặt", BANK: "Ngân hàng" };
 function amount(e: Entry) { return (e.direction === "IN" ? "+ " : "− ") + money(e.amount); }
 
@@ -75,24 +77,26 @@ function Ledger({ zone }: { zone: string }) {
         </tr>)}</tbody></table></div>}
       <Pagination page={page.page} last={(page.page + 1) * page.size >= page.total} total={page.total} busy={query.isFetching} change={next => filter({ ...filters, page: next })} />
     </>}
-    {selected && <EntryDetail id={selected} zone={zone} close={() => select("")} />}
+    {selected && <EntryDetail key={selected} select={select} id={selected} zone={zone} close={() => select("")} />}
     {creating && <ManualDialog close={() => create(false)} saved={item => {
       create(false); notify("Đã ghi phiếu #" + item.entryId + " · " + amount(item)); void client.invalidateQueries({ queryKey: key });
     }} />}
   </>;
 }
 
-function EntryDetail({ id, zone, close }: { id: string; zone: string; close: () => void }) {
+function EntryDetail({ id, zone, close, select }: { select: (id: string) => void; id: string; zone: string; close: () => void }) {
   const scope = useInventoryScope();
   const query = useQuery({ queryKey: [...scope.key, "cashbook", id], queryFn: ({ signal }) => detail(id, signal), retry: false });
+  const { busy } = useInventoryContext();
   const entry = query.data;
-  return <Dialog title={"Phiếu #" + id} onClose={close}>
+  return <Dialog busy={busy} title={"Phiếu #" + id} onClose={close}>
     {query.isError ? <ReadError error={query.error} retry={() => void query.refetch()} /> : !entry ? <p role="status">Đang tải phiếu…</p> : <>
       <h3>{amount(entry)} · {funds[entry.fund]}</h3>
       <p>{source[entry.sourceType]} · {formatTime(entry.createdAt, zone)}</p>
       <p>Danh mục: {entry.category || "—"}</p><p>Ghi chú: {entry.note || "—"}</p>
       <p>Mã nguồn: {entry.operationId}</p>{entry.shiftId && <p>Ca: {entry.shiftId}</p>}
       <p>Phiếu đã ghi sổ, chỉ được xem.</p>
+      {(entry.sourceType === "MANUAL" || entry.sourceType === "MANUAL_REVERSAL") && <ReversalPanel entry={entry} select={select} />}
       {entry.hasAttachment && <Evidence id={id} />}
     </>}
   </Dialog>;

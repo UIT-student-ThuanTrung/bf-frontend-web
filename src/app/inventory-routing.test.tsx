@@ -15,7 +15,7 @@ function route(path = "/warehouse", actual = false) {
     <Route path="/warehouse" element={<RequireRole area="warehouse">{actual ? <WarehousePage /> : <p>Kho được phép</p>}</RequireRole>} />
     <Route path="/admin/ingredients" element={<RequireRole area="admin"><p>Admin được phép</p></RequireRole>} />
     <Route path="/device/login" element={actual ? <DeviceLoginPage /> : <p>Cần nhập PIN</p>} />
-    <Route path="/login" element={<p>Cần OWNER login</p>} /><Route path="/pos/tables" element={<p>POS được phép</p>} />
+    <Route path="/login" element={<p>Cần OWNER login</p>} /><Route path="/pos/shift" element={<p>Ca làm việc</p>} /><Route path="/pos/tables" element={<p>POS được phép</p>} />
     <Route path="/kds/kitchen" element={<p>KDS được phép</p>} /><Route path="/platform/tenants" element={<p>Portal được phép</p>} />
   </Routes></MemoryRouter></AppProviders>);
 }

@@ -82,3 +82,35 @@ it("rejects a warehouse-only account before requesting financial data", async ()
   expect(fetcher).not.toHaveBeenCalled();
   expect(boundary("", "Asia/Ho_Chi_Minh")).toBeUndefined();
 });
+
+it("reverses a locked manual entry once for the original amount in an explicitly selected current drawer", async () => {
+  const manual = { ...auto, sourceType: "MANUAL", shiftId: branchA };
+  const writes: Record<string, unknown>[] = [];
+  mockInventory(async (url, opts) => {
+    const path = new URL(url).pathname;
+    if (path.endsWith("/categories")) return json([]);
+    if (path.endsWith("/drawers")) return json([{ shiftId: branchB, label: "Quầy mới" }]);
+    if (path.endsWith("/entries")) return json({ items: [manual], total: 1, page: 0, size: 20, balances, opening: balances, closing: balances });
+    if (path.endsWith("/" + manual.entryId)) return json(manual);
+    if (path.endsWith("/reversal")) {
+      if (opts?.method !== "POST") return json({ eligible: writes.length < 2, reversalId: writes.length < 2 ? null : "22" });
+      const body = bodyOf(opts); writes.push(body);
+      if (writes.length === 1) return failure("Không rõ kết quả", 503);
+      return json({ ...manual, entryId: "22", operationId: body.operationId, shiftId: branchB, direction: "IN", sourceType: "MANUAL_REVERSAL" });
+    }
+    return defaultInventoryResponse(url, opts);
+  });
+  inventoryView(<CashbookPage />);
+  fireEvent.click(await screen.findByText("#" + manual.entryId));
+  fireEvent.click(await screen.findByText("Lập phiếu đối ứng"));
+  const drawer = await screen.findByLabelText("Két đang mở");
+  fireEvent.change(screen.getByLabelText("Lý do đối ứng"), { target: { value: "Ghi nhầm" } });
+  fireEvent.click(screen.getByText("Xác nhận đảo toàn bộ")); expect(writes).toHaveLength(0);
+  fireEvent.change(drawer, { target: { value: branchB } });
+  fireEvent.click(screen.getByText("Xác nhận đảo toàn bộ"));
+  fireEvent.click(await screen.findByText("Gửi lại đúng phiếu đối ứng"));
+  await screen.findByText("Đã đối ứng #22");
+  expect(writes[0]).toEqual({ operationId: expect.any(String), reason: "Ghi nhầm", shiftId: branchB });
+  expect(writes[1]).toEqual(writes[0]);
+  expect(screen.queryByText("Lập phiếu đối ứng")).toBeNull();
+});
