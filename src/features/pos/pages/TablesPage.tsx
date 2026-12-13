@@ -1,3 +1,4 @@
+import { TakeawayQueue } from "../components/TakeawayQueue";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LayoutGrid, Map, Maximize2, RefreshCw, ZoomIn, ZoomOut } from "lucide-react";
@@ -43,6 +44,7 @@ export function TablesPage() {
 function Tables() {
   const queryClient = useQueryClient();
   const user = useSession()?.claims;
+  const [queue, showQueue] = useState(false);
   const [selectedArea, setSelectedArea] = useState<string>("Tất cả");
   const [viewMode, setViewMode] = useState<"grid" | "map">("grid");
   const [zoom, setZoom] = useState(1);
@@ -52,7 +54,7 @@ function Tables() {
 
   const overviewQuery = useQuery({
     queryKey: ["tables", "overview", getSessionEpoch(), user?.tenantId, user?.branchId],
-    enabled: !!user?.branchId,
+    enabled: !!user?.branchId && !queue,
     retry: false,
     queryFn: async () => {
       const result = await getTableOverview(user?.branchId);
@@ -88,10 +90,15 @@ function Tables() {
     setViewMode("map");
   }
 
+  const canQueue = !!user?.branchId && ["OWNER", "MANAGER", "CASHIER"].includes(user.role);
+  if (canQueue && queue) return <TakeawayQueue back={() => showQueue(false)} />;
+
   return (
     <div className="pos-tables h-full flex flex-col p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-1 shrink-0">
         <div className="flex items-center gap-2 overflow-x-auto">
+          {canQueue && <button type="button" className="min-h-12 shrink-0 rounded-lg border px-4 font-semibold"
+            onClick={() => showQueue(true)}>Mang đi</button>}
           {areaNames.map((area) => (
             <button
               key={area}

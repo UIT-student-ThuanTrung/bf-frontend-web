@@ -11,7 +11,9 @@ import { activeQr, commit, menu, orderDrawers, readTicket, unresolved, type Comm
 import type { PosTable } from "../types";
 import "./ticket.css";
 
-export function OrderModal({ table, onClose, onTableUpdate }: { table: PosTable; onClose: () => void; onTableUpdate: () => void }) {
+export function OrderModal({ table, onClose, onTableUpdate }: { table: PosTable | {
+  id: null; name: string; area: string; orderId?: string; status: "AVAILABLE" | "OCCUPIED"; locked: false;
+}; onClose: () => void; onTableUpdate: () => void }) {
   const role = getSessionSnapshot()?.claims.role;
   const cashier = role === "CASHIER";
   const waiter = role === "WAITER";
@@ -21,9 +23,9 @@ export function OrderModal({ table, onClose, onTableUpdate }: { table: PosTable;
   const drawer = useQuery({ queryKey: ["pos-drawer", epoch, table.id, table.orderId], enabled: cashier || waiter || substitute, queryFn: ({ signal }) => orderDrawers(signal, table.orderId), retry: false, staleTime: 0, gcTime: 0 });
   const origin = waiter ? drawer.data?.find(d => d.shiftId === selected) : drawer.data?.[0];
   const shift = origin?.shiftId;
-  const [orderId, opened] = useState(table.orderId ?? unresolved(table.id)?.orderId);
+  const [orderId, opened] = useState(table.orderId ?? unresolved(table.id, table.orderId)?.orderId);
   const [busy, setBusy] = useState(false);
-  const [retry, hold] = useState(() => unresolved(table.id));
+  const [retry, hold] = useState(() => unresolved(table.id, table.orderId ?? orderId));
   const [online, setOnline] = useState(navigator.onLine);
   const [notice, notify] = useState("");
   const [problem, warn] = useState("");
@@ -58,7 +60,7 @@ export function OrderModal({ table, onClose, onTableUpdate }: { table: PosTable;
       notify({ create: "Đã mở đơn.", items: "Đã thêm món.", "send-to-kitchen": "Đã ghi nhận yêu cầu gửi bếp.", pay: "Đã ghi nhận khoản thu.", vietqr: "Đã nhận phiên VietQR." }[command.kind]);
     } catch (error) {
       if (signal.aborted) return;
-      const pending = unresolved(table.id);
+      const pending = unresolved(table.id, table.orderId ?? orderId);
       hold(pending);
       warn(errorMessage(error));
       if (!pending) {
@@ -72,7 +74,8 @@ export function OrderModal({ table, onClose, onTableUpdate }: { table: PosTable;
     if (!shift || orderId || table.status !== "AVAILABLE" || table.locked) return;
     const id = crypto.randomUUID();
     void send({ kind: "create", tableId: table.id, orderId: id, shiftId: shift, version: 0, key: crypto.randomUUID(),
-      body: { shiftId: shift, orderId: id, tableId: table.id, source: waiter ? "WAITER_TABLET" : "POS", orderType: "DINE_IN" } });
+      body: table.id === null ? { shiftId: shift, orderId: id, source: "POS", orderType: "TAKEAWAY" }
+        : { shiftId: shift, orderId: id, tableId: table.id, source: waiter ? "WAITER_TABLET" : "POS", orderType: "DINE_IN" } });
   }
   const order = query.data;
   return <Dialog title={table.name + " · " + table.area} busy={busy} onClose={onClose}>
@@ -91,9 +94,9 @@ export function OrderModal({ table, onClose, onTableUpdate }: { table: PosTable;
           {!shift ? <p>Chọn đúng ca của đơn.</p> : retry ? retry.shiftId !== shift ? <p role="alert">Kiểm tra yêu cầu chưa rõ kết quả tại ca gốc.</p> :
             <button disabled={disabled} onClick={() => void send(retry)}>Gửi lại đúng yêu cầu</button> :
             !orderId ? table.status !== "AVAILABLE" || table.locked ? <p>Bàn chưa sẵn sàng. Hãy cập nhật sơ đồ.</p> :
-              <button className="primary" disabled={disabled} onClick={create}>Mở đơn tại bàn</button> :
+              <button className="primary" disabled={disabled} onClick={create}>{table.id === null ? "Mở đơn mang đi" : "Mở đơn tại bàn"}</button> :
             query.isError ? <ReadError error={query.error} retry={refresh} /> : !order ? <p>Đang tải đơn…</p> : <>
-              <p>Đơn {order.orderId}</p>
+              <p>{order.queueNo && <strong>#{order.queueNo} · </strong>}Đơn {order.orderId}</p>
               <button disabled={disabled} onClick={refresh}>Cập nhật đơn</button>
               {!substitute && <Lines waiter={waiter} key={"lines-" + order.version} order={order} disabled={disabled} submit={send} />}
               {!waiter && !!order.items.length && <Checkout substitute={substitute} key={order.version} order={order} disabled={disabled} submit={send} refresh={refresh} />}
@@ -120,7 +123,7 @@ function Lines({ order, disabled, submit, waiter }: TicketProps & { waiter: bool
     {!waiter && editable && order.status === "DRAFT" && !order.items.length && <button disabled={disabled} onClick={() => {
       if (!discard) return confirmDiscard(true);
       submit({ kind: "discard", tableId: order.tableId, orderId: order.orderId, shiftId: order.shiftId, version: order.version, key: crypto.randomUUID() });
-    }}>{discard ? "Xác nhận bỏ nháp và nhả bàn" : "Bỏ đơn nháp trống"}</button>}
+    }}>{discard ? (order.tableId === null ? "Xác nhận bỏ đơn mang đi" : "Xác nhận bỏ nháp và nhả bàn") : "Bỏ đơn nháp trống"}</button>}
     {editable && <Menu key={order.version} order={order} disabled={disabled} submit={submit} />}
     {!!draft.length && !activeQr(order.orderId) && <button disabled={disabled} onClick={() => submit({
       kind: "send-to-kitchen", tableId: order.tableId, orderId: order.orderId, version: order.version, shiftId: order.shiftId,
