@@ -1,212 +1,150 @@
+import { z } from "zod";
 import { env } from "@/shared/config/env";
 import {
-  beginSessionBootstrap,
-  finishSessionBootstrap,
-  getAccessToken,
-  getRefreshToken,
-  getSessionSnapshot,
-  isAccessTokenExpiringSoon,
-  updateSessionTokens,
+  beginSessionBootstrap, finishSessionBootstrap, getSessionSnapshot, getSessionEpoch, getSessionSignal,
+  isBootstrapBlocked, refreshSessionWith, updateSessionTokens, type RefreshResult,
 } from "@/shared/auth/session";
-import { getActiveBranchId } from "@/shared/auth/branch-context";
-import type { ApiErrorResponse } from "@/shared/api/types";
 
 export interface RequestOptions extends Omit<RequestInit, "body"> {
   body?: unknown;
   params?: Record<string, string | number | boolean | undefined>;
-  /** Không gắn Bearer token. Dùng cho các endpoint đăng nhập và xác định gian hàng. */
   skipAuth?: boolean;
-  /**
-   * Header X-Tenant-Id CHỈ dùng cho endpoint công khai trước khi có token (ví dụ đăng nhập PIN nhân viên).
-   * Request đã xác thực lấy tenant từ JWT, không gửi header này.
-   */
   tenantId?: string;
-  /** Header X-Branch-Id để chọn chi nhánh đang thao tác (Multi-branch). */
   branchId?: string;
-  /** Header Idempotency-Key chống trùng lặp thao tác (VietQR, Refund, Payment). */
   idempotencyKey?: string;
+  noRefresh?: boolean;
+  responseMode?: "json" | "metadata" | "blob";
 }
-
+export interface ApiResult<T> { data: T; headers: Headers; status: number }
 export class ApiError extends Error {
   readonly status: number;
   readonly code?: string;
   readonly fieldErrors?: Record<string, string[]>;
-
-  constructor(message: string, status: number, code?: string, fieldErrors?: Record<string, string[]>) {
-    super(message);
-    this.name = "ApiError";
-    this.status = status;
-    this.code = code;
-    this.fieldErrors = fieldErrors;
+  readonly retryAfter?: string;
+  readonly requestId?: string;
+  constructor(message: string, status: number, code?: string, fieldErrors?: Record<string, string[]>, retryAfter?: string, requestId?: string) {
+    super(message); this.name = "ApiError"; this.status = status; this.code = code;
+    this.fieldErrors = fieldErrors; this.retryAfter = retryAfter; this.requestId = requestId;
   }
 }
+let unauthorized: (() => void) | null = null;
+let prepare: (() => Promise<void>) | null = null;
+export function setUnauthorizedHandler(handler: (() => void) | null) { unauthorized = handler; }
+export function setBeforeAuth(handler: (() => Promise<void>) | null) { prepare = handler; }
+const refreshSchema = z.object({
+  accessToken: z.string().min(1),
+  refreshToken: z.string().nullish(),
+  refreshExpiresAt: z.string().nullish(),
+  fullName: z.string().nullish(),
+  username: z.string().nullish(),
+  status: z.string().nullish(),
+});
 
-type UnauthorizedHandler = () => void;
-let onUnauthorized: UnauthorizedHandler | null = null;
-let inflightRefresh: Promise<string | null> | null = null;
-
-export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
-  onUnauthorized = handler;
+function gatewayUrl(path: string) {
+  return new URL(`${env.VITE_API_GATEWAY_URL}${path}`, window.location.origin).toString();
 }
 
-interface RefreshPayload {
-  accessToken?: string;
-  refreshToken?: string | null;
-  refreshExpiresAt?: string | null;
-  fullName?: string;
-  username?: string;
-  status?: string;
+async function requestRefresh(token: string | null): Promise<RefreshResult> {
+  const response = await fetch(gatewayUrl("/api/v1/auth/refresh"), {
+    method: "POST", credentials: "include", signal: getSessionSignal(),
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify(token ? { refreshToken: token } : {}),
+  });
+  if (!response.ok) throw new ApiError("Không thể khôi phục phiên đăng nhập.", response.status);
+  const value: unknown = await response.json();
+  const payload = refreshSchema.parse(value && typeof value === "object" && "data" in value ? value.data : value);
+  return { ...payload, profile: {
+    fullName: payload.fullName ?? undefined, username: payload.username ?? undefined, status: payload.status ?? undefined,
+  } };
 }
 
-async function performTokenRefresh(allowCookieOnly: boolean): Promise<string | null> {
-  const refreshToken = getRefreshToken();
-  if (!refreshToken && !allowCookieOnly) return null;
-
-  try {
-    const response = await fetch(buildUrl("/api/v1/auth/refresh"), {
-      method: "POST",
-      credentials: "include",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(refreshToken ? { refreshToken } : {}),
-    });
-    if (!response.ok) return null;
-    const raw: unknown = await response.json();
-    const payload = (isEnvelope(raw) ? raw.data : raw) as RefreshPayload | null;
-    if (!payload?.accessToken) return null;
-
-    const updated = updateSessionTokens(
-      payload.accessToken,
-      {
-        refreshToken: payload.refreshToken,
-        refreshExpiresAt: payload.refreshExpiresAt,
-      },
-      Date.now(),
-      {
-        fullName: payload.fullName,
-        username: payload.username,
-        status: payload.status,
-      },
-    );
-    return updated.accessToken;
-  } catch {
-    return null;
-  }
+export function ensureSessionFresh(force = false) {
+  return refreshSessionWith(requestRefresh, force);
 }
 
-function refreshAccessToken(allowCookieOnly = true): Promise<string | null> {
-  if (!inflightRefresh) {
-    inflightRefresh = performTokenRefresh(allowCookieOnly).finally(() => {
-      inflightRefresh = null;
-    });
-  }
-  return inflightRefresh;
-}
+let bootstrap: Promise<void> | null = null;
 
-/**
- * Khôi phục phiên đăng nhập từ HttpOnly Refresh Cookie khi người dùng tải lại trang (F5).
- */
-export async function bootstrapSession(): Promise<boolean> {
-  if (getSessionSnapshot() !== null) return true;
+export function bootstrapSession(): Promise<void> {
+  if (getSessionSnapshot() || isBootstrapBlocked()) return Promise.resolve();
+  if (bootstrap) return bootstrap;
   beginSessionBootstrap();
-  try {
-    const accessToken = await refreshAccessToken(true);
-    return Boolean(accessToken);
-  } finally {
+  const generation = getSessionEpoch();
+  bootstrap = requestRefresh(null).then(result => {
+    if (generation === getSessionEpoch() && !getSessionSnapshot()) {
+      updateSessionTokens(result.accessToken, result, Date.now(), result.profile);
+    }
+  }).catch(() => undefined).finally(() => {
+    bootstrap = null;
     finishSessionBootstrap();
-  }
+  });
+  return bootstrap;
 }
 
-function buildUrl(endpoint: string, params?: RequestOptions["params"]): string {
-  const base = endpoint.startsWith("http")
-    ? endpoint
-    : `${env.VITE_API_GATEWAY_URL}${endpoint.startsWith("/") ? "" : "/"}${endpoint}`;
-  if (!params) return base;
-
+const errorSchema = z.object({
+  message: z.string().optional(), errorCode: z.string().optional(), requestId: z.string().optional(),
+  errors: z.record(z.string(), z.union([z.string(), z.array(z.string())])).optional(),
+});
+export function apiClient(endpoint: string, options: RequestOptions & { responseMode: "blob" }): Promise<ApiResult<Blob>>;
+export function apiClient(endpoint: string, options: RequestOptions & { responseMode: "metadata" }): Promise<ApiResult<unknown>>;
+export function apiClient<T = unknown>(endpoint: string, options?: RequestOptions): Promise<T>;
+export async function apiClient(endpoint: string, options: RequestOptions = {}): Promise<unknown> {
+  const { body, params, skipAuth, tenantId, branchId, idempotencyKey, noRefresh, responseMode, headers, signal, ...init } = options;
+  if (!endpoint.startsWith("/api/")) throw new Error("Đường dẫn API không hợp lệ.");
+  if (tenantId && !skipAuth) throw new Error("Không truyền tenant header vào request đã xác thực.");
+  if (!skipAuth && !noRefresh) await prepare?.();
+  const session = getSessionSnapshot();
+  const token = skipAuth || (session && session.claims.expiresAt <= Date.now()) ? null : session?.accessToken;
+  const generation = getSessionEpoch();
+  if (!skipAuth && !token) {
+    if (!noRefresh && session) unauthorized?.();
+    throw new ApiError("Phiên đã kết thúc. Vui lòng đăng nhập lại.", 401);
+  }
+  const h = new Headers(headers);
+  if (!h.has("Accept")) h.set("Accept", responseMode === "blob" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/json");
+  const multipart = body instanceof FormData;
+  if (multipart) h.delete("Content-Type");
+  else if (body !== undefined) h.set("Content-Type", "application/json");
+  h.delete("Authorization");
+  h.delete("X-Tenant-Id");
+  h.delete("X-Branch-Id");
+  if (token) h.set("Authorization", `Bearer ${token}`);
+  if (skipAuth && tenantId) h.set("X-Tenant-Id", tenantId);
+  if (skipAuth && branchId) h.set("X-Branch-Id", branchId);
+  if (idempotencyKey) h.set("Idempotency-Key", idempotencyKey);
   const search = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined) search.append(key, String(value));
+  Object.entries(params ?? {}).forEach(([k, v]) => { if (v !== undefined) search.set(k, String(v)); });
+  const signals = [signal, token ? getSessionSignal() : null].filter((s): s is AbortSignal => !!s);
+  function assertContext() {
+    if (signal?.aborted) throw new DOMException("Đã hủy yêu cầu", "AbortError");
+    if (token && generation !== getSessionEpoch()) throw new DOMException("Phiên đã thay đổi", "AbortError");
   }
-  const query = search.toString();
-  if (!query) return base;
-  return `${base}${base.includes("?") ? "&" : "?"}${query}`;
-}
-
-async function readError(response: Response): Promise<ApiError> {
-  let data: Partial<ApiErrorResponse> = {};
-  try {
-    data = (await response.json()) as Partial<ApiErrorResponse>;
-  } catch {
-    // Phản hồi lỗi không phải JSON: dùng thông báo mặc định.
-  }
-  return new ApiError(
-    data.message ?? `Yêu cầu thất bại (HTTP ${response.status})`,
-    response.status,
-    data.errorCode,
-    data.errors,
-  );
-}
-
-function isEnvelope(value: unknown): value is { data: unknown } {
-  return typeof value === "object" && value !== null && "data" in value;
-}
-
-export async function apiClient<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
-  const { body, params, skipAuth, tenantId, branchId, idempotencyKey, headers, ...init } = options;
-
-  let token = skipAuth ? null : getAccessToken();
-  if (!skipAuth && (!token || isAccessTokenExpiringSoon(60_000))) {
-    const refreshed = await refreshAccessToken();
-    if (refreshed) {
-      token = refreshed;
-    } else if (!token && getSessionSnapshot() !== null) {
-      onUnauthorized?.();
-      throw new ApiError("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.", 401);
-    }
-  }
-
-  const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
-  const serializedBody =
-    body !== undefined ? (isFormData ? (body as FormData) : JSON.stringify(body)) : undefined;
-
-  const sendRequest = (bearer: string | null) => {
-    const requestHeaders = new Headers(headers);
-    requestHeaders.set("Accept", "application/json");
-    if (body !== undefined && !isFormData) requestHeaders.set("Content-Type", "application/json");
-    if (bearer) requestHeaders.set("Authorization", `Bearer ${bearer}`);
-    if (tenantId) requestHeaders.set("X-Tenant-Id", tenantId);
-    const resolvedBranchId = branchId ?? (bearer ? getActiveBranchId() : undefined);
-    if (resolvedBranchId) requestHeaders.set("X-Branch-Id", resolvedBranchId);
-    if (idempotencyKey) requestHeaders.set("Idempotency-Key", idempotencyKey);
-
-    return fetch(buildUrl(endpoint, params), {
-      ...init,
-      credentials: "include",
-      headers: requestHeaders,
-      body: serializedBody,
-    });
-  };
-
-  let response = await sendRequest(token);
-
-  if (response.status === 401 && !skipAuth) {
-    const refreshed = await refreshAccessToken();
-    if (refreshed && refreshed !== token) {
-      token = refreshed;
-      response = await sendRequest(token);
-    }
-  }
-
+  const response = await fetch(gatewayUrl(`${endpoint}${search.size ? `?${search}` : ""}`), {
+    ...init, credentials: "include", headers: h, signal: signals.length ? AbortSignal.any(signals) : undefined,
+    body: body === undefined ? undefined : multipart ? body : JSON.stringify(body),
+  });
+  assertContext();
   if (!response.ok) {
-    const error = await readError(response);
-    if (response.status === 401 && !skipAuth) onUnauthorized?.();
-    throw error;
+    let raw: unknown;
+    try { raw = await response.json(); } catch { /* Lỗi không JSON dùng thông báo chung. */ }
+    assertContext();
+    const parsed = errorSchema.safeParse(raw);
+    const data = parsed.success ? parsed.data : undefined;
+    const fields = data?.errors ? Object.fromEntries(Object.entries(data.errors).map(([k, v]) => [k, typeof v === "string" ? [v] : v])) : undefined;
+    if (response.status === 401 && !noRefresh && token && token === getSessionSnapshot()?.accessToken) unauthorized?.();
+    throw new ApiError(data?.message ?? `Yêu cầu thất bại (HTTP ${response.status}).`, response.status, data?.errorCode ?? fields?.code?.[0] ?? fields?.reason?.[0], fields, response.headers.get("Retry-After") ?? undefined, data?.requestId ?? response.headers.get("X-Request-Id") ?? undefined);
   }
-
-  if (response.status === 204) return undefined as T;
-
-  const json: unknown = await response.json();
-  return (isEnvelope(json) ? json.data : json) as T;
+  if (responseMode === "blob") {
+    const blob = await response.blob();
+    assertContext();
+    return { data: blob, headers: response.headers, status: response.status };
+  }
+  const value: unknown = response.status === 204 ? undefined : await response.json();
+  assertContext();
+  if (typeof value === "object" && value !== null && "success" in value && value.success === false) throw new ApiError("Máy chủ không xác nhận thao tác thành công.", response.status);
+  const data = typeof value === "object" && value !== null && "data" in value ? value.data : value;
+  return responseMode === "metadata" ? { data, headers: response.headers, status: response.status } : data;
+}
+export function errorMessage(error: unknown): string {
+  if (error instanceof ApiError) return error.message + (error.retryAfter ? ` Thử lại sau ${error.retryAfter} giây.` : "") + (error.requestId ? ` Mã hỗ trợ: ${error.requestId}.` : "");
+  return "Không thể hoàn tất yêu cầu. Kiểm tra kết nối và thử lại khi an toàn.";
 }

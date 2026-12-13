@@ -1,28 +1,14 @@
-import { useCallback } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { endSession, getAccessToken } from "@/shared/auth/session";
 import { apiClient } from "@/shared/api/client";
-
-/**
- * Thu hồi token tức thì tại API Gateway (Redis Blacklist), xóa phiên cục bộ và cache dữ liệu,
- * rồi chuyển về màn hình đăng nhập tương ứng khu vực.
- */
+import { endSession, getSessionEpoch, getSessionSnapshot, setBootstrapBlocked, setSessionNotice } from "@/shared/auth/session";
 export function useLogout(loginPath: string) {
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-
-  return useCallback(async () => {
-    const token = getAccessToken();
-    if (token) {
-      try {
-        await apiClient<void>("/api/v1/auth/logout", { method: "POST" });
-      } catch {
-        // Vẫn xóa phiên cục bộ nếu gateway tạm thời không truy cập được.
-      }
-    }
-    endSession();
-    queryClient.clear();
-    navigate(loginPath, { replace: true });
-  }, [navigate, queryClient, loginPath]);
+  const navigate = useNavigate(); const client = useQueryClient(); const busy = useRef(false); const [pending, setPending] = useState(false);
+  const logout = useCallback(async () => {
+    if (busy.current) return; busy.current = true; setPending(true); const generation = getSessionEpoch(); let failed = false;
+    try { if (getSessionSnapshot()) await apiClient("/api/v1/auth/logout", { method: "POST", noRefresh: true, signal: AbortSignal.timeout(5000) }); } catch { failed = true; }
+    finally { busy.current = false; setPending(false); if (generation === getSessionEpoch()) { setBootstrapBlocked(true); endSession(); await client.cancelQueries(); client.clear(); setSessionNotice(failed ? "Đã đóng phiên trên thiết bị; chưa xác nhận thu hồi phiên trên máy chủ." : "Đã đăng xuất."); navigate(loginPath, { replace: true }); } }
+  }, [client, navigate, loginPath]);
+  return { logout, pending };
 }

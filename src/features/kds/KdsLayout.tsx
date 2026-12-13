@@ -3,7 +3,7 @@ import { UtensilsCrossed, Home, Volume2, Wifi } from "lucide-react";
 import { useLogout } from "@/shared/auth/useLogout";
 
 export function KdsLayout() {
-  const logout = useLogout("/device/login");
+  const { logout, pending: loggingOut } = useLogout("/device/login");
 
   return (
     <div className="h-screen w-screen flex flex-col bg-slate-950 text-slate-100 overflow-hidden select-none">
@@ -32,10 +32,11 @@ export function KdsLayout() {
           </button>
           <button
             type="button"
-            onClick={logout}
-            className="flex items-center gap-1 bg-slate-800 hover:bg-slate-700 px-2.5 py-1.5 rounded text-slate-300 transition-colors"
+            disabled={loggingOut} onClick={() => void logout()}
+            aria-label="Đăng xuất / Đổi nhân viên"
+            className="min-h-12 min-w-12 text-lg flex items-center gap-2 bg-slate-800 hover:bg-slate-700 px-2.5 py-1.5 rounded text-slate-300 transition-colors"
           >
-            <Home className="w-3.5 h-3.5" /> Đăng xuất ca
+            <Home className="w-3.5 h-3.5" /> Đăng xuất / Đổi nhân viên
           </button>
         </div>
       </header>

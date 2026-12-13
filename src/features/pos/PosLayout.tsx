@@ -1,15 +1,16 @@
 import { useState } from "react";
-import { Outlet } from "react-router";
+import { Link, Outlet } from "react-router";
 import { Tablet, Home, Clock, Wifi, Lock } from "lucide-react";
 import { useLogout } from "@/shared/auth/useLogout";
 import { useSession } from "@/shared/auth/useSession";
 import { useActiveBranch } from "@/shared/auth/branch-context";
 import { ROLE_LABELS } from "@/shared/auth/roles";
+import { canUseRegister } from "@/features/pos/api/register";
 import { PosPinLockModal } from "@/features/auth/components/PosPinLockModal";
 
 export function PosLayout() {
   const session = useSession();
-  const logout = useLogout("/device/login");
+  const { logout, pending: loggingOut } = useLogout("/device/login");
   const { branch } = useActiveBranch();
   const role = session?.claims.role;
   const [locked, setLocked] = useState(false);
@@ -32,6 +33,11 @@ export function PosLayout() {
             <Wifi className="w-3.5 h-3.5 text-emerald-300" />
             <span>STOMP /ws/tables</span>
           </div>
+          {canUseRegister(role) && (
+            <Link to="/pos/shift" className="rounded-md bg-white/15 px-2.5 py-1.5 font-semibold hover:bg-white/25">
+              Ca làm việc
+            </Link>
+          )}
           {role && (
             <div className="flex items-center gap-1.5 text-blue-50 font-semibold">
               <Clock className="w-3.5 h-3.5" />
@@ -47,6 +53,7 @@ export function PosLayout() {
           </button>
           <button
             type="button"
+            disabled={loggingOut}
             onClick={() => void logout()}
             className="flex items-center gap-1 bg-white/15 hover:bg-white/25 px-2.5 py-1.5 rounded-md font-semibold transition-colors"
           >

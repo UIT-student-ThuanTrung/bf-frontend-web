@@ -1,19 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
-import { useMutation } from "@tanstack/react-query";
 import { Eye, EyeOff } from "lucide-react";
 import { loginStaff } from "@/features/auth/api/auth-api";
-import { ApiError } from "@/shared/api/client";
+import { decodeJwtClaims } from "@/shared/auth/jwt";
+import { useAction } from "@/shared/lib/use-action";
 import { defaultRouteForRole } from "@/shared/auth/roles";
-import { isSessionActive, startSession } from "@/shared/auth/session";
+import { getSessionNotice, isSessionActive, startStaffSession } from "@/shared/auth/session";
 import { useSession } from "@/shared/auth/useSession";
 import { getDeviceConfig } from "@/shared/device/device-config";
-
-interface StaffCredentials {
-  tenantId: string;
-  username: string;
-  pin: string;
-}
 
 export function DeviceLoginPage() {
   const session = useSession();
@@ -24,45 +18,33 @@ export function DeviceLoginPage() {
   const [pin, setPin] = useState("");
   const [showPin, setShowPin] = useState(false);
 
-  const mutation = useMutation({
-    mutationFn: (credentials: StaffCredentials) =>
-      loginStaff(credentials.tenantId, { username: credentials.username, pin: credentials.pin }),
-    onSuccess: (data) => {
-      const active = startSession(
-        data.accessToken,
-        Date.now(),
-        {
-          fullName: data.fullName,
-          username: data.username,
-          status: data.status,
-          tenantName: device?.tenantName,
-          tenantCode: device?.tenantCode,
-        },
-        {
-          refreshToken: data.refreshToken,
-          refreshExpiresAt: data.refreshExpiresAt,
-        },
-      );
-      navigate(defaultRouteForRole(active.claims.role), { replace: true });
-    },
-    // PIN không được giữ lại sau khi gửi (xem .agent/rules/40-security).
-    onSettled: () => setPin(""),
-  });
+  const action = useAction();
 
-  if (!device) {
-    return <Navigate to="/device/setup" replace />;
-  }
-  if (isSessionActive(session)) {
-    return <Navigate to={defaultRouteForRole(session.claims.role)} replace />;
-  }
+  if (!device) return <Navigate to="/device/setup" replace />;
+  if (isSessionActive(session)) return <Navigate to={defaultRouteForRole(session.claims.role)} replace />;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!device) return;
-    mutation.mutate({ tenantId: device.tenantId, username: username.trim(), pin });
+    void action.run(async signal => {
+      try {
+        const data = await loginStaff(device.tenantId, { username: username.trim(), pin }, signal);
+        const claims = decodeJwtClaims(data.accessToken);
+        if (claims.tenantId !== device.tenantId || data.tenantId !== device.tenantId
+            || claims.subject !== data.userId || claims.role !== data.roleCode || data.status !== "ACTIVE"
+            || (data.branchId && claims.branchId !== data.branchId)) {
+          throw new Error("Ngữ cảnh nhân viên không hợp lệ.");
+        }
+        startStaffSession(data.accessToken, data.refreshToken, data.refreshExpiresAt, {
+          fullName: data.fullName, username: data.username, status: data.status,
+          tenantName: device.tenantName, tenantCode: device.tenantCode,
+        });
+        navigate(defaultRouteForRole(claims.role), { replace: true });
+      } finally {
+        setPin("");
+      }
+    });
   }
-
-  const message = mutation.error instanceof ApiError ? mutation.error.message : "Không thể đăng nhập. Vui lòng thử lại.";
 
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col justify-center py-12 px-4">
@@ -72,6 +54,7 @@ export function DeviceLoginPage() {
         <p className="mt-1 text-sm text-slate-600">Đăng nhập ca làm việc bằng tài khoản và mã PIN của bạn.</p>
 
         <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
+          {getSessionNotice() && <p role="status" className="text-sm text-slate-600">{getSessionNotice()}</p>}
           <div>
             <label htmlFor="username" className="block text-sm font-medium text-slate-700">
               Tên đăng nhập
@@ -118,18 +101,18 @@ export function DeviceLoginPage() {
             </div>
           </div>
 
-          {mutation.isError && (
+          {action.message && (
             <p role="alert" className="text-sm text-rose-600">
-              {message}
+              {action.message}
             </p>
           )}
 
           <button
             type="submit"
-            disabled={mutation.isPending}
+            disabled={action.busy}
             className="w-full py-2.5 rounded-lg text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60"
           >
-            {mutation.isPending ? "Đang đăng nhập…" : "Đăng nhập ca"}
+            {action.busy ? "Đang đăng nhập…" : "Đăng nhập ca"}
           </button>
         </form>
 

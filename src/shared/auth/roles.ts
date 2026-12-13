@@ -1,11 +1,12 @@
-export const USER_ROLES = ["OWNER", "MANAGER", "CASHIER", "WAITER", "KITCHEN", "STOREKEEPER"] as const;
+export const USER_ROLES = ["OWNER", "MANAGER", "CASHIER", "WAITER", "KITCHEN", "STOREKEEPER", "SUPER_ADMIN"] as const;
 
 export type UserRole = (typeof USER_ROLES)[number];
 
-/** Các khu vực giao diện web. App Kho (STOREKEEPER) là ứng dụng mobile riêng, không nằm trong danh sách này. */
-export type AppArea = "admin" | "pos" | "kds";
+/** Các khu vực giao diện; App Kho responsive dùng chung SPA theo approved Batch3. */
+export type AppArea = "admin" | "pos" | "kds" | "platform" | "warehouse";
 
 export const ROLE_LABELS: Record<UserRole, string> = {
+  SUPER_ADMIN: "Quản trị nền tảng",
   OWNER: "Chủ cửa hàng",
   MANAGER: "Quản lý",
   CASHIER: "Thu ngân",
@@ -15,6 +16,8 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 };
 
 const AREA_ROLES: Record<AppArea, readonly UserRole[]> = {
+  warehouse: ["OWNER", "MANAGER", "STOREKEEPER"],
+  platform: ["SUPER_ADMIN"],
   admin: ["OWNER", "MANAGER"],
   pos: ["OWNER", "MANAGER", "CASHIER", "WAITER"],
   kds: ["OWNER", "MANAGER", "KITCHEN"],
@@ -30,6 +33,8 @@ export function canAccessArea(role: UserRole, area: AppArea): boolean {
  */
 export function defaultRouteForRole(role: UserRole): string {
   switch (role) {
+    case "SUPER_ADMIN":
+      return "/platform/tenants";
     case "OWNER":
     case "MANAGER":
       return "/admin/dashboard";
@@ -39,6 +44,10 @@ export function defaultRouteForRole(role: UserRole): string {
     case "KITCHEN":
       return "/kds/kitchen";
     case "STOREKEEPER":
-      return "/";
+      return "/warehouse";
   }
 }
+
+export function canManageInventory(role: UserRole): boolean { return role === "OWNER" || role === "MANAGER"; }
+export function canSelectInventoryBranch(role: UserRole): boolean { return role === "OWNER"; }
+export function warehouseLoginPath(role?: UserRole): string { return role === "OWNER" ? "/login" : "/device/login"; }

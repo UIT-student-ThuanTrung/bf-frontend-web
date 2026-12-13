@@ -1,0 +1,110 @@
+import { useState, type FormEvent } from "react";
+import { Navigate } from "react-router";
+import { ApiError } from "@/shared/api/client";
+import { useSession } from "@/shared/auth/useSession";
+import { useAction } from "@/shared/lib/use-action";
+import { Button } from "@/shared/ui/Button";
+import { Dialog } from "@/shared/ui/Dialog";
+import { Input } from "@/shared/ui/Input";
+import { ReadError } from "@/shared/ui/ReadFeedback";
+import { createBranch } from "@/features/inventory/api/branch-api";
+import { useBranches } from "@/features/inventory/api/use-inventory";
+
+export function BranchManagementPage() {
+  const session = useSession();
+  if (session?.claims.role !== "OWNER") return <Navigate to="/admin/dashboard" replace />;
+  return <OwnerBranches key={session.claims.tenantId} />;
+}
+
+function OwnerBranches() {
+  const query = useBranches();
+  const [open, setOpen] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  return (
+    <section className="space-y-5">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-slate-900">Chi nhánh</h1>
+        <Button type="button" onClick={() => { setNotice(""); setOpen(true); }}>Tạo chi nhánh</Button>
+      </header>
+      {notice && <p role="status" className="text-sm text-emerald-700">{notice}</p>}
+      {query.isPending && <p role="status">Đang tải danh sách chi nhánh…</p>}
+      {query.isError && <ReadError error={query.error} busy={query.isFetching} retry={() => void query.refetch()} />}
+      {query.isSuccess && (
+        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+          <table className="w-full text-left text-sm" aria-label="Danh sách chi nhánh">
+            <thead className="bg-slate-50 text-slate-600">
+              <tr>
+                <th scope="col" className="px-4 py-3">Mã chi nhánh</th>
+                <th scope="col" className="px-4 py-3">Tên chi nhánh</th>
+                <th scope="col" className="px-4 py-3">Múi giờ</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {query.data.branches.map(branch => (
+                <tr key={branch.branchId}>
+                  <td className="px-4 py-3 font-medium">{branch.branchCode}</td>
+                  <td className="px-4 py-3">{branch.name}</td>
+                  <td className="px-4 py-3">{branch.timezone}</td>
+                </tr>
+              ))}
+              {!query.data.branches.length && <tr><td colSpan={3} className="px-4 py-3">Chưa có chi nhánh.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {open && <CreateBranchDialog onClose={() => setOpen(false)} onCreated={name => {
+        setOpen(false);
+        setNotice(`Đã tạo chi nhánh ${name}.`);
+        void query.refetch();
+      }} />}
+    </section>
+  );
+}
+
+function CreateBranchDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (name: string) => void }) {
+  const action = useAction();
+  const [code, setCode] = useState("");
+  const [name, setName] = useState("");
+  const [address, setAddress] = useState("");
+  const [phone, setPhone] = useState("");
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void action.run(async signal => {
+      try {
+        const branch = await createBranch({
+          branchCode: code.trim(),
+          name: name.trim(),
+          address: address.trim() || undefined,
+          phone: phone.trim() || undefined,
+        }, signal);
+        onCreated(branch.name);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 409) {
+          action.setMessage("Mã chi nhánh đã được sử dụng trong gian hàng này.");
+          return;
+        }
+        throw error;
+      }
+    });
+  }
+
+  return <Dialog title="Tạo chi nhánh" onClose={onClose} busy={action.busy}>
+    <form onSubmit={submit} className="space-y-4">
+      <Input id="branch-code" label="Mã chi nhánh" required maxLength={30}
+        pattern="[A-Za-z0-9][A-Za-z0-9_\x2D]{0,29}" value={code} onChange={event => setCode(event.target.value)}
+        disabled={action.busy} />
+      <Input id="branch-name" label="Tên chi nhánh" required maxLength={120} value={name}
+        onChange={event => setName(event.target.value)} disabled={action.busy} />
+      <Input id="branch-address" label="Địa chỉ" maxLength={255} value={address}
+        onChange={event => setAddress(event.target.value)} disabled={action.busy} />
+      <Input id="branch-phone" label="Số điện thoại" type="tel" maxLength={15} value={phone}
+        pattern="\+?[0-9]{7,14}" onChange={event => setPhone(event.target.value)} disabled={action.busy} />
+      {action.message && <p role="alert" className="text-sm text-red-700">{action.message}</p>}
+      <Button type="submit" disabled={action.busy || !code.trim() || !name.trim()}>
+        {action.busy ? "Đang tạo…" : "Lưu chi nhánh"}
+      </Button>
+    </form>
+  </Dialog>;
+}

@@ -2,6 +2,8 @@ import { NavLink, Outlet } from "react-router";
 import { LogOut, UserCircle2 } from "lucide-react";
 import { useLogout } from "@/shared/auth/useLogout";
 import { useSession } from "@/shared/auth/useSession";
+import { selectBranch } from "@/features/inventory/api/branch-api";
+import { useAction } from "@/shared/lib/use-action";
 import { useActiveBranch } from "@/shared/auth/branch-context";
 import { ROLE_LABELS } from "@/shared/auth/roles";
 import { cn } from "@/shared/lib/utils";
@@ -17,15 +19,20 @@ const NAV_ITEMS = [
   { to: "/admin/vietqr-reconciliation", label: "Đối soát VietQR" },
   { to: "/admin/ai-ocr", label: "AI Bill OCR" },
   { to: "/admin/recipes", label: "Định lượng" },
-  { to: "/admin/inventory", label: "Kho" },
+  { to: "/admin/ingredients", label: "Nguyên liệu" },
+  { to: "/admin/stock", label: "Tồn kho" },
+  { to: "/warehouse", label: "App Kho" },
+  { to: "/pos/shift", label: "Ca làm việc" },
+  { to: "/admin/branches", label: "Chi nhánh", ownerOnly: true },
   { to: "/admin/cashflow", label: "Sổ quỹ" },
   { to: "/admin/ai-reports", label: "Báo cáo AI" },
 ] as const;
 
 export function AdminLayout() {
   const session = useSession();
-  const logout = useLogout("/login");
-  const { branchId, branches, setBranchId } = useActiveBranch();
+  const { logout, pending: loggingOut } = useLogout("/login");
+  const { branchId, branches } = useActiveBranch();
+  const branchAction = useAction();
   const role = session?.claims.role;
 
   return (
@@ -36,7 +43,7 @@ export function AdminLayout() {
           <div className="flex items-center gap-3 min-w-0">
             <span className="font-bold text-base tracking-tight whitespace-nowrap shrink-0">BF F&amp;B Admin</span>
             <nav className="flex items-center gap-1 overflow-x-auto max-w-full py-0.5">
-              {NAV_ITEMS.map((item) => (
+              {NAV_ITEMS.filter(item => !("ownerOnly" in item) || role === "OWNER").map((item) => (
                 <NavLink
                   key={item.to}
                   to={item.to}
@@ -56,13 +63,20 @@ export function AdminLayout() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {branches.length > 0 && (
+            {role === "OWNER" && branches.length > 0 && (
               <select
                 aria-label="Chọn chi nhánh làm việc"
                 value={branchId}
-                onChange={(e) => setBranchId(e.target.value)}
+                disabled={branchAction.busy}
+                onChange={(event) => {
+                  const selected = event.target.value;
+                  if (selected && selected !== branchId) {
+                    void branchAction.run(signal => selectBranch(selected, signal));
+                  }
+                }}
                 className="bg-[var(--color-bg-subtle,#f1f5f9)] text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-full outline-none cursor-pointer"
               >
+                {!branchId && <option value="">Chọn chi nhánh</option>}
                 {branches.map((b) => (
                   <option key={b.branchId} value={b.branchId}>
                     {b.branchName}
@@ -91,6 +105,7 @@ export function AdminLayout() {
 
             <button
               type="button"
+              disabled={loggingOut}
               onClick={() => void logout()}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold bg-white/15 hover:bg-white/25 transition-colors whitespace-nowrap"
             >
@@ -102,6 +117,7 @@ export function AdminLayout() {
       </header>
 
       <main className="flex-1 w-full max-w-[1440px] mx-auto px-6 py-6">
+        {branchAction.message && <p role="alert" className="mb-4 text-sm text-red-700">{branchAction.message}</p>}
         <Outlet />
       </main>
     </div>

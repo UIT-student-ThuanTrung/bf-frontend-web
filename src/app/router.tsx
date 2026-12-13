@@ -8,9 +8,6 @@ import { NotFoundPage } from "@/shared/ui/NotFoundPage";
 const LandingPage = lazy(() => import("@/features/landing/pages/LandingPage").then((m) => ({ default: m.LandingPage })));
 const OwnerLoginPage = lazy(() => import("@/features/auth/pages/OwnerLoginPage").then((m) => ({ default: m.OwnerLoginPage })));
 const RegisterPage = lazy(() => import("@/features/auth/pages/RegisterPage").then((m) => ({ default: m.RegisterPage })));
-const ResetPasswordAndBranchPage = lazy(() =>
-  import("@/features/auth/pages/ResetPasswordAndBranchPage").then((m) => ({ default: m.ResetPasswordAndBranchPage })),
-);
 const DeviceSetupPage = lazy(() => import("@/features/auth/pages/DeviceSetupPage").then((m) => ({ default: m.DeviceSetupPage })));
 const DeviceLoginPage = lazy(() => import("@/features/auth/pages/DeviceLoginPage").then((m) => ({ default: m.DeviceLoginPage })));
 
@@ -47,8 +44,27 @@ const PosLayout = lazy(() => import("@/features/pos/PosLayout").then((m) => ({ d
 const PosTablesPage = lazy(() => import("@/features/pos/pages/TablesPage").then((m) => ({ default: m.TablesPage })));
 const KdsLayout = lazy(() => import("@/features/kds/KdsLayout").then((m) => ({ default: m.KdsLayout })));
 const KitchenPage = lazy(() => import("@/features/kds/pages/KitchenPage").then((m) => ({ default: m.KitchenPage })));
+const RecoveryPage = lazy(() => import("@/features/auth/pages/RecoveryPage").then(m => ({ default: m.RecoveryPage })));
+const PlatformLoginPage = lazy(() => import("@/features/platform/pages/PlatformLoginPage").then(m => ({ default: m.PlatformLoginPage })));
+const PlatformLayout = lazy(() => import("@/features/platform/PlatformLayout").then(m => ({ default: m.PlatformLayout })));
+const TenantDirectoryPage = lazy(() => import("@/features/platform/pages/TenantDirectoryPage").then(m => ({ default: m.TenantDirectoryPage })));
+const TenantDetailPage = lazy(() => import("@/features/platform/pages/TenantDetailPage").then(m => ({ default: m.TenantDetailPage })));
+
+const AdminIngredientsPage = lazy(() => import("@/features/inventory/pages/InventoryPages").then(m => ({ default: m.AdminIngredientsPage })));
+const ShiftPage = lazy(() => import("@/features/pos/pages/ShiftPage").then(m => ({ default: m.ShiftPage })));
+const CashbookPage = lazy(() => import("@/features/inventory/cashbook/CashbookPage").then(m => ({ default: m.CashbookPage })));
+const RecipePage = lazy(() => import("@/features/recipes/pages/RecipePage").then(m => ({ default: m.RecipePage })));
+const AdminStockPage = lazy(() => import("@/features/inventory/pages/InventoryPages").then(m => ({ default: m.AdminStockPage })));
+const WarehousePage = lazy(() => import("@/features/inventory/pages/InventoryPages").then(m => ({ default: m.WarehousePage })));
+
 const PlatformPortalPage = lazy(() =>
   import("@/features/platform/pages/PlatformPortalPage").then((m) => ({ default: m.PlatformPortalPage })),
+);
+const BranchManagementPage = lazy(() =>
+  import("@/features/admin/pages/BranchManagementPage").then((m) => ({ default: m.BranchManagementPage })),
+);
+const AdminDashboardPage = lazy(() =>
+  import("@/features/admin/pages/DashboardPage").then((m) => ({ default: m.DashboardPage })),
 );
 
 function Loading() {
@@ -59,10 +75,22 @@ const router = createBrowserRouter([
   { path: "/", element: <LandingPage /> },
   { path: "/login", element: <OwnerLoginPage /> },
   { path: "/register", element: <RegisterPage /> },
-  { path: "/forgot-password", element: <ResetPasswordAndBranchPage /> },
+  { path: "/forgot-password", element: <RecoveryPage /> },
+  { path: "/reset-password", element: <RecoveryPage /> },
+  { path: "/warehouse", element: <RequireRole area="warehouse"><WarehousePage /></RequireRole> },
   { path: "/device/setup", element: <DeviceSetupPage /> },
   { path: "/device/login", element: <DeviceLoginPage /> },
-  { path: "/platform", element: <PlatformPortalPage /> },
+  { path: "/platform/login", element: <PlatformLoginPage /> },
+  {
+    path: "/platform",
+    element: <RequireRole area="platform"><PlatformLayout /></RequireRole>,
+    children: [
+      { index: true, element: <Navigate to="tenants" replace /> },
+      { path: "tenants", element: <TenantDirectoryPage /> },
+      { path: "tenants/:tenantId", element: <TenantDetailPage /> },
+      { path: "audit", element: <PlatformPortalPage /> },
+    ],
+  },
   {
     path: "/admin",
     element: (
@@ -72,11 +100,13 @@ const router = createBrowserRouter([
     ),
     children: [
       { index: true, element: <Navigate to="menu" replace /> },
-      // Các chức năng ngoài phạm vi BE đã liệt kê -> trang trắng tinh (BlankPage)
-      { path: "dashboard", element: <BlankPage /> },
-      { path: "recipes", element: <BlankPage /> },
-      { path: "inventory", element: <BlankPage /> },
-      { path: "cashflow", element: <BlankPage /> },
+      { path: "dashboard", element: <AdminDashboardPage /> },
+      { path: "branches", element: <BranchManagementPage /> },
+      { path: "recipes", element: <RecipePage /> },
+      { path: "inventory", element: <Navigate to="../stock" replace /> },
+      { path: "ingredients", element: <AdminIngredientsPage /> },
+      { path: "stock", element: <AdminStockPage /> },
+      { path: "cashflow", element: <CashbookPage /> },
       { path: "ai-reports", element: <BlankPage /> },
       // Các chức năng trong phạm vi BE 3.1–3.7 -> UI khớp Figma
       { path: "menu", element: <MenuCatalogPage /> },
@@ -100,6 +130,7 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <Navigate to="tables" replace /> },
       { path: "tables", element: <PosTablesPage /> },
+      { path: "shift", element: <ShiftPage /> },
     ],
   },
   {

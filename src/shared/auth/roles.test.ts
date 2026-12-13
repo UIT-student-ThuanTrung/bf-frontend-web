@@ -22,6 +22,13 @@ describe("defaultRouteForRole", () => {
   });
 
   it("STOREKEEPER không được trỏ tới khu vực admin (tránh vòng lặp chuyển hướng)", () => {
-    expect(defaultRouteForRole("STOREKEEPER")).toBe("/");
+    expect(defaultRouteForRole("STOREKEEPER")).toBe("/warehouse");
   });
+});
+
+it("SUPER_ADMIN vào Portal và không đi vào tenant workspace", () => {
+  expect(canAccessArea("SUPER_ADMIN", "platform")).toBe(true);
+  expect(canAccessArea("SUPER_ADMIN", "admin")).toBe(false);
+  expect(canAccessArea("OWNER", "platform")).toBe(false);
+  expect(defaultRouteForRole("SUPER_ADMIN")).toBe("/platform/tenants");
 });

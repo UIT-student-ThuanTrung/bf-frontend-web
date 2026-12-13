@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { Building2, KeyRound, Lock, LogOut, RefreshCw, ShieldCheck, UserCircle2, Users } from "lucide-react";
-import { enrollReceiptApprovalPin, refreshStaffSession, switchTenant } from "@/features/auth/api/auth-api";
-import { ApiError } from "@/shared/api/client";
+import { enrollReceiptApprovalPin, switchTenant } from "@/features/auth/api/auth-api";
+import { ApiError, ensureSessionFresh } from "@/shared/api/client";
 import { useActiveBranch } from "@/shared/auth/branch-context";
 import { ROLE_LABELS } from "@/shared/auth/roles";
-import { startSession } from "@/shared/auth/session";
+import { hasValidRefreshToken, startSession } from "@/shared/auth/session";
 import { useLogout } from "@/shared/auth/useLogout";
 import { useSession } from "@/shared/auth/useSession";
 import { Badge } from "@/shared/ui/Badge";
@@ -19,7 +19,7 @@ import { Input } from "@/shared/ui/Input";
 export function AccountProfilePage() {
   const session = useSession();
   const { branch } = useActiveBranch();
-  const logout = useLogout("/login");
+  const { logout, pending: loggingOut } = useLogout("/login");
 
   const [switchNotice, setSwitchNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [switchingId, setSwitchingId] = useState<string | null>(null);
@@ -33,7 +33,8 @@ export function AccountProfilePage() {
 
   if (!session) return null;
 
-  const { claims, profile, refreshToken } = session;
+  const { claims, profile } = session;
+  const renewable = hasValidRefreshToken(session);
   const expiresAtText = new Date(claims.expiresAt).toLocaleString("vi-VN");
   const availableTenants = profile?.availableTenants ?? [];
   const displayName = profile?.fullName?.trim() || profile?.email || profile?.username || ROLE_LABELS[claims.role];
@@ -52,7 +53,7 @@ export function AccountProfilePage() {
         ...profile,
         tenantCode,
         tenantName,
-      });
+      }, undefined, true);
       setSwitchNotice({ type: "ok", text: `Đã chuyển sang gian hàng "${tenantName}".` });
     } catch (err) {
       setSwitchNotice({
@@ -91,14 +92,10 @@ export function AccountProfilePage() {
   }
 
   async function handleRefreshStaff() {
-    if (!refreshToken) return;
+    if (!renewable) return;
     setRefreshing(true);
     try {
-      const res = await refreshStaffSession(refreshToken);
-      startSession(res.accessToken, Date.now(), profile, {
-        refreshToken: res.refreshToken,
-        refreshExpiresAt: res.refreshExpiresAt,
-      });
+      await ensureSessionFresh(true);
       setSwitchNotice({ type: "ok", text: "Đã gia hạn phiên làm việc nhân viên thành công." });
     } catch (err) {
       setSwitchNotice({
@@ -123,7 +120,7 @@ export function AccountProfilePage() {
               <Users className="w-4 h-4" /> Quản lý nhân viên
             </Button>
           </Link>
-          <Button size="sm" variant="danger" onClick={() => void logout()}>
+          <Button size="sm" variant="danger" disabled={loggingOut} onClick={() => void logout()}>
             <LogOut className="w-4 h-4" /> Đăng xuất
           </Button>
         </div>
@@ -177,7 +174,7 @@ export function AccountProfilePage() {
               <KeyRound className="w-4 h-4" /> Đổi / Đặt lại mật khẩu
             </Button>
           </Link>
-          {refreshToken && (
+          {renewable && (
             <Button size="sm" variant="ghost" disabled={refreshing} onClick={() => void handleRefreshStaff()}>
               <RefreshCw className="w-4 h-4" /> {refreshing ? "Đang gia hạn..." : "Gia hạn phiên ca làm việc"}
             </Button>

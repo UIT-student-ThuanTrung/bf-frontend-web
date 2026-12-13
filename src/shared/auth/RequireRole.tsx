@@ -1,10 +1,12 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router";
 import { isSessionActive } from "@/shared/auth/session";
 import { useSession, useSessionBootstrapping } from "@/shared/auth/useSession";
-import { canAccessArea, defaultRouteForRole, type AppArea } from "@/shared/auth/roles";
+import { canAccessArea, defaultRouteForRole, warehouseLoginPath, type AppArea } from "@/shared/auth/roles";
 
 const LOGIN_PATH: Record<AppArea, string> = {
+  warehouse: "/device/login",
+  platform: "/platform/login",
   admin: "/login",
   pos: "/device/login",
   kds: "/device/login",
@@ -21,19 +23,15 @@ interface RequireRoleProps {
  */
 export function RequireRole({ area, children }: RequireRoleProps) {
   const session = useSession();
-  const bootstrapping = useSessionBootstrapping();
   const location = useLocation();
+  const bootstrapping = useSessionBootstrapping();
+  const lastRole = useRef(session?.claims.role);
+  if (session) lastRole.current = session.claims.role;
 
-  if (bootstrapping && !isSessionActive(session)) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 text-sm text-slate-600">
-        Đang khôi phục phiên đăng nhập…
-      </div>
-    );
-  }
+  if (bootstrapping && !session) return <p role="status">Đang khôi phục phiên…</p>;
 
   if (!isSessionActive(session)) {
-    return <Navigate to={LOGIN_PATH[area]} replace state={{ from: location.pathname }} />;
+    return <Navigate to={area === "warehouse" ? warehouseLoginPath(lastRole.current) : LOGIN_PATH[area]} replace state={{ from: location.pathname }} />;
   }
 
   if (!canAccessArea(session.claims.role, area)) {

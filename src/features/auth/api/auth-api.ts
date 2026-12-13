@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { apiClient } from "@/shared/api/client";
 import type { UserRole } from "@/shared/auth/roles";
 
@@ -196,8 +197,23 @@ export interface VietQrVerificationResponse {
   expiresAt?: string;
 }
 
-export function loginOwner(body: OwnerLoginRequest): Promise<OwnerLoginResponse> {
-  return apiClient<OwnerLoginResponse>("/api/v1/auth/login", { method: "POST", body, skipAuth: true });
+const tenantSummarySchema = z.object({
+  id: z.string().min(1), tenantCode: z.string(), tenantName: z.string(), status: z.string(),
+});
+const ownerLoginSchema = z.object({
+  accessToken: z.string().min(1),
+  currentTenant: tenantSummarySchema,
+  availableTenants: z.array(tenantSummarySchema),
+  user: z.object({
+    id: z.string(), email: z.string(), fullName: z.string(), roleCode: z.string(), status: z.string(),
+  }).optional(),
+  refreshToken: z.string().nullish(),
+  refreshExpiresAt: z.string().nullish(),
+});
+
+export async function loginOwner(body: OwnerLoginRequest, signal?: AbortSignal) {
+  const data = await apiClient("/api/v1/auth/login", { method: "POST", body, skipAuth: true, signal });
+  return ownerLoginSchema.parse(data);
 }
 
 export function registerAccount(body: RegisterAccountRequest): Promise<RegisterAccountResponse> {
@@ -217,25 +233,27 @@ export function createStore(body: CreateStoreRequest, registrationProof: string)
   });
 }
 
-export function resolveTenant(tenantCode: string): Promise<TenantInfoResponse> {
+export function resolveTenant(tenantCode: string, signal?: AbortSignal): Promise<TenantInfoResponse> {
   return apiClient<TenantInfoResponse>("/api/v1/auth/tenants/resolve", {
     method: "POST",
     body: { tenantCode },
     skipAuth: true,
+    signal,
   });
 }
 
-export function loginStaff(tenantId: string, body: StaffLoginRequest): Promise<StaffLoginResponse> {
+export function loginStaff(tenantId: string, body: StaffLoginRequest, signal?: AbortSignal): Promise<StaffLoginResponse> {
   return apiClient<StaffLoginResponse>("/api/v1/auth/staffs/login", {
     method: "POST",
     body,
     skipAuth: true,
     tenantId,
+    signal,
   });
 }
 
-export function forgotPassword(email: string): Promise<void> {
-  return apiClient<void>("/api/v1/auth/forgot-password", { method: "POST", body: { email }, skipAuth: true });
+export function forgotPassword(email: string, signal?: AbortSignal): Promise<void> {
+  return apiClient<void>("/api/v1/auth/forgot-password", { method: "POST", body: { email }, skipAuth: true, signal });
 }
 
 export function validateResetToken(token: string): Promise<ValidateResetTokenResponse> {
@@ -245,8 +263,16 @@ export function validateResetToken(token: string): Promise<ValidateResetTokenRes
   });
 }
 
-export function resetPassword(body: ResetPasswordRequest): Promise<void> {
-  return apiClient<void>("/api/v1/auth/reset-password", { method: "POST", body, skipAuth: true });
+export async function validateReset(token: string, signal?: AbortSignal) {
+  const data = await apiClient("/api/v1/auth/reset-password/validate", { params: { token }, skipAuth: true, signal });
+  return z.object({ valid: z.boolean() }).parse(data);
+}
+
+export function resetPassword(body: ResetPasswordRequest): Promise<void>;
+export function resetPassword(token: string, newPassword: string, signal?: AbortSignal): Promise<void>;
+export function resetPassword(request: ResetPasswordRequest | string, newPassword?: string, signal?: AbortSignal) {
+  const body = typeof request === "string" ? { token: request, newPassword } : request;
+  return apiClient<void>("/api/v1/auth/reset-password", { method: "POST", body, skipAuth: true, signal });
 }
 
 export function refreshSession(refreshToken: string): Promise<StaffLoginResponse> {
@@ -292,12 +318,13 @@ export function updatePlatformTenantStatus(
   });
 }
 
-export function listPlatformAuditLogs(): Promise<{ content?: PlatformAuditLogItem[] }> {
-  return apiClient("/api/v1/platform/audit-logs");
+export function listPlatformAuditLogs(signal?: AbortSignal): Promise<{ content?: PlatformAuditLogItem[] }> {
+  return apiClient("/api/v1/platform/audit-logs", { signal });
 }
 
-export function switchTenant(tenantId: string): Promise<AccessTokenResponse> {
-  return apiClient<AccessTokenResponse>("/api/v1/auth/switch-tenant", { method: "POST", body: { tenantId } });
+export async function switchTenant(tenantId: string, signal?: AbortSignal) {
+  const data = await apiClient("/api/v1/auth/switch-tenant", { method: "POST", body: { tenantId }, signal });
+  return z.object({ accessToken: z.string().min(1), currentTenant: tenantSummarySchema }).parse(data);
 }
 
 export function createStaff(body: CreateStaffRequest): Promise<StaffResponse> {
