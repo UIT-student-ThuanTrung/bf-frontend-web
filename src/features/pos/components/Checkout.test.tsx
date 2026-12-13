@@ -14,6 +14,7 @@ function setup(mode = "cash") {
   let takeawayId = branchB;
   let contact: Record<string, unknown> | null = null;
   let version = 3;
+  let people = 0;
   const payments: Record<string, unknown>[] = [];
   const ticket = () => {
     const paid = payments.reduce((sum, p) => sum + Number(p.amount), 0);
@@ -61,6 +62,21 @@ function setup(mode = "cash") {
       return json({ order: ticket() });
     }
     if (path.endsWith("/orders/" + takeawayId)) return json(ticket());
+    if (path.endsWith("/equal-bills")) {
+      if (opts?.method === "POST") {
+        const headers = new Headers(opts.headers);
+        const body = bodyOf(opts);
+        writes.push({ body, key: headers.get("Idempotency-Key"), version: headers.get("If-Match") });
+        people = Number(body.people);
+        version++;
+        return json({ order: ticket() });
+      }
+      const paid: Record<string, number> = {};
+      for (const p of payments) {
+        if (p.billNumber) paid[String(p.billNumber)] = (paid[String(p.billNumber)] ?? 0) + Number(p.amount);
+      }
+      return json({ people, version: ticket().version, total: mode === "badBills" ? 12000 : 12500, paid });
+    }
     if (path.endsWith("/pay")) {
       const headers = new Headers(opts?.headers);
       const body = bodyOf(opts);
@@ -299,4 +315,46 @@ it("keeps contact hidden from D08", async () => {
   await click("Mang đi"); await click("#006");
   await screen.findByLabelText(/Lý do thu thay/);
   expect(screen.queryByText("Liên hệ gọi món (tùy chọn)")).toBeNull();
+});
+
+it("previews a conserved split, selects bills out of order and allows QR on the last balance only", async () => {
+  const { writes } = setup();
+  await open();
+  await click("Chia đều");
+  fill(/Số người/, "1");
+  expect(screen.getByText("Xác nhận chia đều")).toBeDisabled();
+  fill(/Số người/, "3");
+  expect(screen.getByText("Bill 1 · 4.167 đ")).toBeVisible();
+  expect(screen.getByText("Bill 2 · 4.167 đ")).toBeVisible();
+  expect(screen.getByText("Bill 3 · 4.166 đ")).toBeVisible();
+  expect(writes).toHaveLength(0);
+  await click("Xác nhận chia đều");
+  await click("Chọn bill 3");
+  expect(writes[0]).toMatchObject({ version: '"3"', body: { people: 3, total: 12500 } });
+  expect(screen.queryByText("VietQR")).toBeNull();
+  fill(/Khách đưa/, "5000");
+  fill(/Số tiền thu/, "4167");
+  expect(screen.getByText("Kiểm tra khoản thu")).toBeDisabled();
+  fill(/Số tiền thu/, "4166");
+  await click("Kiểm tra khoản thu"); await click("Xác nhận thu");
+  await waitFor(() => expect(screen.queryByText("Chọn bill 3")).toBeNull());
+  await click("Chọn bill 2");
+  expect(screen.queryByText("Chia lại")).toBeNull();
+  expect(screen.queryByText("VietQR")).toBeNull();
+  await click("Thẻ POS"); fill(/Mã giao dịch/, "card-bill-two");
+  await click("Kiểm tra khoản thu"); await click("Xác nhận thu");
+  await waitFor(() => expect(screen.queryByText("Chọn bill 2")).toBeNull());
+  await click("Chọn bill 1");
+  expect(screen.getByText("VietQR")).toBeEnabled();
+  expect(writes[1].body).toMatchObject({ billNumber: 3, amount: 4166 });
+  expect(writes[2].body).toMatchObject({ billNumber: 2, amount: 4167 });
+  expect(screen.getByLabelText(/Số tiền thu/)).toHaveValue("4167");
+});
+
+it("withholds payment for a mismatched bill summary", async () => {
+  const { writes } = setup("badBills");
+  await open();
+  await screen.findByText("Đọc lại bill");
+  expect(screen.queryByLabelText(/Số tiền thu/)).toBeNull();
+  expect(writes).toHaveLength(0);
 });

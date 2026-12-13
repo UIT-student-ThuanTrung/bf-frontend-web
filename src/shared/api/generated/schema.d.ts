@@ -1892,7 +1892,7 @@ export interface paths {
         put?: never;
         /**
          * Record one Order payment
-         * @description Commits a payment and its Cashflow outbox event atomically, including partial settlements. Retry the same Idempotency-Key and content to replay the original result. After the first completed payment, financial edits are locked; additional valid payments remain allowed. Cashflow delivery is asynchronous; this response does not prove cashbook reconciliation.
+         * @description Commits a payment and its Cashflow outbox event atomically, including partial settlements. Select a bill number when equal bills are confirmed. VietQR requires bank reconciliation. Payment never triggers stock consumption. Retry the same Idempotency-Key and content to replay the original result. After the first completed payment, financial edits are locked; additional valid payments remain allowed. Downstream delivery is asynchronous.
          */
         post: operations["Order_pay"];
         delete?: never;
@@ -2543,6 +2543,24 @@ export interface paths {
         get: operations["Kitchen_getTicketsByOrder"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{orderId}/equal-bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description People is zero for an unsplit order. Paid totals are keyed by one-based bill number. Missing entries have no completed payment. */
+        get: operations["Order_bills"];
+        put?: never;
+        /** @description Confirm the displayed whole-dong allocation on a dine-in order. Requires If-Match. Earlier bills receive one extra dong until the remainder is exhausted. The first completed payment freezes the allocation. */
+        post: operations["Order_confirmBills"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5726,6 +5744,8 @@ export interface components {
             /** @description Required nonblank external transaction ID for CARD and OTHER (up to 128 characters). */
             transactionReference?: string;
             substituteReason?: string;
+            /** Format: int32 */
+            billNumber?: number;
         };
         Order_MoveTableInput: {
             /** Format: uuid */
@@ -6663,6 +6683,33 @@ export interface components {
             /** Format: int64 */
             prepDurationSeconds?: number;
             canUndo?: boolean;
+        };
+        Order_EqualBillRequest: {
+            /** Format: int32 */
+            people: number;
+            total: number;
+        };
+        Order_Breakdown: {
+            /** Format: int32 */
+            version: number;
+            /** Format: int32 */
+            people: number;
+            total: number;
+            paid: {
+                [key: string]: number;
+            };
+        };
+        Order_ApiResponseBreakdown: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Order_Breakdown"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
         };
     };
     responses: never;
@@ -14220,6 +14267,57 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Kitchen_ApiResponseListKitchenTicketResponse"];
+                };
+            };
+        };
+    };
+    Order_bills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseBreakdown"];
+                };
+            };
+        };
+    };
+    Order_confirmBills: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match"?: string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Order_EqualBillRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseResult"];
                 };
             };
         };

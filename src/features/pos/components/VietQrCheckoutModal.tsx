@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import QRCode from "qrcode";
+import { EqualBills } from "./EqualBills";
 import { formatVnd } from "@/shared/lib/format";
 import { errorMessage } from "@/shared/api/client";
 import { getSessionEpoch, getSessionSignal, registerSessionCleanup } from "@/shared/auth/session";
@@ -12,9 +13,19 @@ const attempted = new Set<string>();
 registerSessionCleanup(() => attempted.clear());
 type Props = { substitute: boolean; order: Ticket; disabled: boolean; submit: (command: Command) => void; refresh: () => void };
 
-export function Checkout({ substitute, order, disabled, submit, refresh }: Props) {
+export function Checkout(props: Props) {
+  if (!props.order.tableId) return <PaymentForm {...props} />;
+  return <EqualBills {...props}>
+    {(billNumber, due, last) => <PaymentForm {...props} key={billNumber ?? 0}
+      billNumber={billNumber} billDue={due} last={last} />}
+  </EqualBills>;
+}
+
+function PaymentForm({ substitute, order, disabled, submit, refresh, billNumber, billDue, last }: Props & {
+  billNumber?: number; billDue?: number; last?: boolean;
+}) {
   const [method, choose] = useState<keyof typeof methods>("CASH");
-  const [amount, enter] = useState(String(order.balanceDue));
+  const [amount, enter] = useState(String(billDue ?? order.balanceDue));
   const [cash, tender] = useState("");
   const [problem, warn] = useState("");
   const [confirm, review] = useState<Command>();
@@ -22,7 +33,7 @@ export function Checkout({ substitute, order, disabled, submit, refresh }: Props
   const [reason, explain] = useState("");
   const [bankReview, switchReview] = useState(false);
   const value = Number(amount);
-  const due = order.balanceDue;
+  const due = billDue ?? order.balanceDue;
   const valid = /^[1-9]\d{0,13}$/.test(amount) && value <= due;
   const change = Number(cash) - value;
   function prepare(event: FormEvent<HTMLFormElement>) {
@@ -35,19 +46,20 @@ export function Checkout({ substitute, order, disabled, submit, refresh }: Props
     warn("");
     review({ kind: "pay", orderId: order.orderId, tableId: order.tableId, shiftId: order.shiftId,
       version: order.version, key: crypto.randomUUID(),
-      body: { substituteReason: substitute ? reason.trim() : undefined, paymentMethod: method, amount: value, transactionReference: transactionReference || undefined } });
+      body: { billNumber, substituteReason: substitute ? reason.trim() : undefined, paymentMethod: method, amount: value, transactionReference: transactionReference || undefined } });
   }
   return <section className="cp4-panel">
     <h3>Thanh toán · {formatVnd(order.finalPayable)}</h3>
     {order.payments.map(p => <p key={p.paymentId}>{methods[p.paymentMethod]} · {formatVnd(p.amount)} · {p.status === "COMPLETED" ? "Đã ghi nhận" : p.status === "PENDING" ? "Đang chờ" : "Thất bại"} {p.transactionReference}</p>)}
-    <p>Đã thu {formatVnd(order.paidTotal)} · <strong>Còn lại {formatVnd(due)}</strong></p>
+    <p>Đã thu {formatVnd(order.paidTotal)} · <strong>Còn lại {formatVnd(order.balanceDue)}</strong></p>
+    {billNumber && <p>Đang thu bill {billNumber} · Còn {formatVnd(due)}</p>}
     {order.status === "PAID" && due === 0 ? substitute ? <p>Đã thanh toán đủ</p> : <Receipt order={order} disabled={disabled} /> :
       !["DRAFT","PENDING"].includes(order.status) || !due ? <p>Đơn không thể thu thêm.</p> :
       substitute && bankReview ? <ReviewCredit order={order} refresh={refresh} disabled={disabled} back={() => switchReview(false)} /> :
       qr ? <BankSession qr={qr} disabled={disabled} refresh={refresh} /> : <>
         <div className="cp4-actions">
           {substitute && <button disabled={disabled || !!confirm} onClick={() => switchReview(true)}>Đối soát VietQR</button>}
-          {(["CASH","CARD","OTHER","VIETQR"] as const).filter(m => !substitute || m !== "VIETQR").map(m => <button key={m} disabled={disabled || !!confirm} aria-pressed={m === method}
+          {(["CASH","CARD","OTHER","VIETQR"] as const).filter(m => (!substitute && last !== false) || m !== "VIETQR").map(m => <button key={m} disabled={disabled || !!confirm} aria-pressed={m === method}
             className={m === method ? "primary" : ""} onClick={() => { choose(m); warn(""); tender(""); }}>{methods[m]}</button>)}
         </div>
         {method === "VIETQR" ? <button disabled={disabled} onClick={() => submit({ kind: "vietqr", orderId: order.orderId, tableId: order.tableId,
@@ -65,7 +77,7 @@ export function Checkout({ substitute, order, disabled, submit, refresh }: Props
             </fieldset>
           </form>}
         {confirm?.kind === "pay" && <div className="cp4-actions">
-          <p>{confirm.body.substituteReason} {methods[method]} · {formatVnd(confirm.body.amount)} {confirm.body.transactionReference} · Còn lại sau thu {formatVnd(due - confirm.body.amount)}</p>
+          <p>{billNumber && `Bill ${billNumber} · `}{confirm.body.substituteReason} {methods[method]} · {formatVnd(confirm.body.amount)} {confirm.body.transactionReference} · Còn lại sau thu {formatVnd(due - confirm.body.amount)}</p>
           <button className="primary" disabled={disabled} onClick={() => { review(undefined); submit(confirm); }}>Xác nhận thu</button>
           <button disabled={disabled} onClick={() => review(undefined)}>Sửa khoản thu</button>
         </div>}
