@@ -2037,6 +2037,180 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/pos-devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Auth_posDeviceList"];
+        put?: never;
+        post: operations["Auth_posDeviceRegister"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/pos-devices/{deviceId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Auth_posDeviceRevoke"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/pos-devices/{deviceId}/bind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Auth_posDeviceBind"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/pos-devices/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the server-bound ACTIVE logical POS for this existing credential/refresh family
+         * @description device=null means unbound. No token issuance or expiry extension; rotating refresh preserves the same server family binding. Device IDs are not hardware attestation or a role/branch grant.
+         */
+        get: operations["Auth_posDeviceCurrent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cashbook/manual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an immutable manual cashbook movement
+         * @description OWNER/MANAGER only. Stable operationId binds actor, branch and business content including image. Exact retry returns committed entry; different content conflicts. Required category is supplied by the operator, existing categories are suggestions. CASH during an open shift requires explicit shiftId. No overdraft/approval threshold is invented. PNG/JPEG evidence is private; no public image URL.
+         */
+        post: operations["Cashflow_cashbookCreateManual"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cashbook/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read cashbook and scoped fund balances
+         * @description from is inclusive, until exclusive; timestamps are instants. Balances cover all committed entries in this branch, independent of fund/category filters; opening/closing are before the selected period boundaries. With no from, opening is zero. Automatic entries remain append-only and uneditable. Category filter matches explicit manual category or existing automatic source code.
+         */
+        get: operations["Cashflow_cashbookList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cashbook/entries/{entryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Cashflow_cashbookGetEntry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cashbook/entries/{entryId}/attachment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Cashflow_cashbookDownloadAttachment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cashbook/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Cashflow_cashbookCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cashbook/shift-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the policy for future shifts (empty list if not configured, otherwise one revision) */
+        get: operations["Cashflow_currentShiftPolicy"];
+        put?: never;
+        /** Append policy for future shifts. Use operationId as revision; retry identical content only. */
+        post: operations["Cashflow_configureShiftPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5453,6 +5627,219 @@ export interface components {
             actionType: string;
             fingerprint: string;
             reason: string;
+        };
+        Cashflow_ApiResponseCashbookEntryView: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Cashflow_CashbookEntryView"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Cashflow_ApiResponse: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: unknown;
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Auth_ApiResponsePosDevice: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Auth_PosDevice"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Auth_ApiResponseListPosDevice: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Auth_PosDevice"][];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Cashflow_ApiResponseListString: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: string[];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Auth_PosDeviceRegistration: {
+            /** Format: uuid */
+            operationId: string;
+            label: string;
+        };
+        Auth_ApiResponsePosDeviceContext: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Auth_PosDeviceContext"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Cashflow_ManualCashbookEntry: {
+            /** Format: uuid */
+            operationId: string;
+            fund: string;
+            direction: string;
+            amount: number;
+            category: string;
+            note?: string | null;
+            /** Format: uuid */
+            shiftId?: string | null;
+            attachment?: components["schemas"]["Cashflow_CashbookAttachmentInput"] | null;
+        };
+        Auth_PosDeviceContext: {
+            /** Format: uuid */
+            actorId?: string;
+            /** Format: uuid */
+            tenantId?: string;
+            /** Format: uuid */
+            branchId?: string;
+            device?: components["schemas"]["Auth_PosDevice"] | null;
+        };
+        Cashflow_ApiResponseCashbookPage: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Cashflow_CashbookPage"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Cashflow_CashbookEntryView: {
+            entryId?: string;
+            /** Format: uuid */
+            operationId?: string;
+            sourceType?: string;
+            fund?: string;
+            direction?: string;
+            amount?: string;
+            category?: string | null;
+            note?: string | null;
+            /** Format: uuid */
+            shiftId?: string | null;
+            /** Format: uuid */
+            createdBy?: string | null;
+            /** Format: date-time */
+            createdAt?: string;
+            hasAttachment?: boolean;
+            editable?: boolean;
+        };
+        Auth_PosDevice: {
+            /** Format: uuid */
+            deviceId?: string;
+            /** Format: uuid */
+            tenantId?: string;
+            /** Format: uuid */
+            branchId?: string;
+            label?: string;
+            deviceType?: string;
+            status?: string;
+            /** Format: uuid */
+            registeredBy?: string;
+            /** Format: date-time */
+            registeredAt?: string;
+            /** Format: uuid */
+            revokedBy?: string | null;
+            /** Format: date-time */
+            revokedAt?: string | null;
+        };
+        Cashflow_CashbookPage: {
+            items?: components["schemas"]["Cashflow_CashbookEntryView"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            balances?: components["schemas"]["Cashflow_CashbookBalances"];
+            opening?: components["schemas"]["Cashflow_CashbookBalances"];
+            closing?: components["schemas"]["Cashflow_CashbookBalances"];
+        };
+        Cashflow_CashbookAttachmentInput: {
+            contentType: string;
+            /**
+             * Format: byte
+             * @description Base64 PNG/JPEG. Decoded limit 4194304 bytes; maximum 20 megapixels.
+             */
+            content: string;
+        };
+        Cashflow_CashbookBalances: {
+            cash?: string;
+            bank?: string;
+        };
+        Cashflow_ShiftPolicyChange: {
+            /** Format: uuid */
+            operationId: string;
+            /**
+             * Format: uuid
+             * @description Omit only for first configuration
+             */
+            previousRevision?: string;
+            blind: boolean;
+            threshold: string;
+        };
+        Cashflow_ApiResponseShiftPolicyRevision: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Cashflow_ShiftPolicyRevision"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Cashflow_ApiResponseListShiftPolicyRevision: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Cashflow_ShiftPolicyRevision"][];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Cashflow_ShiftPolicyRevision: {
+            /** Format: uuid */
+            revision: string;
+            blind: boolean;
+            threshold: string;
         };
     };
     responses: never;
@@ -10957,6 +11344,868 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+        };
+    };
+    Auth_posDeviceList: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verified POS device result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponseListPosDevice"];
+                };
+            };
+            /** @description Invalid fields */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description POS unavailable in this branch */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Operation or session binding conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access authority unavailable or admission deadline exceeded */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+        };
+    };
+    Auth_posDeviceRegister: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Auth_PosDeviceRegistration"];
+            };
+        };
+        responses: {
+            /** @description Verified POS device result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponsePosDevice"];
+                };
+            };
+            /** @description Invalid fields */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description POS unavailable in this branch */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Operation or session binding conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access authority unavailable or admission deadline exceeded */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+        };
+    };
+    Auth_posDeviceRevoke: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path: {
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verified POS device result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponsePosDevice"];
+                };
+            };
+            /** @description Invalid fields */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description POS unavailable in this branch */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Operation or session binding conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access authority unavailable or admission deadline exceeded */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+        };
+    };
+    Auth_posDeviceBind: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path: {
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verified POS device result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponsePosDevice"];
+                };
+            };
+            /** @description Invalid fields */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description POS unavailable in this branch */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Operation or session binding conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access authority unavailable or admission deadline exceeded */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+        };
+    };
+    Auth_posDeviceCurrent: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verified POS device result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponsePosDeviceContext"];
+                };
+            };
+            /** @description Invalid fields */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description POS unavailable in this branch */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Operation or session binding conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access authority unavailable or admission deadline exceeded */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+        };
+    };
+    Cashflow_cashbookCreateManual: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Cashflow_ManualCashbookEntry"];
+            };
+        };
+        responses: {
+            /** @description Committed result in the verified branch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponseCashbookEntryView"];
+                };
+            };
+            /** @description Invalid fields or filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Invalid or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Verified management role and branch required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Entry or image unavailable in this scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Operation identity conflict or selected shift is not OPEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+        };
+    };
+    Cashflow_cashbookList: {
+        parameters: {
+            query?: {
+                fund?: string;
+                category?: string;
+                from?: string;
+                until?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Committed result in the verified branch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponseCashbookPage"];
+                };
+            };
+            /** @description Invalid fields or filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Invalid or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Verified management role and branch required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Entry or image unavailable in this scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Operation identity conflict or selected shift is not OPEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+        };
+    };
+    Cashflow_cashbookGetEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Committed result in the verified branch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponseCashbookEntryView"];
+                };
+            };
+            /** @description Invalid fields or filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Invalid or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Verified management role and branch required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Entry or image unavailable in this scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Operation identity conflict or selected shift is not OPEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+        };
+    };
+    Cashflow_cashbookDownloadAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Committed result in the verified branch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            /** @description Invalid fields or filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Invalid or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Verified management role and branch required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Entry or image unavailable in this scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Operation identity conflict or selected shift is not OPEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+        };
+    };
+    Cashflow_cashbookCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Committed result in the verified branch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponseListString"];
+                };
+            };
+            /** @description Invalid fields or filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Invalid or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Verified management role and branch required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Entry or image unavailable in this scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Operation identity conflict or selected shift is not OPEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+        };
+    };
+    Cashflow_currentShiftPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Committed result in the verified branch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponseListShiftPolicyRevision"];
+                };
+            };
+            /** @description Invalid fields or filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Invalid or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Verified management role and branch required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Entry or image unavailable in this scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Operation identity conflict or selected shift is not OPEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+        };
+    };
+    Cashflow_configureShiftPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Cashflow_ShiftPolicyChange"];
+            };
+        };
+        responses: {
+            /** @description Committed result in the verified branch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponseShiftPolicyRevision"];
+                };
+            };
+            /** @description Invalid fields or filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Invalid or revoked session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Verified management role and branch required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Entry or image unavailable in this scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                };
+            };
+            /** @description Operation identity conflict or selected shift is not OPEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
                 };
             };
         };
