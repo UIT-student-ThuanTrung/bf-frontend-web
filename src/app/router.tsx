@@ -23,6 +23,7 @@ const TenantDirectoryPage = lazy(() => import("@/features/platform/pages/TenantD
 const TenantDetailPage = lazy(() => import("@/features/platform/pages/TenantDetailPage").then(m => ({ default: m.TenantDetailPage })));
 
 const AdminIngredientsPage = lazy(() => import("@/features/inventory/pages/InventoryPages").then(m => ({ default: m.AdminIngredientsPage })));
+const CashbookPage = lazy(() => import("@/features/inventory/cashbook/CashbookPage").then(m => ({ default: m.CashbookPage })));
 const RecipePage = lazy(() => import("@/features/recipes/pages/RecipePage").then(m => ({ default: m.RecipePage })));
 const AdminStockPage = lazy(() => import("@/features/inventory/pages/InventoryPages").then(m => ({ default: m.AdminStockPage })));
 const WarehousePage = lazy(() => import("@/features/inventory/pages/InventoryPages").then(m => ({ default: m.WarehousePage })));
@@ -61,7 +62,7 @@ const router = createBrowserRouter([
       { path: "menu", element: <ComingSoonPage title="Thực đơn & Nhóm món" /> },
       { path: "recipes", element: <RecipePage /> },
       { path: "employees", element: <ComingSoonPage title="Nhân viên & Phân quyền" /> },
-      { path: "cashflow", element: <ComingSoonPage title="Sổ quỹ (Thu / Chi)" /> },
+      { path: "cashflow", element: <CashbookPage /> },
       { path: "ai-reports", element: <ComingSoonPage title="Báo cáo thông minh (AI)" /> },
     ],
   },
