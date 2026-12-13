@@ -20,7 +20,8 @@ const line = z.object({
     options: z.array(z.object({ optionItemId: uuid, optionName: optional, priceDeltaSnapshot: z.number().int() })) }),
 }) satisfies z.ZodType<Schema["Order_Item"]>;
 const ticket = z.object({
-  orderId: uuid, tenantId: uuid, branchId: uuid, tableId: uuid, shiftId: uuid, version: z.number().int(),
+  orderId: uuid, tenantId: uuid, branchId: uuid, tableId: uuid.nullish().transform(id => id ?? null),
+  orderType: z.enum(["DINE_IN","TAKEAWAY"]).optional(), queueNo: z.string().nullish(), shiftId: uuid, version: z.number().int(),
   holdsTable: z.boolean(), status: z.enum(["DRAFT","PENDING","PAID","PARTIALLY_REFUNDED","REFUNDED","CANCELLED"]),
   finalPayable: money, paidTotal: money, balanceDue: money, items: line.array(), payments: payment.array(),
 }) satisfies z.ZodType<Schema["Order_View"]>;
@@ -31,7 +32,7 @@ const receipt = z.object({ orderId: uuid, printContent: z.string().min(1), isRep
 }) satisfies z.ZodType<Schema["Order_PrintReceiptResponse"]>;
 export type Ticket = z.infer<typeof ticket>;
 export type QrSession = z.infer<typeof session>;
-export type Sale = { tableId: string; orderId: string; shiftId: string };
+export type Sale = { tableId: string | null; orderId: string; shiftId: string };
 export type Command = Sale & { key: string; version: number } & (
   | { kind: "discard" }
   | { kind: "create"; body: Schema["Order_Create"] }
@@ -72,8 +73,12 @@ async function openDrawer(signal: AbortSignal) {
 function checked(data: unknown, sale: Sale, discarded = false) {
   const value = ticket.parse(data);
   const c = scope();
-  if (value.orderId !== sale.orderId || value.branchId !== c.branchId || value.tenantId !== c.tenantId ||
-    value.tableId !== sale.tableId || value.shiftId !== sale.shiftId || (discarded ? value.holdsTable || value.status !== "CANCELLED" : !value.holdsTable))
+  const takeaway = sale.tableId === null;
+  const wrongKind = takeaway
+    ? value.orderType !== "TAKEAWAY" || value.holdsTable || !/^\d{3,10}$/.test(value.queueNo ?? "")
+    : value.orderType === "TAKEAWAY" || (!discarded && !value.holdsTable);
+  if (wrongKind || value.orderId !== sale.orderId || value.branchId !== c.branchId || value.tenantId !== c.tenantId ||
+    value.tableId !== sale.tableId || value.shiftId !== sale.shiftId || (discarded && (value.holdsTable || value.status !== "CANCELLED")))
     throw new ApiError("Đơn không thuộc bàn và ca hiện tại. Vui lòng kiểm tra quầy gốc.", 409);
   if (value.status === "PAID" && (value.balanceDue !== 0 || value.finalPayable !== value.paidTotal))
     throw new ApiError("Cần kiểm tra lại số tiền trên đơn.", 502);
@@ -87,7 +92,19 @@ export async function readTicket(sale: Sale, signal: AbortSignal) {
 const pending = new Map<string, Command>();
 const codes = new Map<string, QrSession>();
 registerSessionCleanup(() => { pending.clear(); codes.clear(); });
-export function unresolved(tableId: string) { return pending.get(tableId); }
+function pendingKey(tableId: string | null, orderId?: string) {
+  return tableId ?? ("takeaway-" + (orderId ?? "new"));
+}
+export function unresolved(tableId: string | null, orderId?: string) {
+  const creating = pending.get(pendingKey(null));
+  if (tableId === null && creating && (!orderId || creating.orderId === orderId)) return creating;
+  return pending.get(pendingKey(tableId, orderId));
+}
+const queued = z.object({ orderId: uuid, queueNo: z.string().regex(/^\d{3,10}$/) }).strict() satisfies z.ZodType<Schema["Order_TakeawayTicket"]>;
+export async function takeawayQueue(signal: AbortSignal) {
+  if (scope().role === "WAITER") throw new ApiError("Không có quyền xem hàng đợi.", 403);
+  return queued.array().parse(await apiClient(prefix + "/takeaway-queue", { signal }));
+}
 export function activeQr(orderId: string) { return codes.get(orderId); }
 export async function menu(signal: AbortSignal) {
   const c = scope();
@@ -104,8 +121,9 @@ export async function commit(command: Command, signal: AbortSignal) {
       ((role === "OWNER" || role === "MANAGER") && (command.kind !== "pay" || !command.body.substituteReason?.trim())))
     throw new ApiError("Không đủ quyền hoặc thiếu lý do xử lý thay.", 403);
   const { tableId, orderId, key, version, kind } = command;
-  if (pending.has(tableId) && pending.get(tableId) !== command) throw new ApiError("Còn yêu cầu chưa rõ kết quả.", 409);
-  pending.set(tableId, command);
+  const slot = pendingKey(tableId, kind === "create" ? undefined : orderId);
+  if (pending.has(slot) && pending.get(slot) !== command) throw new ApiError("Còn yêu cầu chưa rõ kết quả.", 409);
+  pending.set(slot, command);
   try {
     const data = await apiClient(kind === "create" ? prefix : path(orderId) + "/" + kind, {
       method: "POST", signal, idempotencyKey: key,
@@ -120,10 +138,10 @@ export async function commit(command: Command, signal: AbortSignal) {
       const result = z.object({ order: ticket, operationId: uuid.nullish() }).parse(data);
       checked(result.order, command, kind === "discard");
     }
-    pending.delete(tableId);
+    pending.delete(slot);
   } catch (error) {
-    if (error instanceof ApiError && [400,403,404,409,412,422,428].includes(error.status) && pending.get(tableId) === command)
-      pending.delete(tableId);
+    if (error instanceof ApiError && [400,403,404,409,412,422,428].includes(error.status) && pending.get(slot) === command)
+      pending.delete(slot);
     throw error;
   }
 }

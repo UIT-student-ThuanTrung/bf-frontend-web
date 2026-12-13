@@ -11,10 +11,12 @@ function setup(mode = "cash") {
   const table = { id: ingredientId, tableName: "Bàn A", areaName: "Sảnh", tenantId, branchId: branchA,
     capacity: 4, status: "OCCUPIED", currentOrderId: branchB, currentAmount: 15000 };
   const rows = [{ orderItemId: otherId, quantity: 1, status: mode === "bank" ? "DRAFT" : "QUEUED", quote: { productName: "Cà phê", variantId: receiptId, options: [], unitPriceSnapshot: 12500 } }];
+  let takeawayId = branchB;
   const payments: Record<string, unknown>[] = [];
   const ticket = () => {
     const paid = payments.reduce((sum, p) => sum + Number(p.amount), 0);
-    return { orderId: branchB, branchId: branchA, tenantId, tableId: ingredientId, holdsTable: true, shiftId: mode === "foreign" ? branchA : receiptId,
+    return { orderId: takeawayId, branchId: branchA, tenantId,
+      ...(mode.endsWith("Queue") ? { tableId: null, queueNo: "006", holdsTable: false, orderType: "TAKEAWAY" } : { tableId: ingredientId, holdsTable: true }), shiftId: mode === "foreign" ? branchA : receiptId,
       version: 3 + payments.length, status: paid === 12500 ? "PAID" : "PENDING", finalPayable: 12500, balanceDue: 12500 - paid, paidTotal: paid, payments, items: rows };
   };
   const writes: { body: Record<string, unknown>; key: string | null; version: string | null }[] = [];
@@ -36,7 +38,15 @@ function setup(mode = "cash") {
     }
     if (path.endsWith("/counter")) return json({ deviceId: receiptId, configured: true, status: mode === "closed" ? "IDLE" : "OPEN", shiftId: receiptId });
     if (path.endsWith("/products")) return json([]);
-    if (path.endsWith("/orders/" + branchB)) return json(ticket());
+    if (path.endsWith("/takeaway-queue")) return json(mode === "newQueue" ? [] : [{ orderId: branchB, queueNo: "006" }]);
+    if (path.endsWith("/orders") && mode === "newQueue") {
+      const body = bodyOf(opts);
+      takeawayId = String(body.orderId);
+      writes.push({ body, key: new Headers(opts?.headers).get("Idempotency-Key"), version: null });
+      if (writes.length === 1) return failure("Thử lại", 503);
+      return json({ order: ticket() });
+    }
+    if (path.endsWith("/orders/" + takeawayId)) return json(ticket());
     if (path.endsWith("/pay")) {
       const headers = new Headers(opts?.headers);
       const body = bodyOf(opts);
@@ -214,4 +224,40 @@ it.each(["manager", "managerMismatch"])("only reconciles an exact revoked-counte
   await screen.findByText("Đã thanh toán đủ");
   expect(fetcher.mock.calls.filter(([url]) => url.endsWith("/reconcile")).map(([,o]) => bodyOf(o))).toEqual([{ reason: "Đã kiểm tra" }]);
   expect(writes).toHaveLength(0);
+});
+
+it("creates takeaway without a table and retries exactly once with the original key", async () => {
+  const { writes } = setup("newQueue");
+  await click("Mang đi");
+  await click("Tạo đơn mang đi");
+  await click("Mở đơn mang đi");
+  await click("Gửi lại đúng yêu cầu");
+  await waitFor(() => expect(screen.getByRole("dialog")).toHaveTextContent("#006 · Đơn"));
+  expect(writes).toHaveLength(2);
+  expect(writes[1]).toEqual(writes[0]);
+  expect(writes[0].key).toBeTruthy();
+  expect(writes[0].body).toEqual({ shiftId: receiptId, source: "POS", orderType: "TAKEAWAY", orderId: expect.any(String) });
+});
+it("offers only collection with reason on a stranded takeaway ticket", async () => {
+  const { writes } = setup("managerQueue");
+  await click("Mang đi");
+  await click("#006");
+  expect(screen.queryByText("Tạo đơn mang đi")).toBeNull();
+  await screen.findByLabelText(/Khách đưa/);
+  fill(/Khách đưa/, "12500");
+  fill(/Lý do thu thay/, "Thu hồi quầy");
+  await click("Kiểm tra khoản thu"); await click("Xác nhận thu");
+  await screen.findByText("Đã thanh toán đủ");
+  expect(writes.map(w => w.body)).toEqual([{ paymentMethod: "CASH", amount: 12500, substituteReason: "Thu hồi quầy" }]);
+});
+it("keeps table-bound orders out of the takeaway dialog", async () => {
+  setup();
+  await click("Mang đi"); await click("#006");
+  await screen.findByText(/Đơn không thuộc bàn/);
+  expect(screen.queryByLabelText(/Khách đưa/)).toBeNull();
+});
+it("does not expose the queue to a waiter", async () => {
+  setup("waiter");
+  await screen.findByText("Bàn A");
+  expect(screen.queryByText("Mang đi")).toBeNull();
 });
