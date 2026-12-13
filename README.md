@@ -15,6 +15,8 @@ Giao diện web của nền tảng **Business Platform F&B**: Web Admin (chủ c
 pnpm install
 cp .env.example .env.local     # chỉnh địa chỉ gateway nếu cần
 pnpm dev                       # http://localhost:3000
+npm.cmd run dev
+
 ```
 
 | Lệnh | Mục đích |
