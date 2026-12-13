@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getSessionEpoch, getSessionSnapshot } from "@/shared/auth/session";
 import { ReadError } from "@/shared/ui/ReadFeedback";
 import { takeawayQueue, unresolved } from "../api/tickets";
+import { Pickup } from "./Pickup";
 import { OrderModal } from "./OrderModal";
 
 type Selection = { orderId: string; queueNo: string } | "new";
@@ -31,6 +32,7 @@ export function TakeawayQueue({ back }: { back: () => void }) {
         className="min-h-12 rounded-lg border bg-white p-4 text-left">
         <strong className="text-xl">#{row.queueNo}</strong>
         <span className="block break-all">{row.orderId}</span>
+        {cashier && <Pickup row={row} />}
       </button>)}
     </>}
     {selected && <OrderModal table={{ id: null, name: "Mang đi", area: selected === "new" ? "Đơn mới" : "#" + selected.queueNo,

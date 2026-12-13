@@ -1,3 +1,4 @@
+import type { components } from "@/shared/api/generated/schema";
 import { apiClient } from "@/shared/api/client";
 
 export type PrinterRole = "CASHIER_RECEIPT" | "KITCHEN" | "BAR" | "CUP_LABEL";
@@ -96,7 +97,15 @@ export interface KitchenTicketItemResponse {
   canUndo?: boolean;
 }
 
-export interface KitchenTicketResponse {
+type KitchenSource = Pick<components["schemas"]["Kitchen_KitchenTicketResponse"], "queueNo" | "orderType">;
+
+export function ticketLocation(ticket: KitchenSource & { tableName?: string | null }) {
+  if (ticket.orderType !== "TAKEAWAY") return ticket.tableName ?? "Mang về";
+  const no = ticket.queueNo;
+  return typeof no === "string" && /^\d{3,10}$/.test(no) ? "Mang đi #" + no : "Mang đi";
+}
+
+export interface KitchenTicketResponse extends KitchenSource {
   id: string;
   prepAreaId: string;
   prepAreaName: string;
