@@ -1,3 +1,4 @@
+import { Stocktakes } from "../stocktakes/Stocktakes";
 import { useState } from "react";
 import { Link } from "react-router";
 import { ROLE_LABELS, warehouseLoginPath } from "@/shared/auth/roles";
@@ -27,10 +28,10 @@ function WarehouseHeader() {
   return <header className="inventory-warehouse-header"><div><strong className="inventory-brand">Kho</strong><p className="inventory-meta">{scope.session && ROLE_LABELS[scope.session.claims.role]} · {scope.session?.claims.subject}</p></div><div className="cp4-actions">{context.canWrite && <Link to="/admin/ingredients">Web Admin</Link>}<button disabled={context.busy || pending} onClick={() => void logout()}>{pending ? "Đang đăng xuất…" : "Đăng xuất"}</button></div></header>;
 }
 function WarehouseBody() {
-  const context = useInventoryContext(); const [view, setView] = useState<"stock" | "ingredients" | "receipts">("stock");
+  const context = useInventoryContext(); const [view, setView] = useState<"stock" | "ingredients" | "receipts" | "counts">("stock");
   const [stockId, setStockId] = useState("");
   return <>
-    <nav className="cp4-actions" aria-label="Chức năng kho"><button aria-current={view === "stock" ? "page" : undefined} className={view === "stock" ? "primary" : undefined} disabled={context.busy} onClick={() => setView("stock")}>Tồn kho</button><button aria-current={view === "ingredients" ? "page" : undefined} className={view === "ingredients" ? "primary" : undefined} disabled={context.busy} onClick={() => setView("ingredients")}>Nguyên liệu</button><button aria-current={view === "receipts" ? "page" : undefined} className={view === "receipts" ? "primary" : undefined} disabled={context.busy} onClick={() => setView("receipts")}>Phiếu nhập</button></nav>
-    <main>{view === "stock" ? <StockBalances initialIngredientId={stockId} /> : view === "ingredients" ? <InventoryCatalogue /> : <ReceiptWorkspace stock={id => { setStockId(id); setView("stock"); }} />}</main>
+    <nav className="cp4-actions" aria-label="Chức năng kho"><button aria-current={view === "stock" ? "page" : undefined} className={view === "stock" ? "primary" : undefined} disabled={context.busy} onClick={() => setView("stock")}>Tồn kho</button><button aria-current={view === "ingredients" ? "page" : undefined} className={view === "ingredients" ? "primary" : undefined} disabled={context.busy} onClick={() => setView("ingredients")}>Nguyên liệu</button><button aria-current={view === "receipts" ? "page" : undefined} className={view === "receipts" ? "primary" : undefined} disabled={context.busy} onClick={() => setView("receipts")}>Phiếu nhập</button><button aria-current={view === "counts" ? "page" : undefined} className={view === "counts" ? "primary" : undefined} disabled={context.busy} onClick={() => setView("counts")}>Kiểm kê</button></nav>
+    <main>{view === "counts" ? <Stocktakes /> : view === "stock" ? <StockBalances initialIngredientId={stockId} /> : view === "ingredients" ? <InventoryCatalogue /> : <ReceiptWorkspace stock={id => { setStockId(id); setView("stock"); }} />}</main>
   </>;
 }
