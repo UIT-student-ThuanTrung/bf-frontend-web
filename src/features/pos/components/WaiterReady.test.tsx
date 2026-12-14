@@ -45,9 +45,11 @@ it("reads confirmed lines on push, keeps the same notice on reconnect and opens 
   const connection = realtime.connect.mock.calls.at(-1)?.[0];
   if (!connection) throw new Error("Missing subscription");
   expect(connection.channel).toBe("kitchen");
+  const ticketReads = () => fetcher.mock.calls.filter(([url]) => url.endsWith("/tickets/" + receiptId)).length;
+  await waitFor(() => expect(ticketReads()).toBe(1));
   connection.onConnect?.();
   expect(realtime.subscribe).toHaveBeenCalledWith("/topic/tenants/" + tenantId + "/branches/" + branchA + "/kitchen/refresh", expect.any(Function));
-  await waitFor(() => expect(fetcher.mock.calls.length).toBeGreaterThanOrEqual(6));
+  await waitFor(() => expect(ticketReads()).toBe(2));
   expect(screen.queryByRole("button")).toBeNull();
   ticket.items[0]!.status = "DONE";
   const refresh = realtime.subscribe.mock.calls[0]?.[1];
@@ -55,9 +57,9 @@ it("reads confirmed lines on push, keeps the same notice on reconnect and opens 
   refresh();
   const button = await screen.findByRole("button", { name: "Bàn mới · Trà · Cần phục vụ" });
   expect(screen.getAllByRole("button")).toHaveLength(1);
-  const reads = fetcher.mock.calls.length;
+  const reads = ticketReads();
   connection.onConnect?.();
-  await waitFor(() => expect(fetcher.mock.calls.length).toBeGreaterThan(reads + 2));
+  await waitFor(() => expect(ticketReads()).toBeGreaterThan(reads));
   expect(screen.getByRole("button")).toBe(button);
   fireEvent.click(button);
   expect(open).toHaveBeenCalledWith(table);
@@ -84,7 +86,7 @@ it("removes a previously ready line on a foreign branch response", async () => {
 it("never reads production tickets of another counter", async () => {
   const { fetcher } = setup("WAITER", branchA);
   await waitFor(() => expect(fetcher.mock.calls.length).toBeGreaterThanOrEqual(2));
-  expect(fetcher.mock.calls.some(([url]) => url.includes("/kitchen/"))).toBe(false);
+  expect(fetcher.mock.calls.some(([url]) => url.includes("/kitchen/tickets/"))).toBe(false);
   expect(screen.queryByRole("button")).toBeNull();
 });
 

@@ -16,7 +16,7 @@ const order = z.object({
 const ticket = z.object({
   ...scope, id, batchId: id, status: z.enum(["QUEUED", "IN_PROGRESS", "READY", "SERVED", "CANCELLED"]),
   items: z.array(z.object({
-    ticketId: id, orderItemId: id, status: progress, productName: z.string().trim().min(1),
+    id: id.optional(), ticketId: id, orderItemId: id, status: progress, productName: z.string().trim().min(1),
   })),
 }) satisfies z.ZodType<Schema["Kitchen_KitchenTicketResponse"]>;
 
@@ -24,7 +24,7 @@ export async function readReady(tenant: string, branch: string, table: string, s
   const current = order.parse(await apiClient("/api/v1/orders/" + id.parse(sale), { signal }));
   if (current.tenantId !== tenant || current.branchId !== branch || current.tableId !== table ||
       current.orderId !== sale) throw new Error("Đơn không khớp bàn");
-  if (current.shiftId !== shift) return [];
+  if (current.shiftId !== shift) return { ready: [], watches: [] };
   const active = current.items.filter(i => !["DRAFT", "CANCELLED", "SERVED"].includes(i.status));
   // The production ticket keeps its original order after a transfer. Only the current
   // billing order determines which lines this table can display.
@@ -37,7 +37,11 @@ export async function readReady(tenant: string, branch: string, table: string, s
       throw new Error("Phiếu không khớp chi nhánh");
     return result;
   }));
-  return active.flatMap(({ orderItemId }) => {
+  const watches = tickets.flatMap(t => t.items.flatMap(i =>
+    i.id && (i.status === "IN_PROGRESS" || i.status === "QUEUED") &&
+    parts.some(part => part.ticketId === t.id && part.batchId === t.batchId && part.orderItemId === i.orderItemId)
+      ? [{ itemId: i.id, tableId: table }] : []));
+  const ready = active.flatMap(({ orderItemId }) => {
     const expected = parts.filter(p => p.orderItemId === orderItemId);
     const lines = expected.map(part => tickets.find(t => t.id === part.ticketId && t.batchId === part.batchId &&
       (t.status === "IN_PROGRESS" || t.status === "READY"))?.items.find(item =>
@@ -45,4 +49,5 @@ export async function readReady(tenant: string, branch: string, table: string, s
     const first = lines[0];
     return first && lines.every(Boolean) ? [{ orderItemId, name: first.productName }] : [];
   });
+  return { ready, watches };
 }
