@@ -54,7 +54,7 @@ describe("Owner branch management", () => {
     const fetcher = vi.fn();
     vi.stubGlobal("fetch", fetcher);
     renderPage("MANAGER");
-    expect(await screen.findByText("Tổng quan")).toBeInTheDocument();
+    expect(await screen.findByText("Cấu hình giữ bàn")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Tạo chi nhánh" })).not.toBeInTheDocument();
     expect(fetcher).not.toHaveBeenCalled();
   });

@@ -14,7 +14,7 @@ import { activeQr, commit, menu, menuOptions, orderDrawers, readTicket, unresolv
 import type { PosTable } from "../types";
 import "./ticket.css";
 
-export function OrderModal({ table, tables = [], onClose, onTableUpdate, onWaiterShift }: { onWaiterShift?: (id: string) => void; tables?: PosTable[]; table: PosTable | {
+export function OrderModal({ table, reservationId, tables = [], onClose, onTableUpdate, onWaiterShift }: { reservationId?: string; onWaiterShift?: (id: string) => void; tables?: PosTable[]; table: PosTable | {
   id: null; name: string; area: string; orderId?: string; status: "AVAILABLE" | "OCCUPIED"; locked: false;
 }; onClose: () => void; onTableUpdate: () => void }) {
   const role = getSessionSnapshot()?.claims.role;
@@ -81,7 +81,7 @@ export function OrderModal({ table, tables = [], onClose, onTableUpdate, onWaite
     const id = crypto.randomUUID();
     void send({ kind: "create", tableId: table.id, orderId: id, shiftId: shift, version: 0, key: crypto.randomUUID(),
       body: table.id === null ? { shiftId: shift, orderId: id, source: "POS", orderType: "TAKEAWAY" }
-        : { shiftId: shift, orderId: id, tableId: table.id, source: waiter ? "WAITER_TABLET" : "POS", orderType: "DINE_IN" } });
+        : { shiftId: shift, orderId: id, tableId: table.id, reservationId, source: waiter ? "WAITER_TABLET" : "POS", orderType: "DINE_IN" } });
   }
   const order = query.data;
   return <Dialog title={table.name + " · " + table.area} busy={busy} onClose={onClose}>
@@ -103,7 +103,7 @@ export function OrderModal({ table, tables = [], onClose, onTableUpdate, onWaite
           {!shift ? <p>Chọn đúng ca của đơn.</p> : retry ? retry.shiftId !== shift ? <p role="alert">Kiểm tra yêu cầu chưa rõ kết quả tại ca gốc.</p> :
             <button disabled={disabled} onClick={() => void send(retry)}>Gửi lại đúng yêu cầu</button> :
             !orderId ? table.status !== "AVAILABLE" || table.locked ? <p>Bàn chưa sẵn sàng. Hãy cập nhật sơ đồ.</p> :
-              <button className="primary" disabled={disabled} onClick={create}>{table.id === null ? "Mở đơn mang đi" : "Mở đơn tại bàn"}</button> :
+              <button className="primary" disabled={disabled} onClick={create}>{table.id === null ? "Mở đơn mang đi" : reservationId ? "Mở đơn từ đặt bàn" : "Mở đơn tại bàn"}</button> :
             query.isError ? <ReadError error={query.error} retry={refresh} /> : !order ? <p>Đang tải đơn…</p> : <>
               <p>{order.queueNo && <strong>#{order.queueNo} · </strong>}Đơn {order.orderId}</p>
               <button disabled={disabled} onClick={refresh}>Cập nhật đơn</button>

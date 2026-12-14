@@ -2716,6 +2716,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders/reservations/window": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Order_reservationWindow"];
+        put: operations["Order_configureReservationWindow"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Order_heldTables"];
+        put?: never;
+        post: operations["Order_reserveTable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/reservations/{reservationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Order_reservationDetail"];
+        put?: never;
+        post?: never;
+        delete: operations["Order_cancelReservation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5868,6 +5916,8 @@ export interface components {
             source: "POS" | "WAITER_TABLET";
             /** @enum {string} */
             orderType?: "DINE_IN" | "TAKEAWAY";
+            /** Format: uuid */
+            reservationId?: string;
         } & ({
             /** @enum {string} */
             orderType?: "DINE_IN";
@@ -7011,6 +7061,105 @@ export interface components {
             tenantId?: string;
             /** Format: uuid */
             branchId?: string;
+        };
+        Order_ReservationWindow: {
+            /** Format: int32 */
+            beforeMinutes?: number;
+            /** Format: int32 */
+            afterMinutes?: number;
+        };
+        Order_ApiResponseReservationWindow: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Order_ReservationWindow"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Order_ReserveTable: {
+            /** Format: uuid */
+            reservationId: string;
+            /** Format: uuid */
+            tableId: string;
+            /** Format: date-time */
+            appointment: string;
+            /** Format: int32 */
+            guests?: number;
+            guestName: string;
+            phone: string;
+        };
+        Order_ApiResponseHeldTable: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Order_HeldTable"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Order_HeldTable: {
+            /** Format: uuid */
+            reservationId?: string;
+            /** Format: uuid */
+            tableId?: string;
+            /** Format: date-time */
+            appointment?: string;
+            /** Format: date-time */
+            startsAt?: string;
+            /** Format: date-time */
+            endsAt?: string;
+            /** Format: int32 */
+            guests?: number;
+            holding?: boolean;
+            occupied?: boolean;
+        };
+        Order_ApiResponseListHeldTable: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Order_HeldTable"][];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Order_ApiResponseReservationDetail: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Order_ReservationDetail"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Order_ReservationDetail: {
+            hold?: components["schemas"]["Order_HeldTable"];
+            guestName?: string;
+            phone?: string;
+        };
+        Order_ApiResponseBoolean: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: boolean;
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
         };
     };
     responses: never;
@@ -14978,6 +15127,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+        };
+    };
+    Order_reservationWindow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseReservationWindow"];
+                };
+            };
+        };
+    };
+    Order_configureReservationWindow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Order_ReservationWindow"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseReservationWindow"];
+                };
+            };
+        };
+    };
+    Order_heldTables: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseListHeldTable"];
+                };
+            };
+        };
+    };
+    Order_reserveTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Order_ReserveTable"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseHeldTable"];
+                };
+            };
+        };
+    };
+    Order_reservationDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseReservationDetail"];
+                };
+            };
+        };
+    };
+    Order_cancelReservation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseBoolean"];
                 };
             };
         };

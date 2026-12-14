@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { ReservationSettings } from "@/features/pos/components/Reservations";
 import { Navigate } from "react-router";
 import { ApiError } from "@/shared/api/client";
 import { useSession } from "@/shared/auth/useSession";
@@ -13,6 +14,9 @@ import { useBranches } from "@/features/inventory/api/use-inventory";
 
 export function BranchManagementPage() {
   const session = useSession();
+  if (session?.claims.role === "MANAGER" && session.claims.branchId) {
+    return <section className="cp4-screen"><h1>Chi nhánh hiện tại</h1><ReservationSettings key={session.claims.branchId} /></section>;
+  }
   if (session?.claims.role !== "OWNER") return <Navigate to="/admin/dashboard" replace />;
   return <OwnerBranches key={session.claims.tenantId + "/" + session.claims.branchId} />;
 }
@@ -33,6 +37,7 @@ function OwnerBranches() {
       {notice && <p role="status" className="text-sm text-emerald-700">{notice}</p>}
       {query.isPending && <p role="status">Đang tải danh sách chi nhánh…</p>}
       {query.isError && <ReadError error={query.error} busy={query.isFetching} retry={() => void query.refetch()} />}
+      {current && <ReservationSettings key={current.branchId} />}
       {current && <Button type="button" variant="secondary" onClick={() => { setNotice(""); setPolicy(true); }}>
         Cấu hình mang đi · {current.branchCode}
       </Button>}

@@ -13,6 +13,7 @@ import { ApiError } from "@/shared/api/client";
 import { ReadError } from "@/shared/ui/ReadFeedback";
 import { formatVnd } from "@/shared/lib/format";
 import type { PosTable } from "@/features/pos/types";
+import { Reservations, useReservations } from "../components/Reservations";
 import { OrderModal } from "@/features/pos/components/OrderModal";
 import { TableTile, type TableTileState } from "@/shared/ui/TableTile";
 import { Button } from "@/shared/ui/Button";
@@ -52,6 +53,9 @@ function Tables() {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [waiterShift, setWaiterShift] = useState("");
+  const [arrival, setArrival] = useState<string>();
+  const book = !!user?.branchId && (user.role === "CASHIER" || user.role === "WAITER");
+  const holds = useReservations(book && !queue);
   const [activeTable, setActiveTable] = useState<PosTable | null>(null);
 
 
@@ -81,6 +85,7 @@ function Tables() {
   const mapDrafts = useMemo(() => buildInitialDraftMap(mapTables), [mapTables]);
 
   const handleTableUpdate = () => {
+    void queryClient.invalidateQueries({ queryKey: ["reservations"] });
     void queryClient.invalidateQueries({ queryKey: ["tables", "overview"] });
   };
 
@@ -99,6 +104,12 @@ function Tables() {
   return (
     <div className="pos-tables h-full flex flex-col p-4 space-y-4">
       <TableSync />
+      {book && overviewQuery.isSuccess && <Reservations tables={allTables} rows={holds.data ?? []}
+        update={async () => { await holds.refetch(); }} arrive={r => {
+          const table = allTables.find(t => t.id === r.tableId);
+          if (table) { setArrival(r.reservationId); setActiveTable(toPosTable(table)); }
+        }} />}
+      {book && holds.isError && <p role="status">Không tải được lịch đặt bàn.</p>}
       {user?.role === "WAITER" && waiterShift && !overviewQuery.isError && !overviewQuery.isPaused &&
         <WaiterReady shift={waiterShift} tables={allTables} open={table => setActiveTable(toPosTable(table))} />}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-1 shrink-0">
@@ -224,7 +235,8 @@ function Tables() {
       ) : (
         <div className="flex-1 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 content-start">
           {filteredTables.map((tb) => {
-            const tileState = toTileState(tb);
+            const held = holds.data?.some(r => r.holding && r.tableId === tb.id);
+            const tileState = held && tb.status === "AVAILABLE" ? "RESERVED" : toTileState(tb);
             const subtitle = tb.isLocked
               ? `Đang khóa bởi ${tb.lockedBy ?? "nhân viên"}`
               : tb.status === "OCCUPIED"
@@ -261,7 +273,8 @@ function Tables() {
           onWaiterShift={setWaiterShift}
           table={activeTable}
           tables={allTables.map(toPosTable)}
-          onClose={() => setActiveTable(null)}
+          reservationId={arrival}
+          onClose={() => { setArrival(undefined); setActiveTable(null); }}
           onTableUpdate={handleTableUpdate}
         />
       )}
