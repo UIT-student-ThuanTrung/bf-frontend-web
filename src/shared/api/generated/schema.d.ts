@@ -2631,6 +2631,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/products/{productId}/pos-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Xem tùy chọn gọi món tại chi nhánh hiện tại */
+        get: operations["Catalog_posOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4626,6 +4643,16 @@ export interface components {
              * @description Thời điểm cập nhật gần nhất
              */
             updatedAt?: string;
+            /**
+             * @description Trạng thái khả dụng tại chi nhánh (true = đang bán, false = tạm hết)
+             * @example true
+             */
+            isAvailable?: boolean;
+            /**
+             * @description Lý do tạm hết món tại chi nhánh
+             * @example OUT_OF_STOCK
+             */
+            unavailableReason?: string;
         };
         /** @description Thông tin biến thể / kích cỡ của món ăn */
         Catalog_ProductVariantResponse: {
@@ -6776,6 +6803,47 @@ export interface components {
             };
             /** Format: date-time */
             timestamp?: string;
+        };
+        Catalog_PosOptionsResponse: {
+            /** Format: uuid */
+            tenantId?: string;
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: uuid */
+            productId?: string;
+            available?: boolean;
+            unavailableReason?: string;
+            groups?: components["schemas"]["Catalog_PosOptionGroup"][];
+        };
+        Catalog_ApiResponsePosOptionsResponse: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Catalog_PosOptionsResponse"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Catalog_PosOptionGroup: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            required?: boolean;
+            /** Format: int32 */
+            minSelect?: number;
+            /** Format: int32 */
+            maxSelect?: number;
+            items?: components["schemas"]["Catalog_PosOptionItem"][];
+        };
+        Catalog_PosOptionItem: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            priceDelta?: number;
+            topping?: boolean;
         };
     };
     responses: never;
@@ -10589,6 +10657,8 @@ export interface operations {
                 isTopping?: boolean;
                 /** @description Lọc theo trạng thái kinh doanh (ACTIVE, OUT_OF_STOCK, INACTIVE) */
                 status?: "ACTIVE" | "OUT_OF_STOCK" | "INACTIVE";
+                /** @description ID chi nhánh để lấy trạng thái khả dụng tương ứng */
+                branchId?: string;
             };
             header?: never;
             path?: never;
@@ -14500,6 +14570,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Order_ApiResponseResult"];
+                };
+            };
+        };
+    };
+    Catalog_posOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                productId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Catalog_ApiResponsePosOptionsResponse"];
                 };
             };
         };
