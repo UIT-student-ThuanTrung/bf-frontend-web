@@ -1,14 +1,7 @@
+import { reasonLabels } from "@/shared/lib/cancellation-reasons";
 import type { KitchenTicketItemResponse } from "./api/kds-api";
 
 type Line = Pick<KitchenTicketItemResponse, "status" | "modified" | "alertAcknowledgedAt" | "cancelReason">;
-
-const reasonLabels = new Map([
-  ["CUSTOMER_CHANGED_MIND", "Khách đổi ý"],
-  ["INPUT_ERROR", "Nhập sai"],
-  ["OUT_OF_STOCK", "Hết món"],
-  ["PREPARATION_ERROR", "Lỗi chế biến"],
-  ["OTHER", "Khác"],
-]);
 
 export function lineStyle(item: Line) {
   if (item.status === "CANCELLED") return "border-red-300 bg-red-50";

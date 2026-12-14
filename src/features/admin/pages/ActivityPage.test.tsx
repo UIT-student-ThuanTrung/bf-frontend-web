@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { startSession, endSession } from "@/shared/auth/session";
 import { token, tenantId, branchA, branchB, otherId, receiptId, json, mockInventory, inventoryView } from "@/test/inventory-fixtures";
 import { activity, activityCsv, downloadActivity } from "./activity";
+import { cancellations, cancellationCsv, downloadCancellations } from "./cancellations";
 import { ActivityPage } from "./ActivityPage";
 
 afterEach(() => { cleanup(); endSession(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -44,4 +45,39 @@ it("stops multi-page export on a scope change and rejects unsafe values", async 
   await expect(downloadActivity({}, signal)).rejects.toMatchObject({ status: 403 });
   mockInventory(async () => json({ ...response, entries: [{ ...row, beforeValue: "=1+1" }] }));
   await expect(activity({}, 0, signal)).rejects.toThrow();
+});
+
+const cancelled = { eventId: otherId, actorId: otherId, orderId: receiptId, itemId: receiptId,
+  reason: "INPUT_ERROR", kitchenAcknowledged: false, occurredAt: row.occurredAt, payload: "private text" };
+
+it("shows only allowed cancellation details and filters the report by reason", async () => {
+  login();
+  const requests = mockInventory(async url => json(url.includes("/orders/cancellations")
+    ? { ...response, entries: [cancelled] } : response));
+  inventoryView(<ActivityPage />);
+  fireEvent.click(screen.getByText("Hủy món"));
+  fireEvent.click(await screen.findByText(/Nhập sai · Nhân viên/));
+  expect(screen.getByText("Chưa xác nhận tiếp nhận")).toBeInTheDocument();
+  expect(screen.queryByText(/private text/)).toBeNull();
+  fireEvent.change(screen.getByLabelText("Lý do"), { target: { value: "INPUT_ERROR" } });
+  fireEvent.click(screen.getByText("Lọc hủy món"));
+  await screen.findByText(/Nhập sai · Nhân viên/);
+  expect(requests.mock.calls.some(([url]) => url.includes("reason=INPUT_ERROR"))).toBe(true);
+});
+
+it("hides missing legacy values and blocks cross-branch report data", async () => {
+  login();
+  const signal = new AbortController().signal;
+  mockInventory(async () => json({ ...response, entries: [{ ...cancelled, itemId: null, reason: null }] }));
+  const csv = cancellationCsv((await cancellations({}, 0, signal)).entries);
+  expect(csv).toContain("Chưa có dữ liệu");
+  expect(csv).not.toContain("private text");
+  mockInventory(async () => json({ ...response, branchId: branchB, entries: [cancelled] }));
+  await expect(cancellations({}, 0, signal)).rejects.toThrow(/phạm vi/);
+});
+
+it("rejects duplicate cancellation events during a paginated export", async () => {
+  login();
+  mockInventory(async () => json({ ...response, entries: [cancelled], hasMore: true }));
+  await expect(downloadCancellations({}, new AbortController().signal)).rejects.toThrow(/thay đổi/);
 });
