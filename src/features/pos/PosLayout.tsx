@@ -1,5 +1,6 @@
 import { Link, Outlet } from "react-router";
 import { Tablet, Home, Clock } from "lucide-react";
+import { useIdleLogout } from "@/features/auth/useIdleLogout";
 import { useLogout } from "@/shared/auth/useLogout";
 import { useSession } from "@/shared/auth/useSession";
 import { useActiveBranch } from "@/shared/auth/branch-context";
@@ -9,6 +10,7 @@ import { canUseRegister } from "@/features/pos/api/register";
 export function PosLayout() {
   const session = useSession();
   const { logout, pending: loggingOut } = useLogout("/device/login");
+  useIdleLogout(logout, false);
   const { branch } = useActiveBranch();
   const role = session?.claims.role;
 

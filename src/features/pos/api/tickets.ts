@@ -1,3 +1,4 @@
+import { clearItem } from "./itemDraft";
 import { z } from "zod";
 import { apiClient, ApiError } from "@/shared/api/client";
 import type { components } from "@/shared/api/generated/schema";
@@ -167,7 +168,8 @@ export async function commit(command: Command, signal: AbortSignal) {
         : command.kind === "move-table" ? { ...command, tableId: command.body.targetTableId } : command;
       checked(result.order, expected, kind === "discard");
     }
-    pending.delete(slot);
+    if (!signal.aborted && (kind === "items" || kind === "discard")) clearItem(command);
+    if (pending.get(slot) === command) pending.delete(slot);
   } catch (error) {
     if (error instanceof ApiError && [400,403,404,409,412,422,428].includes(error.status) && pending.get(slot) === command)
       pending.delete(slot);
