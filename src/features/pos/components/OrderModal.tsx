@@ -13,7 +13,7 @@ import { activeQr, commit, menu, menuOptions, orderDrawers, readTicket, unresolv
 import type { PosTable } from "../types";
 import "./ticket.css";
 
-export function OrderModal({ table, tables = [], onClose, onTableUpdate }: { tables?: PosTable[]; table: PosTable | {
+export function OrderModal({ table, tables = [], onClose, onTableUpdate, onWaiterShift }: { onWaiterShift?: (id: string) => void; tables?: PosTable[]; table: PosTable | {
   id: null; name: string; area: string; orderId?: string; status: "AVAILABLE" | "OCCUPIED"; locked: false;
 }; onClose: () => void; onTableUpdate: () => void }) {
   const role = getSessionSnapshot()?.claims.role;
@@ -91,7 +91,10 @@ export function OrderModal({ table, tables = [], onClose, onTableUpdate }: { tab
       {!cashier && !waiter && !substitute ? <p>Không có quyền thao tác.</p> :
         drawer.isError ? <><ReadError error={drawer.error} retry={() => void drawer.refetch()} />{!waiter && <Link to="/pos/shift" onClick={onClose}>Kiểm tra quầy và ca</Link>}</> :
         !drawer.data ? <p>Đang kiểm tra ca…</p> : <>
-          {waiter && <label>Quầy và ca đang mở<select className="w-full min-h-12" value={selected} disabled={busy || !!retry && !!shift} onChange={e => select(e.target.value)}>
+          {waiter && <label>Quầy và ca đang mở<select className="w-full min-h-12" value={selected} disabled={busy || !!retry && !!shift} onChange={e => {
+              select(e.target.value);
+              onWaiterShift?.(e.target.value);
+            }}>
             <option value="">{drawer.data.length ? "Chọn quầy" : "Chưa có quầy đang mở"}</option>
             {drawer.data.map(d => <option key={d.shiftId} value={d.shiftId}>{d.label} · {d.shiftId}</option>)}
           </select></label>}

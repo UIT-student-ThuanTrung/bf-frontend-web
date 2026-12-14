@@ -5,6 +5,7 @@ import { env } from "@/shared/config/env";
 
 export interface StompConnectionOptions {
   token: string;
+  channel?: "kitchen";
   onConnect?: () => void;
   onDisconnect?: () => void;
   onError?: (error: unknown) => void;
@@ -16,7 +17,9 @@ export interface StompConnectionOptions {
  */
 export function createStompClient(options: StompConnectionOptions): Client {
   const client = new Client({
-    webSocketFactory: () => new SockJS(env.VITE_WS_ENDPOINT),
+    webSocketFactory: () => new SockJS(options.channel === "kitchen"
+      ? new URL("/ws/kitchen", new URL(env.VITE_WS_ENDPOINT, window.location.origin)).href
+      : env.VITE_WS_ENDPOINT),
     connectHeaders: { Authorization: `Bearer ${options.token}` },
     // CONNECT includes authorization. Never log STOMP frames.
     debug: () => {},

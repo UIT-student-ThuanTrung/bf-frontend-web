@@ -6,6 +6,7 @@ import { getTableOverview, type DiningTableResponse } from "@/features/tables/ap
 import { FloorPlanCanvas } from "@/features/tables/floor-plan/FloorPlanCanvas";
 import { buildInitialDraftMap } from "@/features/tables/floor-plan/geometry";
 import { getSessionEpoch } from "@/shared/auth/session";
+import { WaiterReady } from "../components/WaiterReady";
 import { TableSync } from "../components/TableSync";
 import { useSession } from "@/shared/auth/useSession";
 import { ApiError } from "@/shared/api/client";
@@ -50,6 +51,7 @@ function Tables() {
   const [viewMode, setViewMode] = useState<"grid" | "map">("grid");
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [waiterShift, setWaiterShift] = useState("");
   const [activeTable, setActiveTable] = useState<PosTable | null>(null);
 
 
@@ -97,6 +99,8 @@ function Tables() {
   return (
     <div className="pos-tables h-full flex flex-col p-4 space-y-4">
       <TableSync />
+      {user?.role === "WAITER" && waiterShift && !overviewQuery.isError && !overviewQuery.isPaused &&
+        <WaiterReady shift={waiterShift} tables={allTables} open={table => setActiveTable(toPosTable(table))} />}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-1 shrink-0">
         <div className="flex items-center gap-2 overflow-x-auto">
           {canQueue && <button type="button" className="min-h-12 shrink-0 rounded-lg border px-4 font-semibold"
@@ -254,6 +258,7 @@ function Tables() {
 
       {activeTable && (
         <OrderModal
+          onWaiterShift={setWaiterShift}
           table={activeTable}
           tables={allTables.map(toPosTable)}
           onClose={() => setActiveTable(null)}
