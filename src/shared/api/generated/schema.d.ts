@@ -2764,6 +2764,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inventory/owner-activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ownerInventoryActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7155,6 +7171,45 @@ export interface components {
             code?: number;
             message?: string;
             data?: boolean;
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        ActivityEntry: {
+            eventKey?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+            /** Format: uuid */
+            actorId?: string;
+            /** @enum {string} */
+            action?: "CREATE" | "COUNT" | "SUBMIT" | "REJECT" | "RECOUNT" | "CANCEL" | "APPROVE" | "STOCKTAKE_ADJUST" | "WASTE";
+            /** Format: uuid */
+            resourceId?: string;
+            /** Format: uuid */
+            detailId?: string;
+            beforeValue?: string;
+            afterValue?: string;
+        };
+        ActivityPage: {
+            /** Format: uuid */
+            tenantId?: string;
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: date-time */
+            fromInclusive?: string;
+            /** Format: date-time */
+            toExclusive?: string;
+            entries?: components["schemas"]["ActivityEntry"][];
+            hasMore?: boolean;
+        };
+        ApiResponseActivityPage: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ActivityPage"];
             errors?: {
                 [key: string]: string;
             };
@@ -15259,6 +15314,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Order_ApiResponseBoolean"];
+                };
+            };
+        };
+    };
+    ownerInventoryActivity: {
+        parameters: {
+            query?: {
+                actor?: string;
+                action?: "CREATE" | "COUNT" | "SUBMIT" | "REJECT" | "RECOUNT" | "CANCEL" | "APPROVE" | "STOCKTAKE_ADJUST" | "WASTE";
+                from?: string;
+                to?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseActivityPage"];
                 };
             };
         };

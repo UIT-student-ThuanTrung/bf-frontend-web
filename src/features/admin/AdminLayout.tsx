@@ -23,6 +23,7 @@ const NAV_ITEMS = [
   { to: "/admin/stock", label: "Tồn kho" },
   { to: "/warehouse", label: "App Kho" },
   { to: "/pos/shift", label: "Ca làm việc" },
+  { to: "/admin/activity", label: "Nhật ký hoạt động", ownerOnly: true },
   { to: "/admin/branches", label: "Chi nhánh" },
   { to: "/admin/cashflow", label: "Sổ quỹ" },
   { to: "/admin/ai-reports", label: "Báo cáo AI" },
@@ -94,7 +95,7 @@ export function AdminLayout() {
             </div>
           </div>
           <nav aria-label="Điều hướng quản trị" className="flex flex-wrap items-center gap-1 border-t border-white/20 pt-2">
-            {NAV_ITEMS.map((item) => (
+            {NAV_ITEMS.filter(item => !("ownerOnly" in item) || role === "OWNER").map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}

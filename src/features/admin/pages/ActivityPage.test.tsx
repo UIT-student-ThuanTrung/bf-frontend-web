@@ -1,0 +1,47 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { startSession, endSession } from "@/shared/auth/session";
+import { token, tenantId, branchA, branchB, otherId, receiptId, json, mockInventory, inventoryView } from "@/test/inventory-fixtures";
+import { activity, activityCsv, downloadActivity } from "./activity";
+import { ActivityPage } from "./ActivityPage";
+
+afterEach(() => { cleanup(); endSession(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+// MOCK: Inventory activity with an unsolicited field that must never reach the UI or export.
+const row = { eventKey: "M-1", actorId: otherId, resourceId: receiptId, action: "WASTE",
+  occurredAt: "2026-10-01T09:00:00Z", beforeValue: "8.000", afterValue: "4.000", payload: "private text" };
+const response = { tenantId, branchId: branchA, fromInclusive: "2025-12-01T00:00:00Z",
+  toExclusive: "2026-12-01T00:00:00Z", entries: [row], hasMore: false };
+const login = (role = "OWNER") => startSession(token({ role, branch_id: branchA }));
+
+it("ignores unrequested fields, shows missing devices and keeps only filtered CSV columns", async () => {
+  login();
+  const requests = mockInventory(async () => json(response));
+  inventoryView(<ActivityPage />);
+  fireEvent.click(await screen.findByText(/Nhân viên 2222/));
+  expect(screen.getByText("Thiết bị · Chưa có dữ liệu")).toBeInTheDocument();
+  expect(screen.getByText("Trước · 8.000")).toBeInTheDocument();
+  expect(screen.queryByText(/private text/)).toBeNull();
+  fireEvent.change(screen.getByLabelText("Thao tác"), { target: { value: "WASTE" } });
+  fireEvent.click(screen.getByText("Lọc nhật ký"));
+  await screen.findByText(/Nhân viên 2222/);
+  expect(requests.mock.calls.some(([url]) => url.includes("action=WASTE"))).toBe(true);
+  const page = await activity({}, 0, new AbortController().signal);
+  expect(activityCsv(page.entries)).not.toContain("private text");
+  expect(activityCsv(page.entries)).toContain("Xuất hủy");
+});
+
+it.each(["MANAGER", "STOREKEEPER", "CASHIER"])("blocks %s before reading", async role => {
+  login(role);
+  const requests = mockInventory();
+  await expect(activity({}, 0, new AbortController().signal)).rejects.toMatchObject({ status: 403 });
+  expect(requests).not.toHaveBeenCalled();
+});
+
+it("stops multi-page export on a scope change and rejects unsafe values", async () => {
+  login();
+  const signal = new AbortController().signal;
+  mockInventory(async url => json(url.includes("page=1") ? { ...response, branchId: branchB } : { ...response, hasMore: true }));
+  await expect(downloadActivity({}, signal)).rejects.toMatchObject({ status: 403 });
+  mockInventory(async () => json({ ...response, entries: [{ ...row, beforeValue: "=1+1" }] }));
+  await expect(activity({}, 0, signal)).rejects.toThrow();
+});
