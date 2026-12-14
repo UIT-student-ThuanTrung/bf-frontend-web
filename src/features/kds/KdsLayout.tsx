@@ -1,9 +1,11 @@
 import { Outlet } from "react-router";
 import { UtensilsCrossed, Home, Volume2, Wifi } from "lucide-react";
+import { useIdleLogout } from "@/features/auth/useIdleLogout";
 import { useLogout } from "@/shared/auth/useLogout";
 
 export function KdsLayout() {
   const { logout, pending: loggingOut } = useLogout("/device/login");
+  useIdleLogout(logout, true);
 
   return (
     <div className="h-screen w-screen flex flex-col bg-slate-950 text-slate-100 overflow-hidden select-none">
