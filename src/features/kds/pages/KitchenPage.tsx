@@ -17,6 +17,7 @@ import {
   undoItemStatus,
   type KitchenTicketItemResponse,
 } from "@/features/kds/api/kds-api";
+import { ChangeNotice, lineStyle } from "../ChangeNotice";
 import { ApiError } from "@/shared/api/client";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
@@ -150,6 +151,11 @@ export function KitchenPage() {
       {/* Tickets Grid */}
       {ticketsQuery.isLoading ? (
         <p className="text-sm text-slate-500 py-12 text-center">Đang tải phiếu chế biến từ kitchen-service...</p>
+      ) : ticketsQuery.isError ? (
+        <div className="p-6 space-y-2" role="alert">
+          <p>Chưa xác minh được trạng thái phiếu. Tải lại trước khi tiếp tục chế biến.</p>
+          <Button disabled={ticketsQuery.isFetching} onClick={() => void ticketsQuery.refetch()}>Tải lại phiếu</Button>
+        </div>
       ) : tickets.length === 0 ? (
         <div className="m-6 bg-white border border-dashed border-slate-300 rounded-2xl p-12 text-center space-y-1">
           <p className="text-sm font-semibold text-slate-700">Hiện chưa có phiếu chế biến nào đang chờ.</p>
@@ -178,7 +184,8 @@ export function KitchenPage() {
 
               <div className="space-y-2.5 flex-1">
                 {ticket.items.map((item) => (
-                  <div key={item.id} className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2">
+                  <div key={item.id} className={`border rounded-lg p-3 space-y-2 ${lineStyle(item)}`}>
+                    <ChangeNotice item={item} />
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="text-sm font-semibold text-slate-900">
@@ -211,7 +218,7 @@ export function KitchenPage() {
                     </div>
 
                     {(item.modified || item.status === "CANCELLED") && !item.alertAcknowledgedAt && (
-                      <Button size="sm" variant="danger" onClick={() => ackMut.mutate(item.id)}>
+                      <Button size="sm" variant="danger" disabled={ackMut.isPending} onClick={() => ackMut.mutate(item.id)}>
                         Xác nhận cảnh báo hủy/sửa
                       </Button>
                     )}
@@ -232,7 +239,7 @@ export function KitchenPage() {
                               : "Đã ra món (SERVED)"}
                         </Button>
                       )}
-                      {item.canUndo && (
+                      {item.status !== "CANCELLED" && item.canUndo && (
                         <Button size="sm" variant="secondary" onClick={() => undoMut.mutate(item.id)}>
                           <RotateCcw className="w-3.5 h-3.5" /> Undo
                         </Button>
