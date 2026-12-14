@@ -2648,6 +2648,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/kitchen/tickets/{ticketId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Xem chi tiết một phiếu chế biến
+         * @description Tra cứu chi tiết phiếu và các dòng món tương ứng theo ticketId
+         */
+        get: operations["Kitchen_getTicketById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6844,6 +6864,18 @@ export interface components {
             name?: string;
             priceDelta?: number;
             topping?: boolean;
+        };
+        Kitchen_ApiResponseKitchenTicketResponse: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Kitchen_KitchenTicketResponse"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
         };
     };
     responses: never;
@@ -14592,6 +14624,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Catalog_ApiResponsePosOptionsResponse"];
+                };
+            };
+        };
+    };
+    Kitchen_getTicketById: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Branch-Id"?: string;
+            };
+            path: {
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Kitchen_ApiResponseKitchenTicketResponse"];
                 };
             };
         };
