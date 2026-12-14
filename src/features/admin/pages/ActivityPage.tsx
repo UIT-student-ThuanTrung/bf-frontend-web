@@ -7,11 +7,24 @@ import { useAction } from "@/shared/lib/use-action";
 import { ReadError } from "@/shared/ui/ReadFeedback";
 import { actions, activity, display, downloadActivity, unavailable, type Filters } from "./activity";
 
+import { CancellationHistory } from "./CancellationHistory";
+
 export function ActivityPage() {
   const claims = useSession()?.claims;
   if (claims?.role !== "OWNER") return <Navigate to="/admin/dashboard" replace />;
   if (!claims.branchId) return <p>Chọn chi nhánh để xem nhật ký.</p>;
-  return <History key={getSessionEpoch()} />;
+  return <Sources key={getSessionEpoch()} />;
+}
+
+function Sources() {
+  const [orders, select] = useState(false);
+  return <>
+    <nav aria-label="Nguồn nhật ký" className="cp4-actions">
+      <button aria-pressed={!orders} onClick={() => select(false)}>Kho</button>
+      <button aria-pressed={orders} onClick={() => select(true)}>Hủy món</button>
+    </nav>
+    {orders ? <CancellationHistory /> : <History />}
+  </>;
 }
 
 function History() {
@@ -31,7 +44,7 @@ function History() {
   }
   return <section className="cp4-screen space-y-4">
     <h1 className="text-2xl font-bold">Nhật ký hoạt động</h1>
-    <p>Chi nhánh hiện tại · 12 tháng gần nhất. Đã kết nối kiểm kê, cân bằng kho và xuất hủy. Các nguồn khác chưa có dữ liệu.</p>
+    <p>Chi nhánh hiện tại · 12 tháng gần nhất. Đã kết nối kiểm kê, cân bằng kho và xuất hủy.</p>
     <form onSubmit={event => {
       event.preventDefault();
       const form = new FormData(event.currentTarget);

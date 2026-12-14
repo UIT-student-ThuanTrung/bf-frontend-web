@@ -2780,6 +2780,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders/cancellations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Order_listCancelledLines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7210,6 +7226,45 @@ export interface components {
             code?: number;
             message?: string;
             data?: components["schemas"]["ActivityPage"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Order_CancelledLine: {
+            /** Format: uuid */
+            eventId?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+            /** Format: uuid */
+            actorId?: string;
+            /** Format: uuid */
+            orderId?: string;
+            /** Format: uuid */
+            itemId?: string;
+            /** @enum {string} */
+            reason?: "CUSTOMER_CHANGED_MIND" | "INPUT_ERROR" | "OUT_OF_STOCK" | "PREPARATION_ERROR" | "OTHER";
+            kitchenAcknowledged?: boolean;
+        };
+        Order_CancellationPage: {
+            /** Format: uuid */
+            tenantId?: string;
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: date-time */
+            fromInclusive?: string;
+            /** Format: date-time */
+            toExclusive?: string;
+            entries?: components["schemas"]["Order_CancelledLine"][];
+            hasMore?: boolean;
+        };
+        Order_ApiResponseCancellationPage: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Order_CancellationPage"];
             errors?: {
                 [key: string]: string;
             };
@@ -15340,6 +15395,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseActivityPage"];
+                };
+            };
+        };
+    };
+    Order_listCancelledLines: {
+        parameters: {
+            query?: {
+                actor?: string;
+                reason?: "CUSTOMER_CHANGED_MIND" | "INPUT_ERROR" | "OUT_OF_STOCK" | "PREPARATION_ERROR" | "OTHER";
+                from?: string;
+                to?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseCancellationPage"];
                 };
             };
         };
