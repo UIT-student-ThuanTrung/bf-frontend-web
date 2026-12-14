@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { apiClient, type RequestOptions } from "@/shared/api/client";
+import { getSessionEpoch, getSessionSnapshot } from "@/shared/auth/session";
+import { readSupportTenant, apiClient, type RequestOptions } from "@/shared/api/client";
 import type { components, operations } from "@/shared/api/generated/schema";
 type Schema = components["schemas"];
 export const statusSchema = z.enum(["ACTIVE", "INACTIVE", "SUSPENDED"]); export const planSchema = z.enum(["FREE_TRIAL", "STARTER", "GROWTH", "ENTERPRISE"]);
@@ -25,9 +26,42 @@ const supportSchema = z.object({ id: z.string().min(1), tenantId: z.string().min
 const auditSchema = z.object({ id: z.string().min(1), adminUsername: text, action: text, reason: text, createdAt: text });
 export async function supportHistory(id: string, pageNumber: number, signal?: AbortSignal) { const data = page(supportSchema).parse(await apiClient(target(id) + "/support-sessions", { params: { page: pageNumber, size: 20 }, signal })); if (data.content.some(row => row.tenantId !== id)) throw new Error("Phiên hỗ trợ không khớp gian hàng."); return data; }
 export async function auditHistory(id: string, pageNumber: number, signal?: AbortSignal) { return page(auditSchema).parse(await apiClient(target(id) + "/audit-logs", { params: { page: pageNumber, size: 20 }, signal })); }
-export async function grantSupport(id: string, body: Schema["Auth_SupportAccessRequest"]) {
-  // Chỉ quản lý metadata phiên; delegated token trả về không được giữ hoặc đưa vào mutation cache.
-  const result = z.object({ sessionId: z.string().min(1), tenantId: z.string().min(1), expiresAt: z.string() }).parse(await apiClient(target(id) + "/support-access", { method: "POST", body }));
-  if (result.tenantId !== id) throw new Error("Phiên hỗ trợ không khớp."); return result;
+const supportedDetail = tenantSchema.pick({
+  id: true, tenantCode: true, tenantName: true, status: true, subscriptionPlan: true,
+  planExpiresAt: true, ownerFullName: true, ownerEmail: true, ownerPhone: true,
+});
+export type SupportDetail = z.infer<typeof supportedDetail>;
+export interface SupportView {
+  sessionId: string;
+  tenantId: string;
+  expiresAt: string;
+  ticket: string;
+  valid: () => boolean;
+  read: (signal: AbortSignal) => Promise<SupportDetail>;
+}
+export async function grantSupport(id: string, body: Schema["Auth_SupportAccessRequest"],
+  accept?: (view: SupportView) => void, signal?: AbortSignal) {
+  const epoch = getSessionEpoch();
+  const result = z.object({
+    sessionId: z.string().min(1), tenantId: z.string().uuid(), expiresAt: z.string(),
+    accessToken: z.string().min(1), ticketNumber: z.string().optional(),
+  }).parse(await apiClient(target(id) + "/support-access", { method: "POST", body, signal }));
+  const { sessionId, tenantId, expiresAt, accessToken } = result;
+  const ticket = body.ticketNumber?.trim();
+  const valid = () => epoch === getSessionEpoch() && Date.parse(expiresAt) > Date.now()
+    && getSessionSnapshot()?.claims.profile === "platform"
+    && (getSessionSnapshot()?.claims.expiresAt ?? 0) > Date.now();
+  if (tenantId !== id || !ticket || !valid() || result.ticketNumber && result.ticketNumber !== ticket)
+    throw new Error("Phiên hỗ trợ không khớp.");
+  if (!signal?.aborted) accept?.({
+    sessionId, tenantId, expiresAt, ticket, valid,
+    async read(request) {
+      if (!valid() || request.aborted) throw new Error("Phiên đã đóng.");
+      const detail = supportedDetail.parse(await readSupportTenant(id, accessToken, request));
+      if (detail.id !== id || !valid() || request.aborted) throw new Error("Phiên không hợp lệ.");
+      return detail;
+    },
+  });
+  return { sessionId, tenantId, expiresAt };
 }
 export async function revokeSupport(id: string, sessionId: string) { await apiClient(`${target(id)}/support-sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" }); }

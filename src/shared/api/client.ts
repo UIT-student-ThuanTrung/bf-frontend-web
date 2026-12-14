@@ -44,6 +44,18 @@ function gatewayUrl(path: string) {
   return new URL(`${env.VITE_API_GATEWAY_URL}${path}`, window.location.origin).toString();
 }
 
+// A delegated read cannot share cookies, refresh, retry or invalidate the portal login.
+export async function readSupportTenant(id: string, credential: string, signal: AbortSignal): Promise<unknown> {
+  const tenantId = z.string().uuid().parse(id);
+  const response = await fetch(gatewayUrl(`/api/v1/platform/tenants/${tenantId}`), {
+    method: "GET", credentials: "omit", cache: "no-store", redirect: "error",
+    signal: AbortSignal.any([signal, getSessionSignal()]),
+    headers: { Accept: "application/json", Authorization: `Bearer ${credential}` },
+  });
+  if (!response.ok) throw new ApiError("Không thể đọc thông tin hỗ trợ.", response.status);
+  return z.object({ success: z.literal(true), data: z.unknown() }).parse(await response.json()).data;
+}
+
 async function requestRefresh(token: string | null): Promise<RefreshResult> {
   const response = await fetch(gatewayUrl("/api/v1/auth/refresh"), {
     method: "POST", credentials: "include", signal: getSessionSignal(),
