@@ -5,6 +5,7 @@ import type { DiningTableResponse } from "@/features/tables/api/table-api";
 import { getSessionEpoch } from "@/shared/auth/session";
 import { useSession } from "@/shared/auth/useSession";
 import { createStompClient } from "@/shared/realtime/stomp-client";
+import { WaiterPush } from "./WaiterPush";
 import { readReady } from "../api/ready";
 
 export function WaiterReady({ tables, open, shift }: {
@@ -60,21 +61,25 @@ export function WaiterReady({ tables, open, shift }: {
       },
     });
     client.activate();
-    return () => { active = false; clearTimeout(pending); void client.deactivate(); };
+    navigator.serviceWorker?.addEventListener("message", refresh);
+    return () => { navigator.serviceWorker?.removeEventListener("message", refresh); active = false; clearTimeout(pending); void client.deactivate(); };
   }, [branch, cache, epoch, tenant, token]);
 
   const rows = results.flatMap((r, i) => {
     const table = visible[i];
     if (!table || r.isError || r.isPaused || !navigator.onLine) return [];
-    return (r.data ?? []).map(item => (
+    return (r.data?.ready ?? []).map(item => (
       <button key={item.orderItemId} type="button" onClick={() => open(table)}
         className="min-h-12 break-words rounded-lg border bg-white px-3 text-left font-semibold">
         {table.tableName} · {item.name} · Cần phục vụ
       </button>
     ));
   });
-  return <div role="status" aria-label="Món cần phục vụ" aria-relevant="additions"
+  const watches = results.flatMap(r => !r.isError && !r.isPaused ? r.data?.watches ?? [] : []);
+  return <>
+    {authorized && <WaiterPush key={shift} watches={watches} />}
+    <div role="status" aria-label="Món cần phục vụ" aria-relevant="additions"
     className={rows.length ? "grid max-h-36 shrink-0 gap-2 overflow-y-auto sm:grid-cols-2" : "sr-only"}>
     {rows}
-  </div>;
+  </div></>;
 }
