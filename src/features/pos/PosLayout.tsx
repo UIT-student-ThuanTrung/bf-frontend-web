@@ -1,5 +1,5 @@
 import { Link, Outlet } from "react-router";
-import { Tablet, Home, Clock, Wifi } from "lucide-react";
+import { Tablet, Home, Clock } from "lucide-react";
 import { useLogout } from "@/shared/auth/useLogout";
 import { useSession } from "@/shared/auth/useSession";
 import { useActiveBranch } from "@/shared/auth/branch-context";
@@ -26,10 +26,6 @@ export function PosLayout() {
         </div>
 
         <div className="flex items-center gap-3 text-xs">
-          <div className="hidden sm:flex items-center gap-1.5 text-blue-100">
-            <Wifi className="w-3.5 h-3.5 text-emerald-300" />
-            <span>STOMP /ws/tables</span>
-          </div>
           {canUseRegister(role) && (
             <Link to="/pos/shift" className="rounded-md bg-white/15 px-2.5 py-1.5 font-semibold hover:bg-white/25">
               Ca làm việc

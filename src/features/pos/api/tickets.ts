@@ -135,8 +135,9 @@ export async function menu(signal: AbortSignal) {
   const c = scope();
   const variant = z.object({ id: uuid, sizeName: z.string(), basePrice: money, isActive: z.boolean() });
   const product = z.object({ id: uuid, tenantId: uuid, productName: z.string(), status: z.enum(["ACTIVE","INACTIVE","OUT_OF_STOCK"]),
+    isAvailable: z.boolean(), unavailableReason: optional,
     variants: variant.array(), isTopping: z.boolean() }) satisfies z.ZodType<Schema["Catalog_ProductResponse"]>;
-  const products = product.array().parse(await apiClient("/api/v1/products", { signal, params: { isTopping: false } }));
+  const products = product.array().parse(await apiClient("/api/v1/products", { signal, params: { isTopping: false, branchId: c.branchId } }));
   if (products.some(p => p.tenantId !== c.tenantId)) throw new ApiError("Thực đơn không thuộc gian hàng.", 403);
   return products.filter(p => !p.isTopping);
 }
@@ -206,4 +207,21 @@ export async function reviewCredit(order: Ticket, reference: string, signal: Abo
     await apiClient(base + "/reconcile", { method: "POST", signal, body });
   }
   return row;
+}
+
+const optionMenu = z.object({
+  tenantId: uuid, branchId: uuid, productId: uuid, available: z.boolean(), unavailableReason: optional,
+  groups: z.array(z.object({
+    id: uuid, name: z.string(), required: z.boolean(), minSelect: z.number().int().nonnegative(),
+    maxSelect: z.number().int().nonnegative(),
+    items: z.array(z.object({ id: uuid, name: z.string(), priceDelta: z.number().finite(), topping: z.boolean() })),
+  })),
+}) satisfies z.ZodType<Schema["Catalog_PosOptionsResponse"]>;
+
+export async function menuOptions(productId: string, signal: AbortSignal) {
+  const c = scope();
+  const result = optionMenu.parse(await apiClient("/api/v1/products/" + uuid.parse(productId) + "/pos-options", { signal }));
+  if (result.tenantId !== c.tenantId || result.branchId !== c.branchId || result.productId !== productId)
+    throw new ApiError("Tùy chọn không khớp món hoặc chi nhánh.", 403);
+  return result;
 }

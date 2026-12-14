@@ -9,7 +9,7 @@ import { formatVnd } from "@/shared/lib/format";
 import { TakeawayContact } from "./TakeawayContact";
 import { TableTransfer } from "./TableTransfer";
 import { Checkout } from "./VietQrCheckoutModal";
-import { activeQr, commit, menu, orderDrawers, readTicket, unresolved, type Command, type Ticket } from "../api/tickets";
+import { activeQr, commit, menu, menuOptions, orderDrawers, readTicket, unresolved, type Command, type Ticket } from "../api/tickets";
 import type { PosTable } from "../types";
 import "./ticket.css";
 
@@ -146,28 +146,62 @@ function Lines({ order, disabled, submit, waiter }: TicketProps & { waiter: bool
 function Menu({ order, disabled, submit }: TicketProps) {
   const query = useQuery({ queryKey: ["pos-menu", getSessionEpoch()], queryFn: ({ signal }) => menu(signal), retry: false, staleTime: 0 });
   const [search, setSearch] = useState("");
+  const [size, select] = useState<string>();
   if (query.isError) return <ReadError error={query.error} retry={() => void query.refetch()} />;
   if (!query.data) return <p>Đang tải thực đơn…</p>;
   const items = query.data.filter(p => p.productName.toLocaleLowerCase("vi").includes(search.toLocaleLowerCase("vi").trim()));
+  const product = items.find(p => p.variants.some(v => v.id === size && v.isActive));
+  const variant = product?.variants.find(v => v.id === size);
   return <details open={!order.items.length}>
     <summary>Thêm món</summary>
-    <label>Tìm món<input value={search} onChange={e => setSearch(e.target.value)} /></label>
+    <label>Tìm món<input value={search} onChange={e => { select(undefined); setSearch(e.target.value); }} /></label>
     {!items.length && <p>Không có món phù hợp.</p>}
-    <form onSubmit={e => {
-      e.preventDefault();
-      const data = new FormData(e.currentTarget);
-      const button = e.nativeEvent instanceof SubmitEvent ? e.nativeEvent.submitter : null;
-      if (!(button instanceof HTMLButtonElement) || disabled || button.disabled) return;
-      const note = String(data.get("note") ?? "").trim();
-      submit({ kind: "items", tableId: order.tableId, orderId: order.orderId, shiftId: order.shiftId,
-        version: order.version, key: crypto.randomUUID(), body: { variantId: button.value, optionItemIds: [], quantity: Number(data.get("quantity")), note: note || undefined } });
-    }}>
-      <label>Số lượng<input type="number" name="quantity" min="1" step="1" required defaultValue="1" /></label>
-      <label>Ghi chú<input name="note" maxLength={200} /></label>
-      <div className="cp4-actions">{items.map(p => p.variants.map(v =>
-        <button disabled={disabled || query.isFetching || p.status !== "ACTIVE" || !v.isActive} value={v.id} key={v.id}>
-          {p.productName} · {v.sizeName} · {v.isActive && p.status === "ACTIVE" ? formatVnd(v.basePrice) : "Tạm ngưng"}
-        </button>))}</div>
-    </form>
+    <div className="cp4-actions">{items.map(p => p.variants.map(v => {
+      const active = p.isAvailable && p.status === "ACTIVE" && v.isActive;
+      return <button type="button" disabled={disabled || query.isFetching || !active} aria-pressed={v.id === size}
+        onClick={() => select(v.id)} key={v.id}>{p.productName} · {v.sizeName} · {active ? formatVnd(v.basePrice)
+          : "Tạm ngưng" + (p.unavailableReason ? " · " + p.unavailableReason : "")}</button>;
+    }))}</div>
+    {product?.isAvailable && product.status === "ACTIVE" && variant &&
+      <Customize key={variant.id} productId={product.id} variantId={variant.id} label={product.productName + " · " + variant.sizeName}
+        order={order} disabled={disabled || query.isFetching} submit={submit} />}
   </details>;
+}
+
+function Customize({ order, disabled, submit, productId, variantId, label }: TicketProps & {
+  productId: string; variantId: string; label: string;
+}) {
+  const [selected, choose] = useState<string[]>([]);
+  const options = useQuery({ queryKey: ["pos-options", getSessionEpoch(), productId],
+    queryFn: ({ signal }) => menuOptions(productId, signal), retry: false, gcTime: 0 });
+  if (options.isError) return <ReadError error={options.error} retry={() => void options.refetch()} />;
+  if (!options.data) return <p>Đang tải tùy chọn…</p>;
+  if (!options.data.available) return <p role="status">Tạm ngưng · {options.data.unavailableReason}</p>;
+  const groups = options.data.groups.map(g => ({ ...g, count: g.items.filter(i => selected.includes(i.id)).length }));
+  const valid = groups.every(g => (!g.required && g.count === 0) ||
+    (g.count >= g.minSelect && g.count <= g.maxSelect)) &&
+    groups.reduce((sum, g) => sum + g.count, 0) === selected.length && selected.length <= 100;
+  const blocked = disabled || options.isFetching || !valid;
+  return <form onSubmit={event => {
+    event.preventDefault();
+    if (blocked) return;
+    const data = new FormData(event.currentTarget);
+    const note = String(data.get("note") ?? "").trim();
+    submit({ kind: "items", tableId: order.tableId, orderId: order.orderId, shiftId: order.shiftId,
+      version: order.version, key: crypto.randomUUID(), body: { variantId, optionItemIds: selected,
+        quantity: Number(data.get("quantity")), note: note || undefined } });
+  }}>
+    <strong>{label}</strong>
+    {groups.map(g => <fieldset key={g.id} disabled={disabled || options.isFetching}>
+      <legend>{g.name} · {g.required ? "Bắt buộc" : "Tùy chọn"} · Chọn {g.minSelect}–{g.maxSelect}</legend>
+      {g.items.map(i => <label key={i.id}><input type="checkbox" checked={selected.includes(i.id)}
+        disabled={!selected.includes(i.id) && (g.count >= g.maxSelect || selected.length >= 100)}
+        onChange={e => choose(e.target.checked ? [...selected, i.id] : selected.filter(id => id !== i.id))} />
+        {i.name} · {i.priceDelta.toLocaleString("vi-VN")} đ</label>)}
+      {g.required && g.items.length < g.minSelect && <p role="alert">Không đủ tùy chọn đang bán.</p>}
+    </fieldset>)}
+    <label>Số lượng<input type="number" name="quantity" min="1" step="1" required defaultValue="1" /></label>
+    <label>Ghi chú<input name="note" maxLength={200} /></label>
+    <button disabled={blocked}>Thêm vào đơn</button>
+  </form>;
 }

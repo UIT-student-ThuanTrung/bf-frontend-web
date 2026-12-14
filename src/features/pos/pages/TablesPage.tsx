@@ -6,6 +6,7 @@ import { getTableOverview, type DiningTableResponse } from "@/features/tables/ap
 import { FloorPlanCanvas } from "@/features/tables/floor-plan/FloorPlanCanvas";
 import { buildInitialDraftMap } from "@/features/tables/floor-plan/geometry";
 import { getSessionEpoch } from "@/shared/auth/session";
+import { TableSync } from "../components/TableSync";
 import { useSession } from "@/shared/auth/useSession";
 import { ApiError } from "@/shared/api/client";
 import { ReadError } from "@/shared/ui/ReadFeedback";
@@ -95,6 +96,7 @@ function Tables() {
 
   return (
     <div className="pos-tables h-full flex flex-col p-4 space-y-4">
+      <TableSync />
       <div className="flex flex-wrap items-center justify-between gap-2 pb-1 shrink-0">
         <div className="flex items-center gap-2 overflow-x-auto">
           {canQueue && <button type="button" className="min-h-12 shrink-0 rounded-lg border px-4 font-semibold"

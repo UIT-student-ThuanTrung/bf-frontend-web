@@ -4,6 +4,16 @@ import { endSession, startSession } from "@/shared/auth/session";
 import { bodyOf, branchA, branchB, failure, ingredientId, inventoryView, json, mockInventory, otherId, receiptId, tenantId, token } from "@/test/inventory-fixtures";
 import { TablesPage } from "../pages/TablesPage";
 
+const realtime = vi.hoisted(() => ({
+  connect: vi.fn<(options: import("@/shared/realtime/stomp-client").StompConnectionOptions) => void>(), subscribe: vi.fn(), deactivate: vi.fn(),
+}));
+vi.mock("@/shared/realtime/stomp-client", () => ({
+  createStompClient: (options: import("@/shared/realtime/stomp-client").StompConnectionOptions) => {
+    realtime.connect(options);
+    return { activate: vi.fn(), deactivate: realtime.deactivate, subscribe: realtime.subscribe };
+  },
+}));
+
 // MOCK: canonical table, Auth, Cashflow and Order responses, no bank interaction.
 function setup(mode = "cash") {
   startSession(token({ role: mode === "waiter" ? "WAITER" : mode.startsWith("manager") ? "MANAGER" : "CASHIER", branch_id: branchA, sub: otherId }));
@@ -207,7 +217,11 @@ it("opens an available table on the verified shift, adds the selected variant an
     if (path.endsWith("/current")) return json({ tenantId, branchId: branchA, actorId: otherId, device: pos });
     if (path.endsWith("/pos-devices")) return json([pos]);
     if (path.endsWith("/counter")) return json({ deviceId: receiptId, configured: true, status: "OPEN", shiftId: receiptId });
-    if (path.endsWith("/products")) return json([{ id: otherId, tenantId, productName: "Trà", isTopping: false, status: "ACTIVE",
+    if (path.endsWith("/pos-options")) return json({ tenantId, branchId: branchA, productId: otherId, available: true,
+      groups: [{ id: receiptId, name: "Đá", required: true, minSelect: 1, maxSelect: 1,
+        items: [{ id: ingredientId, name: "Ít đá", priceDelta: 0, topping: false },
+          { id: otherId, name: "Nhiều đá", priceDelta: 0, topping: false }] }] });
+    if (path.endsWith("/products")) return json([{ id: otherId, tenantId, productName: "Trà", isAvailable: true, isTopping: false, status: "ACTIVE",
       variants: [{ id: branchB, sizeName: "M", isActive: true, basePrice: 10000 }] }]);
     if (opts?.method === "POST") {
       const body = bodyOf(opts);
@@ -221,11 +235,16 @@ it("opens an available table on the verified shift, adds the selected variant an
   fireEvent.click(await screen.findByText("Bàn A"));
   await click("Mở đơn tại bàn");
   await click("Trà · M · 10.000 đ");
+  expect(await screen.findByText("Thêm vào đơn")).toBeDisabled();
+  fireEvent.click(screen.getByLabelText(/Ít đá/));
+  expect(screen.getByLabelText(/Nhiều đá/)).toBeDisabled();
+  fill(/Ghi chú/, "ít ngọt");
+  await click("Thêm vào đơn");
   await click("Gửi bếp · 1 dòng nháp");
   await screen.findByText("Đã ghi nhận yêu cầu gửi bếp.");
   expect(posted).toEqual([
     { orderId: expect.any(String), tableId: ingredientId, shiftId: receiptId, source: "POS", orderType: "DINE_IN" },
-    { quantity: 1, variantId: branchB, optionItemIds: [] }, { orderItemIds: [otherId] },
+    { quantity: 1, variantId: branchB, optionItemIds: [ingredientId], note: "ít ngọt" }, { orderItemIds: [otherId] },
   ]);
 });
 
@@ -420,4 +439,24 @@ it("sends a paid takeaway line once and keeps the completed payment", async () =
   expect(writes.map(w => w.body)).toEqual([{ paymentMethod: "CASH", amount: 12500 }, { orderItemIds: [otherId] }]);
   expect(writes[1].key).toBeTruthy();
   expect(writes[1].version).toBe('"4"');
+});
+
+it("resubscribes only to the current branch and reloads the overview after a disconnect", async () => {
+  const { fetcher, writes } = setup();
+  await screen.findByText("Bàn A");
+  const calls = () => fetcher.mock.calls.filter(([url]) => {
+    const request = new URL(url);
+    return request.pathname.endsWith("/overview") && request.searchParams.get("branchId") === branchA;
+  }).length;
+  const initial = calls();
+  expect(initial).toBeGreaterThan(0);
+  const connection = realtime.connect.mock.calls.at(-1)?.[0];
+  if (!connection) throw new Error("Missing STOMP connection");
+  connection.onDisconnect?.();
+  await screen.findByText(/Mất kết nối cập nhật bàn/);
+  connection.onConnect?.();
+  expect(realtime.subscribe).toHaveBeenLastCalledWith("/topic/tenants/" + tenantId + "/branches/" + branchA + "/tables", expect.any(Function));
+  await waitFor(() => expect(calls()).toBeGreaterThan(initial));
+  expect(screen.queryByText(/Mất kết nối cập nhật bàn/)).toBeNull();
+  expect(writes).toHaveLength(0);
 });

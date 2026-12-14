@@ -1,4 +1,4 @@
-import { Client, type IMessage } from "@stomp/stompjs";
+import { ActivationState, Client, type IMessage } from "@stomp/stompjs";
 import SockJS from "sockjs-client";
 import { registerSessionCleanup } from "@/shared/auth/session";
 import { env } from "@/shared/config/env";
@@ -11,16 +11,15 @@ export interface StompConnectionOptions {
 }
 
 /**
- * Tạo client STOMP qua SockJS. Chưa được dùng bởi màn hình nào: POS và KDS hiện đang dùng dữ liệu mẫu.
+ * Tạo client STOMP qua SockJS. POS dùng sự kiện để đọc lại sơ đồ bàn.
  * Khi mất kết nối, phải đồng bộ lại trạng thái từ REST sau khi kết nối lại (xem .agent/rules).
  */
 export function createStompClient(options: StompConnectionOptions): Client {
   const client = new Client({
     webSocketFactory: () => new SockJS(env.VITE_WS_ENDPOINT),
     connectHeaders: { Authorization: `Bearer ${options.token}` },
-    debug: (message: string) => {
-      if (import.meta.env.DEV) console.debug("[STOMP]", message);
-    },
+    // CONNECT includes authorization. Never log STOMP frames.
+    debug: () => {},
     reconnectDelay: 5000,
     heartbeatIncoming: 4000,
     heartbeatOutgoing: 4000,
@@ -28,6 +27,8 @@ export function createStompClient(options: StompConnectionOptions): Client {
 
   const unregister = registerSessionCleanup(() => { unregister(); void client.deactivate(); });
 
+  client.onChangeState = state => { if (state === ActivationState.INACTIVE) unregister(); };
+  client.onWebSocketClose = () => options.onDisconnect?.();
   client.onConnect = () => options.onConnect?.();
   client.onDisconnect = () => options.onDisconnect?.();
   client.onStompError = (frame) => options.onError?.(frame);
