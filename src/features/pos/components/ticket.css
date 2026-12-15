@@ -1,11 +1,163 @@
-.sale-ticket, .sale-ticket fieldset, .sale-ticket section { display: grid; gap: 12px; min-width: 0; }
-.sale-ticket { user-select: text; font-size: 16px; overflow-wrap: anywhere; }
-.sale-ticket :is(input, select, button, summary, a), .pos-tables button { min-height: 48px; min-width: 48px; font-size: 16px; }
-.sale-ticket :is(summary, h3) { font-weight: 600; }
-.sale-ticket summary { cursor: pointer; }
-.sale-ticket article { border-bottom: 1px solid #e2e8f0; padding: 8px 0; }
-.sale-ticket button.primary { background: #047857; color: white; }
-.sale-ticket [role=alert] { color: #be123c; }
-.sale-ticket .cp4-actions { gap: 8px; flex-wrap: wrap; }
-.sale-ticket pre { overflow-wrap: anywhere; font-size: 16px; }
-.cp4-dialog:has(.sale-ticket) { width: min(760px, 96vw); max-height: 92dvh; overflow: auto; }
+/* Figma POS-01 / POS-02 / POS-04 aligned styles for POS Sale Ticket & Checkout Dialog */
+.sale-ticket,
+.sale-ticket fieldset,
+.sale-ticket section {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.sale-ticket {
+  user-select: text;
+  font-size: 14px;
+  color: var(--color-text-primary, #0f172a);
+  overflow-wrap: anywhere;
+}
+
+.sale-ticket :is(input, select, button, summary, a),
+.pos-tables button {
+  min-height: 44px;
+  min-width: 44px;
+  font-size: 14px;
+}
+
+.sale-ticket :is(summary, h3) {
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.sale-ticket details {
+  border: 1px solid var(--color-border-default, #e2e8f0);
+  border-radius: var(--radius-lg, 12px);
+  background: #f8fafc;
+  padding: 12px 14px;
+}
+
+.sale-ticket summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 2px;
+  font-size: 15px;
+  color: var(--color-bg-primary, #0070f4);
+}
+
+.sale-ticket details[open] summary {
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--color-border-default, #e2e8f0);
+}
+
+.sale-ticket article {
+  display: grid;
+  gap: 4px;
+  background: #ffffff;
+  border: 1px solid var(--color-border-default, #e2e8f0);
+  border-radius: var(--radius-lg, 12px);
+  padding: 12px 14px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.sale-ticket article strong {
+  font-size: 15px;
+  color: #0f172a;
+}
+
+.sale-ticket article p {
+  font-size: 13px;
+  color: var(--color-text-muted, #64748b);
+  margin: 0;
+}
+
+.sale-ticket button.primary {
+  background: var(--color-bg-primary, #0070f4);
+  border-color: var(--color-bg-primary, #0070f4);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(0, 112, 244, 0.22);
+}
+
+.sale-ticket button.primary:hover:not(:disabled) {
+  background: var(--color-bg-primary-hover, #005cd1);
+  border-color: var(--color-bg-primary-hover, #005cd1);
+}
+
+.sale-ticket button[aria-pressed="true"] {
+  background: var(--color-bg-primary-soft, #eff6ff);
+  border-color: var(--color-bg-primary, #0070f4);
+  color: var(--color-bg-primary, #0070f4);
+  box-shadow: 0 0 0 2px rgba(0, 112, 244, 0.16);
+}
+
+.sale-ticket [role="alert"] {
+  color: #b91c1c;
+  background: var(--color-bg-danger-soft, #fef2f2);
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.sale-ticket [role="status"] {
+  color: #1e40af;
+  background: var(--color-bg-primary-soft, #eff6ff);
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Menu item buttons styled as Figma POS-01 selectable product cards */
+.sale-ticket details .cp4-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+  margin: 4px 0;
+}
+
+.sale-ticket details .cp4-actions button {
+  text-align: left;
+  justify-content: flex-start;
+  align-items: flex-start;
+  white-space: normal;
+  line-height: 1.35;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid var(--color-border-default, #e2e8f0);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.sale-ticket details .cp4-actions button:hover:not(:disabled) {
+  border-color: var(--color-bg-primary, #0070f4);
+  background: #f8fbff;
+}
+
+.sale-ticket .cp4-actions {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sale-ticket pre {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  background: #f8fafc;
+  border: 1px solid var(--color-border-default, #e2e8f0);
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.cp4-dialog:has(.sale-ticket) {
+  width: min(860px, 96vw);
+  max-height: 92dvh;
+  overflow: auto;
+  border-radius: var(--radius-xl, 16px);
+}
