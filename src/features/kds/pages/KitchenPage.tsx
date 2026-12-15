@@ -52,6 +52,20 @@ interface FlatTicketItem {
   waitMinutes: number;
 }
 
+function servingLocation(ticket: KitchenTicketResponse, item: KitchenTicketItemResponse, fallback: string) {
+  return ticket.orderType === "TAKEAWAY" ? fallback : item.servingTableName?.trim() || fallback;
+}
+
+function ticketHeadingLocation(ticket: KitchenTicketResponse, fallback: string) {
+  const destinations = new Set(
+    ticket.items
+      .filter((item) => item.status !== "SERVED" && item.status !== "CANCELLED")
+      .map((item) => servingLocation(ticket, item, fallback)),
+  );
+  if (destinations.size > 1) return "Nhiều bàn";
+  return destinations.values().next().value ?? fallback;
+}
+
 function computeWaitMinutes(receivedAt?: string): number {
   if (!receivedAt) return 0;
   const diff = Date.now() - new Date(receivedAt).getTime();
@@ -154,11 +168,12 @@ export function KitchenPage() {
     const activeTicketList: KitchenTicketResponse[] = [];
 
     for (const ticket of tickets) {
-      const location = ticketLocation(ticket);
+      const fallbackLocation = ticketLocation(ticket);
       const waitMinutes = computeWaitMinutes(ticket.receivedAt);
       let hasPendingInTicket = false;
 
       for (const item of ticket.items) {
+        const location = servingLocation(ticket, item, fallbackLocation);
         const entry: FlatTicketItem = { ticket, item, location, waitMinutes };
         const isUnackCancel = item.status === "CANCELLED" && !item.alertAcknowledgedAt;
 
@@ -671,7 +686,8 @@ export function KitchenPage() {
               ) : (
                 <div className="p-3 space-y-3">
                   {activeTicketsForTableView.map((ticket) => {
-                    const location = ticketLocation(ticket);
+                    const fallbackLocation = ticketLocation(ticket);
+                    const location = ticketHeadingLocation(ticket, fallbackLocation);
                     const waitMinutes = computeWaitMinutes(ticket.receivedAt);
                     const ticketPending = ticket.items.filter(
                       (i) => i.status === "QUEUED" || i.status === "IN_PROGRESS" || (i.status === "CANCELLED" && !i.alertAcknowledgedAt),
@@ -707,6 +723,9 @@ export function KitchenPage() {
                                   <span className="text-[#0052a3] font-extrabold mr-1.5">{item.quantity}x</span>
                                   {item.productName} {item.variantName ? `(${item.variantName})` : ""}
                                 </p>
+                                {ticket.orderType !== "TAKEAWAY" && item.servingTableName?.trim() && (
+                                  <p className="text-xs text-slate-600">{servingLocation(ticket, item, fallbackLocation)}</p>
+                                )}
                                 {item.note && <p className="text-xs text-amber-700">Ghi chú: {item.note}</p>}
                               </div>
                               {item.status !== "CANCELLED" && (
