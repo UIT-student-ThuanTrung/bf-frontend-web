@@ -1,25 +1,97 @@
+/* Figma CF-01 / POS Shift Workspace aligned to BF Design System v1.0 */
 .cp4-screen.shift-workspace {
   height: 100%;
   overflow: auto;
   overflow-wrap: anywhere;
-  padding: 16px;
-  font-size: 16px;
+  padding: 20px;
+  font-size: 14px;
+  background: var(--color-bg-canvas, #f8fafc);
 }
-.shift-workspace .cp4-panel { margin: 16px auto; }
-.shift-workspace .cp4-dialog, .shift-workspace :is(button, input, select, a) { font-size: 16px; }
-.shift-workspace :is(button, input, select, a) { min-height: 48px; min-width: 48px; }
-.shift-workspace h3 { font-size: 20px; font-weight: 600; }
-.shift-workspace form.cp4-actions { display: flex; align-items: end; }
-.shift-workspace label { min-width: 0; flex: 1 1 240px; }
-.shift-workspace button.primary { background: #047857; }
 
-.shift-workspace article, .shift-workspace details { padding: 12px 0; }
-.shift-workspace summary { cursor: pointer; min-height: 48px; font-weight: 600; }
-.shift-workspace fieldset { min-width: 0; }
-.shift-report { max-width: 640px; overflow-wrap: anywhere; }
-.shift-report dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; }
-.shift-report dd { font-variant-numeric: tabular-nums; font-weight: 600; }
+.shift-workspace .cp4-panel {
+  margin: 16px auto;
+  max-width: 1200px;
+}
+
+.shift-workspace .cp4-dialog,
+.shift-workspace :is(button, input, select, a) {
+  font-size: 14px;
+}
+
+.shift-workspace :is(button, input, select, a) {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.shift-workspace h3 {
+  font-size: 18px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.shift-workspace form.cp4-actions {
+  display: flex;
+  align-items: end;
+}
+
+.shift-workspace label {
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.shift-workspace button.primary {
+  background: var(--color-bg-primary, #0070f4);
+  border-color: var(--color-bg-primary, #0070f4);
+}
+
+.shift-workspace button.primary:hover:not(:disabled) {
+  background: var(--color-bg-primary-hover, #005cd1);
+  border-color: var(--color-bg-primary-hover, #005cd1);
+}
+
+.shift-workspace article,
+.shift-workspace details {
+  padding: 12px 0;
+}
+
+.shift-workspace summary {
+  cursor: pointer;
+  min-height: 44px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.shift-workspace fieldset {
+  min-width: 0;
+}
+
+.shift-report {
+  max-width: 640px;
+  overflow-wrap: anywhere;
+}
+
+.shift-report dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.shift-report dd {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
 @media print {
-  body:has(.print-shift) *:not(:has(.print-shift), .print-shift, .print-shift *) { display: none !important; }
-  body:has(.print-shift), body *:has(.print-shift) { height: auto !important; overflow: visible !important; display: block !important; padding: 0 !important; }
+  body:has(.print-shift) *:not(:has(.print-shift), .print-shift, .print-shift *) {
+    display: none !important;
+  }
+  body:has(.print-shift),
+  body *:has(.print-shift) {
+    height: auto !important;
+    overflow: visible !important;
+    display: block !important;
+    padding: 0 !important;
+  }
 }

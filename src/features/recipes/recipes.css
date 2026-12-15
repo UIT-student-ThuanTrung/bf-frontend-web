@@ -1,11 +1,66 @@
-.recipe-screen { max-width: 100%; }
-.recipe-screen main, .recipe-screen section, .recipe-screen form { display: grid; gap: 16px; min-width: 0; }
-.recipe-screen fieldset { min-width: 0; display: grid; gap: 16px; margin: 0; }
-.recipe-screen label { display: grid; gap: 8px; min-width: 0; }
-.recipe-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 192px), 1fr)); gap: 16px; align-items: end; }
-.recipe-screen input, .recipe-screen select, .recipe-screen button { min-height: 48px; max-width: 100%; }
-.recipe-screen input[type="checkbox"] { width: 24px; }
-.recipe-version { border-bottom: 1px solid var(--color-border, #e2e8f0); padding: 16px 0; overflow-wrap: anywhere; }
-.recipe-screen .cp4-dialog { width: min(960px, calc(100% - 32px)); }
+/* Figma INV-02 aligned styles for Recipe & Formulation views */
+.recipe-screen {
+  max-width: 100%;
+}
 
-.recipe-screen p { overflow-wrap: anywhere; }
+.recipe-screen main,
+.recipe-screen section,
+.recipe-screen form {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.recipe-screen > section {
+  background: #ffffff;
+  border: 1px solid var(--color-border-default, #e2e8f0);
+  border-radius: var(--radius-xl, 16px);
+  padding: 20px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+
+.recipe-screen fieldset {
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+
+.recipe-screen label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.recipe-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 192px), 1fr));
+  gap: 14px;
+  align-items: end;
+}
+
+.recipe-screen input,
+.recipe-screen select,
+.recipe-screen button {
+  min-height: 40px;
+  max-width: 100%;
+}
+
+.recipe-screen input[type="checkbox"] {
+  width: 18px;
+  min-height: 18px;
+}
+
+.recipe-version {
+  border-bottom: 1px solid var(--color-border-default, #e2e8f0);
+  padding: 16px 0;
+  overflow-wrap: anywhere;
+}
+
+.recipe-screen .cp4-dialog {
+  width: min(960px, calc(100% - 32px));
+}
+
+.recipe-screen p {
+  overflow-wrap: anywhere;
+}
