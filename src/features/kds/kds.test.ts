@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isDishAvailable } from "./api/kds-api";
 import type { KitchenTicketItem } from "./types";
 
 function nextStatus(status: KitchenTicketItem["status"]): KitchenTicketItem["status"] {
@@ -23,5 +24,12 @@ describe("KDS Ticket 1-Touch Status Transitions (US-11)", () => {
     ];
     const allDone = items.every((i) => i.status === "DONE");
     expect(allDone).toBe(true);
+  });
+
+  it("đọc đúng trạng thái available từ Jackson Lombok boolean isAvailable", () => {
+    expect(isDishAvailable({ available: true })).toBe(true);
+    expect(isDishAvailable({ available: false })).toBe(false);
+    expect(isDishAvailable({ isAvailable: false })).toBe(false);
+    expect(isDishAvailable({ isAvailable: true })).toBe(true);
   });
 });

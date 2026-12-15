@@ -28,8 +28,57 @@ export interface CreatePrepAreaRequest {
   printerName?: string;
   printerIp?: string;
   printerPort?: number;
+  kdsDeviceId?: string;
   isDefault?: boolean;
   sortOrder?: number;
+}
+
+export interface UpdatePrepAreaRequest {
+  areaCode?: string;
+  areaName?: string;
+  printerName?: string;
+  printerIp?: string;
+  printerPort?: number;
+  kdsDeviceId?: string;
+  isDefault?: boolean;
+  isActive?: boolean;
+  sortOrder?: number;
+}
+
+export type PrepTargetType = "CATEGORY" | "PRODUCT";
+
+export interface PrepAreaMappingResponse {
+  id: string;
+  tenantId: string;
+  branchId: string;
+  prepAreaId: string;
+  prepAreaName: string;
+  targetType: PrepTargetType;
+  targetId: string;
+  priority?: number | null;
+  createdAt?: string | null;
+}
+
+export interface AssignMappingRequest {
+  targetType: PrepTargetType;
+  targetIds: string[];
+  priority?: number;
+}
+
+export interface AssignStaffRequest {
+  userId: string;
+  prepAreaIds: string[];
+}
+
+export interface StaffAssignmentResponse {
+  id: string;
+  tenantId: string;
+  branchId: string;
+  userId: string;
+  prepAreaId: string;
+  prepAreaCode: string;
+  prepAreaName: string;
+  createdAt?: string | null;
 }
 
 export interface BranchPrinterResponse {
@@ -125,8 +174,18 @@ export interface PrepAreaDishStatusResponse {
   productId: string;
   productCode?: string;
   productName: string;
-  isAvailable: boolean;
+  /** Jackson serializes Lombok `boolean isAvailable` as `available`; keep both for compatibility. */
+  available?: boolean;
+  isAvailable?: boolean;
   unavailableReason?: string | null;
+  reasonDetail?: string | null;
+  availableAgainAt?: string | null;
+}
+
+export function isDishAvailable(dish: Pick<PrepAreaDishStatusResponse, "available" | "isAvailable">): boolean {
+  if (typeof dish.available === "boolean") return dish.available;
+  if (typeof dish.isAvailable === "boolean") return dish.isAvailable;
+  return true;
 }
 
 // Prep Areas (US-39)
@@ -142,8 +201,62 @@ export function createPrepArea(body: CreatePrepAreaRequest, branchId?: string): 
   return apiClient<PrepAreaResponse>("/api/v1/kitchen/prep-areas", { method: "POST", body, params: { branchId } });
 }
 
+export function updatePrepArea(
+  id: string,
+  body: UpdatePrepAreaRequest,
+  branchId?: string,
+): Promise<PrepAreaResponse> {
+  return apiClient<PrepAreaResponse>(`/api/v1/kitchen/prep-areas/${id}`, {
+    method: "PUT",
+    body,
+    params: { branchId },
+  });
+}
+
 export function deletePrepArea(id: string, branchId?: string): Promise<void> {
   return apiClient<void>(`/api/v1/kitchen/prep-areas/${id}`, { method: "DELETE", params: { branchId } });
+}
+
+export function listPrepAreaMappings(prepAreaId: string, branchId?: string): Promise<PrepAreaMappingResponse[]> {
+  return apiClient<PrepAreaMappingResponse[]>(`/api/v1/kitchen/prep-areas/${prepAreaId}/mappings`, {
+    params: { branchId },
+  });
+}
+
+export function assignPrepAreaMappings(
+  prepAreaId: string,
+  body: AssignMappingRequest,
+  branchId?: string,
+): Promise<PrepAreaMappingResponse[]> {
+  return apiClient<PrepAreaMappingResponse[]>(`/api/v1/kitchen/prep-areas/${prepAreaId}/mappings`, {
+    method: "POST",
+    body,
+    params: { branchId },
+  });
+}
+
+export function deletePrepAreaMapping(prepAreaId: string, mappingId: string, branchId?: string): Promise<void> {
+  return apiClient<void>(`/api/v1/kitchen/prep-areas/${prepAreaId}/mappings/${mappingId}`, {
+    method: "DELETE",
+    params: { branchId },
+  });
+}
+
+export function assignStaffToPrepAreas(
+  body: AssignStaffRequest,
+  branchId?: string,
+): Promise<StaffAssignmentResponse[]> {
+  return apiClient<StaffAssignmentResponse[]>("/api/v1/kitchen/staff-assignments", {
+    method: "POST",
+    body,
+    params: { branchId },
+  });
+}
+
+export function getStaffAssignments(userId: string, branchId?: string): Promise<StaffAssignmentResponse[]> {
+  return apiClient<StaffAssignmentResponse[]>(`/api/v1/kitchen/staff-assignments/${userId}`, {
+    params: { branchId },
+  });
 }
 
 // Printers & Print Hub (US-31)
@@ -214,10 +327,18 @@ export function listPrepAreaDishesStatus(prepAreaId: string): Promise<PrepAreaDi
   return apiClient<PrepAreaDishStatusResponse[]>(`/api/v1/kitchen/prep-areas/${prepAreaId}/dishes-status`);
 }
 
-export function markDishOutOfStock(productId: string, reason: string): Promise<unknown> {
+export function markDishOutOfStock(
+  productId: string,
+  reasonDetail: string,
+  reason: "OUT_OF_STOCK" | "EQUIPMENT" | "OVERLOAD" | "OTHER" = "OUT_OF_STOCK",
+): Promise<unknown> {
   return apiClient(`/api/v1/kitchen/dishes/${productId}/out-of-stock`, {
     method: "POST",
-    body: { reason },
+    body: {
+      reason,
+      reasonDetail,
+      autoResumeOnNewDay: true,
+    },
   });
 }
 
