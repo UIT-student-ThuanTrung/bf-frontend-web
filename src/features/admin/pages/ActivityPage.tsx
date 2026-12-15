@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useSession } from "@/shared/auth/useSession";
 import { getSessionEpoch } from "@/shared/auth/session";
 import { useAction } from "@/shared/lib/use-action";
+import { formatDateTime, vietnamLocalTimeToIso } from "@/shared/lib/date-time";
 import { ReadError } from "@/shared/ui/ReadFeedback";
 import { actions, activity, display, downloadActivity, unavailable, type Filters } from "./activity";
 
@@ -49,8 +50,8 @@ function History() {
       event.preventDefault();
       const form = new FormData(event.currentTarget);
       const get = (key: string) => String(form.get(key) ?? "").trim() || undefined;
-      const time = (key: string) => get(key) ? new Date(String(get(key))).toISOString() : undefined;
-      const from = time("from"), to = time("to");
+      const from = vietnamLocalTimeToIso(get("from"));
+      const to = vietnamLocalTimeToIso(get("to"));
       if (from && to && from >= to) { action.setMessage("Thời điểm kết thúc phải sau thời điểm bắt đầu."); return; }
       action.setMessage("");
       const next = { actor: get("actor"), action: get("action"), from, to };
@@ -63,8 +64,8 @@ function History() {
         <label>Thao tác<select name="action"><option value="">Tất cả</option>
           {Object.entries(actions).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
         </select></label>
-        <label>Từ lúc<input type="datetime-local" name="from" /></label>
-        <label>Đến trước<input type="datetime-local" name="to" /></label>
+        <label>Từ lúc (GMT+7)<input type="datetime-local" name="from" /></label>
+        <label>Đến trước (GMT+7)<input type="datetime-local" name="to" /></label>
         <button className="primary">Lọc nhật ký</button>
       </fieldset>
     </form>
@@ -79,7 +80,7 @@ function History() {
         {!data.entries.length && <p>Không có bản ghi phù hợp.</p>}
         {data.entries.map(row => <details className="break-all rounded-lg border p-3" key={row.eventKey}>
           <summary className="cursor-pointer">
-            {new Date(row.occurredAt).toLocaleString("vi-VN")} · {actions[row.action]} · Nhân viên {row.actorId}
+            {formatDateTime(row.occurredAt, true)} · {actions[row.action]} · Nhân viên {row.actorId}
           </summary>
           <p>Đối tượng {row.resourceId}</p>
           {row.detailId && <p>Dòng {row.detailId}</p>}

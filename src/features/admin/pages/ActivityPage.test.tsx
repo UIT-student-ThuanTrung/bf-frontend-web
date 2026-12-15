@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { startSession, endSession } from "@/shared/auth/session";
 import { token, tenantId, branchA, branchB, otherId, receiptId, json, mockInventory, inventoryView } from "@/test/inventory-fixtures";
 import { activity, activityCsv, downloadActivity } from "./activity";
@@ -80,4 +80,27 @@ it("rejects duplicate cancellation events during a paginated export", async () =
   login();
   mockInventory(async () => json({ ...response, entries: [cancelled], hasMore: true }));
   await expect(downloadCancellations({}, new AbortController().signal)).rejects.toThrow(/thay đổi/);
+});
+
+it.each([
+  { cancellation: false, endpoint: "/inventory/owner-activity", submit: "Lọc nhật ký" },
+  { cancellation: true, endpoint: "/orders/cancellations", submit: "Lọc hủy món" },
+])("uses Vietnam time for the $endpoint filter and display", async ({ cancellation, endpoint, submit }) => {
+  login();
+  const requests = mockInventory(async url => json(url.includes("/orders/cancellations")
+    ? { ...response, entries: [cancelled] } : response));
+  inventoryView(<ActivityPage />);
+  if (cancellation) fireEvent.click(screen.getByText("Hủy món"));
+  await screen.findByText(/Nhân viên 2222/);
+
+  fireEvent.change(screen.getByLabelText(/Từ lúc/), { target: { value: "2026-10-01T00:15" } });
+  fireEvent.change(screen.getByLabelText(/Đến trước/), { target: { value: "2026-10-01T16:15" } });
+  fireEvent.click(screen.getByText(submit));
+
+  await waitFor(() => expect(requests.mock.calls.some(([url]) => {
+    if (!url.includes(endpoint)) return false;
+    const params = new URL(url, "http://localhost").searchParams;
+    return params.get("from") === "2026-09-30T17:15:00.000Z" && params.get("to") === "2026-10-01T09:15:00.000Z";
+  })).toBe(true));
+  expect(await screen.findByText(/01\/10\/2026 16:00:00/)).toBeInTheDocument();
 });
