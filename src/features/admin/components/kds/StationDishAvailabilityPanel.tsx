@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, RefreshCw, Slash } from "lucide-react";
 import {
+  isDishAvailable,
   listPrepAreaDishesStatus,
   markDishOutOfStock,
   resumeDish,
@@ -71,41 +72,45 @@ export function StationDishAvailabilityPanel({ station, onError, onNotice }: Sta
         </div>
       ) : (
         <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl max-h-[420px] overflow-y-auto bg-white">
-          {dishes.map((dish) => (
-            <div key={dish.productId} className="flex items-center justify-between gap-3 px-4 py-3 text-xs">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="font-semibold text-slate-900 truncate">{dish.productName}</span>
-                  <Badge status={dish.isAvailable ? "success" : "danger"}>
-                    {dish.isAvailable ? "Đang bán" : "Tạm hết"}
-                  </Badge>
+          {dishes.map((dish) => {
+            const available = isDishAvailable(dish);
+            const reasonText = dish.reasonDetail || dish.unavailableReason;
+            return (
+              <div key={dish.productId} className="flex items-center justify-between gap-3 px-4 py-3 text-xs">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-slate-900 truncate">{dish.productName}</span>
+                    <Badge status={available ? "success" : "danger"}>
+                      {available ? "Đang bán" : "Tạm hết"}
+                    </Badge>
+                  </div>
+                  {dish.productCode && <p className="text-[11px] font-mono text-slate-400">{dish.productCode}</p>}
+                  {!available && reasonText && (
+                    <p className="text-[11px] text-red-600 mt-0.5">Lý do: {reasonText}</p>
+                  )}
                 </div>
-                {dish.productCode && <p className="text-[11px] font-mono text-slate-400">{dish.productCode}</p>}
-                {!dish.isAvailable && dish.unavailableReason && (
-                  <p className="text-[11px] text-red-600 mt-0.5">Lý do: {dish.unavailableReason}</p>
+
+                {available ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={outOfStockMut.isPending}
+                    onClick={() => handleMarkOutOfStock(dish.productId, dish.productName)}
+                  >
+                    <Slash className="w-3.5 h-3.5 text-red-600" /> Báo hết
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    disabled={resumeMut.isPending}
+                    onClick={() => resumeMut.mutate(dish.productId)}
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Mở bán lại
+                  </Button>
                 )}
               </div>
-
-              {dish.isAvailable ? (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={outOfStockMut.isPending}
-                  onClick={() => handleMarkOutOfStock(dish.productId, dish.productName)}
-                >
-                  <Slash className="w-3.5 h-3.5 text-red-600" /> Báo hết
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  disabled={resumeMut.isPending}
-                  onClick={() => resumeMut.mutate(dish.productId)}
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Mở bán lại
-                </Button>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

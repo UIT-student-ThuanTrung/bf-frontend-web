@@ -174,8 +174,18 @@ export interface PrepAreaDishStatusResponse {
   productId: string;
   productCode?: string;
   productName: string;
-  isAvailable: boolean;
+  /** Jackson serializes Lombok `boolean isAvailable` as `available`; keep both for compatibility. */
+  available?: boolean;
+  isAvailable?: boolean;
   unavailableReason?: string | null;
+  reasonDetail?: string | null;
+  availableAgainAt?: string | null;
+}
+
+export function isDishAvailable(dish: Pick<PrepAreaDishStatusResponse, "available" | "isAvailable">): boolean {
+  if (typeof dish.available === "boolean") return dish.available;
+  if (typeof dish.isAvailable === "boolean") return dish.isAvailable;
+  return true;
 }
 
 // Prep Areas (US-39)
@@ -317,10 +327,18 @@ export function listPrepAreaDishesStatus(prepAreaId: string): Promise<PrepAreaDi
   return apiClient<PrepAreaDishStatusResponse[]>(`/api/v1/kitchen/prep-areas/${prepAreaId}/dishes-status`);
 }
 
-export function markDishOutOfStock(productId: string, reason: string): Promise<unknown> {
+export function markDishOutOfStock(
+  productId: string,
+  reasonDetail: string,
+  reason: "OUT_OF_STOCK" | "EQUIPMENT" | "OVERLOAD" | "OTHER" = "OUT_OF_STOCK",
+): Promise<unknown> {
   return apiClient(`/api/v1/kitchen/dishes/${productId}/out-of-stock`, {
     method: "POST",
-    body: { reason },
+    body: {
+      reason,
+      reasonDetail,
+      autoResumeOnNewDay: true,
+    },
   });
 }
 
