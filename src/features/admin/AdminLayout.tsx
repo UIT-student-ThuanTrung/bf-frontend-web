@@ -23,6 +23,7 @@ const NAV_ITEMS = [
   { to: "/admin/stock", label: "Tồn kho" },
   { to: "/warehouse", label: "App Kho" },
   { to: "/pos/shift", label: "Ca làm việc" },
+  { to: "/admin/sales", label: "Doanh thu", ownerOnly: true },
   { to: "/admin/activity", label: "Nhật ký hoạt động", ownerOnly: true },
   { to: "/admin/branches", label: "Chi nhánh" },
   { to: "/admin/cashflow", label: "Sổ quỹ" },

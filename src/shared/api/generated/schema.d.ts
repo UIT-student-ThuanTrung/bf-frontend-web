@@ -3028,6 +3028,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders/sales-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Order_salesReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7766,6 +7782,33 @@ export interface components {
             toExclusive?: string;
             entries?: components["schemas"]["Order_PosActivityEntry"][];
             hasMore?: boolean;
+        };
+        Order_ApiResponseSalesSummary: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Order_SalesSummary"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Order_SalesRow: {
+            dimension?: string;
+            label?: string;
+            detail?: string;
+            /** Format: int64 */
+            units?: number;
+            amount?: number;
+        };
+        Order_SalesSummary: {
+            /** Format: uuid */
+            tenantId?: string;
+            /** Format: uuid */
+            branchId?: string;
+            rows?: components["schemas"]["Order_SalesRow"][];
         };
     };
     responses: never;
@@ -16425,6 +16468,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Order_ApiResponsePosActivityPage"];
+                };
+            };
+        };
+    };
+    Order_salesReport: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseSalesSummary"];
                 };
             };
         };
