@@ -2924,6 +2924,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders/{orderId}/demo-discounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Order_demoDiscountAvailability"];
+        put?: never;
+        post: operations["Order_applyDemoDiscounts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{orderId}/discount-approvers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Order_demoDiscountApprovers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7508,6 +7540,38 @@ export interface components {
         Auth_LoginResult: components["schemas"]["Auth_OwnerMfaSession"] | components["schemas"]["Auth_LoginChallenge"];
         Auth_Reauthenticate: {
             password: string;
+        };
+        Order_DemoDiscountAvailability: {
+            available?: boolean;
+        };
+        Order_ApiResponseListDiscountApprover: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Order_DiscountApprover"][];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Order_DiscountApprover: {
+            /** Format: uuid */
+            approverId?: string;
+            displayName?: string;
+        };
+        Order_ApiResponseDemoDiscountAvailability: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Order_DemoDiscountAvailability"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
         };
     };
     responses: never;
@@ -15910,6 +15974,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+        };
+    };
+    Order_demoDiscountAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseDemoDiscountAvailability"];
+                };
+            };
+        };
+    };
+    Order_applyDemoDiscounts: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Order_ApplyDiscountInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseResult"];
+                };
+            };
+        };
+    };
+    Order_demoDiscountApprovers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseListDiscountApprover"];
                 };
             };
         };
