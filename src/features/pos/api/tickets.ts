@@ -28,7 +28,7 @@ const ticket = z.object({
   orderType: z.enum(["DINE_IN","TAKEAWAY"]).optional(), queueNo: z.string().nullish(), shiftId: uuid, version: z.number().int(),
   holdsTable: z.boolean(), status: z.enum(["DRAFT","PENDING","PAID","PARTIALLY_REFUNDED","REFUNDED","CANCELLED"]),
   finalPayable: money, paidTotal: money, balanceDue: money, items: line.array(), payments: payment.array(),
-  orderDiscount: discountInput.extend({ appliedAmount: money }).nullish(),
+  orderDiscount: discountInput.extend({ appliedAmount: money }).nullable().transform(value => value ?? undefined).optional(),
   lineDiscounts: z.array(discountInput.extend({ orderItemId: uuid, totalDiscount: money })).optional(),
 }) satisfies z.ZodType<Schema["Order_View"]>;
 const session = z.object({ orderId: uuid, amount: money.positive(), reference: z.string().min(1),
