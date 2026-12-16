@@ -24,6 +24,7 @@ function Sources() {
       <button aria-pressed={!orders} onClick={() => select(false)}>Kho</button>
       <button aria-pressed={orders} onClick={() => select(true)}>Hủy món</button>
     </nav>
+    <p>Sửa giá, hoàn tiền và đổi quyền chưa có trong nhật ký này.</p>
     {orders ? <CancellationHistory /> : <History />}
   </>;
 }
