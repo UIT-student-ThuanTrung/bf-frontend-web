@@ -63,7 +63,10 @@ export function refundMethod(value: RefundOrder) {
       value.paidTotal !== value.finalPayable ||
       payments.reduce((sum, payment) => sum + payment.amount, 0) !== value.paidTotal) return null;
   if (payments.every(payment => payment.paymentMethod === "CASH")) return "CASH";
-  if (payments.length === 1 && payments[0]?.paymentMethod === "VIETQR") return "VIETQR";
+  if (payments.filter(payment => payment.paymentMethod === "VIETQR").length === 1 &&
+      payments.every(payment => payment.paymentMethod === "VIETQR" || payment.paymentMethod === "CASH")) {
+    return payments.length === 1 ? "VIETQR" : "MIXED";
+  }
   return null;
 }
 

@@ -45,7 +45,8 @@ function RefundWorkspace() {
   const order = query.data;
   const retry = pendingRefunds.get(selected);
   const method = order && refundMethod(order);
-  const qr = retry ? !!retry.manualQrRefundReference : method === "VIETQR";
+  const mixed = method === "MIXED";
+  const qr = retry ? !!retry.manualQrRefundReference : mixed || method === "VIETQR";
   const eligible = !!method && !query.isFetching && !query.isError;
   const canSubmit = eligible && !!reason.trim() && (!qr || !!reference.trim());
   const payments = order ? completedPayments(order) : [];
@@ -109,10 +110,10 @@ function RefundWorkspace() {
         </li>)}
       </ul>}
       {order.status === "PAID" && !method &&
-        <p>Luồng này hỗ trợ hoàn toàn bộ bằng tiền mặt hoặc ghi nhận hoàn một giao dịch VietQR.</p>}
+        <p>Chỉ hỗ trợ hoàn toàn bộ bằng tiền mặt, một giao dịch VietQR hoặc kết hợp hai phương thức này.</p>}
       {eligible && !retry &&
         <Button type="button" className={touch} disabled={busy} onClick={() => { warn(""); confirm(true); }}>
-          {qr ? "Ghi nhận hoàn VietQR" : "Hoàn toàn bộ tiền mặt"}
+          {mixed ? "Hoàn tiền mặt và VietQR" : qr ? "Ghi nhận hoàn VietQR" : "Hoàn toàn bộ tiền mặt"}
         </Button>}
     </section>}
     {!confirming && problem && <p role="alert" className="mt-4">{problem}</p>}
@@ -137,9 +138,12 @@ function RefundWorkspace() {
             Kiểm tra lại sổ quỹ
           </Button>}
     </div>}
-    {confirming && order && <Dialog title={qr ? "Ghi nhận hoàn VietQR thủ công" : "Xác nhận hoàn tiền mặt"}
+    {confirming && order && <Dialog title={mixed ? "Hoàn tiền mặt và VietQR" : qr ? "Ghi nhận hoàn VietQR thủ công" : "Xác nhận hoàn tiền mặt"}
       onClose={() => confirm(false)} busy={busy}>
-      <p className="mb-2 select-text">{formatVnd(order.paidTotal)} · {qr ? "VietQR" : "Tiền mặt"}</p>
+      <p className="mb-2 select-text">{formatVnd(order.paidTotal)} · {mixed ? "Tiền mặt và VietQR" : qr ? "VietQR" : "Tiền mặt"}</p>
+      {mixed && payments.map((payment, index) => <p key={index}>
+        {payment.paymentMethod === "CASH" ? "Trả tiền mặt" : "Đã chuyển trả qua VietQR"} · {formatVnd(payment.amount)}
+      </p>)}
       <form className="grid gap-2" onSubmit={event => {
         event.preventDefault();
         if (retry) { void submit(retry); return; }
@@ -158,7 +162,7 @@ function RefundWorkspace() {
         {problem && <p role="alert">{problem}</p>}
         {retry && !busy && <p>Đang chờ xác nhận kết quả. Gửi lại cùng yêu cầu để kiểm tra.</p>}
         <Button type="submit" className={touch} disabled={busy || (!retry && !canSubmit)}>
-          {busy ? "Đang gửi…" : retry ? "Gửi lại đúng yêu cầu" : qr ? "Xác nhận đã hoàn qua ngân hàng" : "Xác nhận hoàn tiền"}
+          {busy ? "Đang gửi…" : retry ? "Gửi lại đúng yêu cầu" : mixed ? "Xác nhận hoàn cả hai khoản" : qr ? "Xác nhận đã hoàn qua ngân hàng" : "Xác nhận hoàn tiền"}
         </Button>
       </form>
     </Dialog>}
