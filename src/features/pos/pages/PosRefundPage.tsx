@@ -1,8 +1,8 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import {
-  canRefund, canRefundCash, completedPayments, pendingCashRefunds, refundCash, refundOrderId,
-  useRefundOrder, type CashRefund,
+  canRefund, completedPayments, pendingRefunds, refundMethod, refundOrderId, submitRefund,
+  useRefundOrder, type RefundCommand,
 } from "@/features/pos/api/refund";
 import { ApiError, errorMessage } from "@/shared/api/client";
 import { getSessionEpoch, getSessionSignal } from "@/shared/auth/session";
@@ -34,6 +34,7 @@ function RefundWorkspace() {
   const [code, setCode] = useState("");
   const [selected, select] = useState("");
   const [reason, setReason] = useState("");
+  const [reference, setReference] = useState("");
   const [confirming, confirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, warn] = useState("");
@@ -41,8 +42,11 @@ function RefundWorkspace() {
   const lock = useRef(false);
   const query = useRefundOrder(selected);
   const order = query.data;
-  const retry = pendingCashRefunds.get(selected);
-  const eligible = order && !query.isFetching && !query.isError && canRefundCash(order);
+  const retry = pendingRefunds.get(selected);
+  const method = order && refundMethod(order);
+  const qr = retry ? !!retry.manualQrRefundReference : method === "VIETQR";
+  const eligible = !!method && !query.isFetching && !query.isError;
+  const canSubmit = eligible && !!reason.trim() && (!qr || !!reference.trim());
   const payments = order ? completedPayments(order) : [];
 
   function find(event: FormEvent<HTMLFormElement>) {
@@ -50,30 +54,30 @@ function RefundWorkspace() {
     if (lock.current) return;
     const result = refundOrderId.safeParse(code.trim().toLowerCase());
     if (!result.success) { warn("Nhập mã đơn đầy đủ đã hiển thị trên POS."); return; }
-    warn(""); setReceipt(""); setReason("");
+    warn(""); setReceipt(""); setReason(""); setReference("");
     if (selected === result.data) void query.refetch();
     else select(result.data);
   }
 
-  async function submit(command: CashRefund) {
+  async function submit(command: RefundCommand) {
     if (lock.current) return;
     if (!navigator.onLine) { warn("Mất kết nối. Kiểm tra mạng rồi gửi lại."); return; }
     lock.current = true;
     setBusy(true); warn("");
-    pendingCashRefunds.set(command.orderId, command);
+    pendingRefunds.set(command.orderId, command);
     const signal = getSessionSignal();
     try {
-      const id = await refundCash(command, signal);
+      const id = await submitRefund(command, signal);
       if (signal.aborted) return;
-      pendingCashRefunds.delete(command.orderId);
-      setReceipt(id); confirm(false); setReason("");
+      pendingRefunds.delete(command.orderId);
+      setReceipt(id); confirm(false); setReason(""); setReference("");
       await query.refetch();
     } catch (error) {
       if (signal.aborted) return;
       warn(errorMessage(error));
       if (error instanceof ApiError && [400, 403, 404, 409, 412, 422, 428].includes(error.status)
           && error.code !== "IDEMPOTENCY_IN_PROGRESS") {
-        pendingCashRefunds.delete(command.orderId);
+        pendingRefunds.delete(command.orderId);
         confirm(false);
         await query.refetch();
       }
@@ -103,11 +107,11 @@ function RefundWorkspace() {
           {methods[payment.paymentMethod] ?? "Phương thức khác"} · {formatVnd(payment.amount)}
         </li>)}
       </ul>}
-      {order.status === "PAID" && !canRefundCash(order) &&
-        <p>Luồng này hỗ trợ hoàn toàn bộ đơn đã thanh toán bằng tiền mặt.</p>}
+      {order.status === "PAID" && !method &&
+        <p>Luồng này hỗ trợ hoàn toàn bộ bằng tiền mặt hoặc ghi nhận hoàn một giao dịch VietQR.</p>}
       {eligible && !retry &&
         <Button type="button" className={touch} disabled={busy} onClick={() => { warn(""); confirm(true); }}>
-          Hoàn toàn bộ tiền mặt
+          {qr ? "Ghi nhận hoàn VietQR" : "Hoàn toàn bộ tiền mặt"}
         </Button>}
     </section>}
     {!confirming && problem && <p role="alert" className="mt-4">{problem}</p>}
@@ -118,23 +122,31 @@ function RefundWorkspace() {
       </Button>
     </div>}
     {receipt && <div role="status" className="mt-4">
-      <p>Đơn đã được xác nhận hoàn tiền. Tra cứu phiếu chi trong sổ quỹ.</p>
-      <p className="select-text break-all">Mã giao dịch {receipt}</p>
+      <p>Đơn đã được xác nhận hoàn tiền. Tra cứu khoản chi trong sổ quỹ.</p>
+      <p className="select-text break-all">Mã thao tác {receipt}</p>
     </div>}
-    {confirming && order && <Dialog title="Xác nhận hoàn tiền mặt" onClose={() => confirm(false)} busy={busy}>
-      <p className="mb-2 select-text">{formatVnd(order.paidTotal)} · Tiền mặt</p>
+    {confirming && order && <Dialog title={qr ? "Ghi nhận hoàn VietQR thủ công" : "Xác nhận hoàn tiền mặt"}
+      onClose={() => confirm(false)} busy={busy}>
+      <p className="mb-2 select-text">{formatVnd(order.paidTotal)} · {qr ? "VietQR" : "Tiền mặt"}</p>
       <form className="grid gap-2" onSubmit={event => {
         event.preventDefault();
         if (retry) { void submit(retry); return; }
-        if (!eligible || !reason.trim()) return;
-        void submit({ orderId: order.orderId, version: order.version, key: crypto.randomUUID(), reason: reason.trim() });
+        if (!canSubmit) return;
+        void submit({
+          orderId: order.orderId, version: order.version, key: crypto.randomUUID(), reason: reason.trim(),
+          manualQrRefundReference: qr ? reference.trim() : undefined,
+        });
       }}>
         <Input id="pos-refund-reason" label="Lý do hoàn tiền" value={reason} onChange={e => setReason(e.target.value)}
           maxLength={500} required disabled={busy || !!retry} className={touch} />
+        {qr && <Input id="pos-refund-qr-reference" label="Mã giao dịch hoàn tiền"
+          hint="Nhập mã sau khi đã chuyển trả qua ngân hàng."
+          value={reference} onChange={e => setReference(e.target.value)} maxLength={128} required
+          disabled={busy || !!retry} className={touch} />}
         {problem && <p role="alert">{problem}</p>}
         {retry && !busy && <p>Đang chờ xác nhận kết quả. Gửi lại cùng yêu cầu để kiểm tra.</p>}
-        <Button type="submit" className={touch} disabled={busy || (!retry && (!eligible || !reason.trim()))}>
-          {busy ? "Đang gửi…" : retry ? "Gửi lại đúng yêu cầu" : "Xác nhận hoàn tiền"}
+        <Button type="submit" className={touch} disabled={busy || (!retry && !canSubmit)}>
+          {busy ? "Đang gửi…" : retry ? "Gửi lại đúng yêu cầu" : qr ? "Xác nhận đã hoàn qua ngân hàng" : "Xác nhận hoàn tiền"}
         </Button>
       </form>
     </Dialog>}

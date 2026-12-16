@@ -40,7 +40,7 @@ it("shows the original QR payment without enabling the cash refund action", asyn
   mockInventory(async () => json({ ...paid, payments: [{ ...paid.payments[0], paymentMethod: "VIETQR" }] }));
   visit("MANAGER");
   findOrder();
-  await screen.findByText(/VietQR/);
+  await screen.findByText(/VietQR ·/);
   expect(screen.queryByRole("button", { name: "Hoàn toàn bộ tiền mặt" })).toBeNull();
 });
 
@@ -49,5 +49,32 @@ it("does not enable a refund when the original completed payment does not cover 
   visit("MANAGER");
   findOrder();
   await screen.findByText(/Tiền mặt ·/);
+  expect(screen.queryByRole("button", { name: "Hoàn toàn bộ tiền mặt" })).toBeNull();
+});
+
+it("requires the external QR refund reference before enabling confirmation", async () => {
+  const request = mockInventory(async () => json({ ...paid, payments: [{ ...paid.payments[0], paymentMethod: "VIETQR" }] }));
+  visit("MANAGER");
+  findOrder();
+  fireEvent.click(await screen.findByRole("button", { name: "Ghi nhận hoàn VietQR" }));
+  fireEvent.change(screen.getByLabelText("Lý do hoàn tiền"), { target: { value: "Hoàn đơn khách" } });
+  const confirm = screen.getByRole<HTMLButtonElement>("button", { name: "Xác nhận đã hoàn qua ngân hàng" });
+  expect(confirm.disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText("Mã giao dịch hoàn tiền"), { target: { value: "  " } });
+  expect(confirm.disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText("Mã giao dịch hoàn tiền"), { target: { value: "REFUND-DEMO-1" } });
+  expect(confirm.disabled).toBe(false);
+  expect(request.mock.calls.every(([, options]) => options?.method !== "POST")).toBe(true);
+});
+
+it("keeps mixed payments read-only", async () => {
+  mockInventory(async () => json({ ...paid, payments: [
+    { ...paid.payments[0], amount: 50000 },
+    { ...paid.payments[0], amount: 50000, paymentMethod: "VIETQR" },
+  ] }));
+  visit("MANAGER");
+  findOrder();
+  await screen.findByText(/VietQR ·/);
+  expect(screen.queryByRole("button", { name: "Ghi nhận hoàn VietQR" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Hoàn toàn bộ tiền mặt" })).toBeNull();
 });

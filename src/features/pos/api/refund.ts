@@ -16,9 +16,11 @@ const order = z.object({
 }) satisfies z.ZodType<components["schemas"]["Order_View"]>;
 
 export type RefundOrder = z.infer<typeof order>;
-export type CashRefund = { orderId: string; version: number; key: string; reason: string };
-export const pendingCashRefunds = new Map<string, CashRefund>();
-registerSessionCleanup(() => pendingCashRefunds.clear());
+export type RefundCommand = {
+  orderId: string; version: number; key: string; reason: string; manualQrRefundReference?: string;
+};
+export const pendingRefunds = new Map<string, RefundCommand>();
+registerSessionCleanup(() => pendingRefunds.clear());
 
 export function canRefund(role?: UserRole) { return role === "OWNER" || role === "MANAGER"; }
 
@@ -55,16 +57,21 @@ export function completedPayments(value: RefundOrder) {
   return value.payments.filter(payment => payment.status === "COMPLETED");
 }
 
-export function canRefundCash(value: RefundOrder) {
+export function refundMethod(value: RefundOrder) {
   const payments = completedPayments(value);
-  return value.status === "PAID" && value.balanceDue === 0 && value.paidTotal > 0 &&
-    value.paidTotal === value.finalPayable && payments.every(payment => payment.paymentMethod === "CASH") &&
-    payments.reduce((sum, payment) => sum + payment.amount, 0) === value.paidTotal;
+  if (value.status !== "PAID" || value.balanceDue !== 0 || value.paidTotal <= 0 ||
+      value.paidTotal !== value.finalPayable ||
+      payments.reduce((sum, payment) => sum + payment.amount, 0) !== value.paidTotal) return null;
+  if (payments.every(payment => payment.paymentMethod === "CASH")) return "CASH";
+  if (payments.length === 1 && payments[0]?.paymentMethod === "VIETQR") return "VIETQR";
+  return null;
 }
 
-export async function refundCash(command: CashRefund, signal: AbortSignal) {
+export async function submitRefund(command: RefundCommand, signal: AbortSignal) {
   scope();
-  const body: components["schemas"]["Order_RefundOrderRequest"] = { reason: command.reason };
+  const body: components["schemas"]["Order_RefundOrderRequest"] = {
+    reason: command.reason, manualQrRefundReference: command.manualQrRefundReference,
+  };
   const result = z.object({ order: z.unknown(), operationId: refundOrderId }).parse(
     await apiClient(path(command.orderId) + "/refund", {
       method: "POST", body, signal, idempotencyKey: command.key,
