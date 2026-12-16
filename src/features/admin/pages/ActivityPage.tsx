@@ -40,7 +40,7 @@ function History() {
   const busy = query.isFetching || action.busy;
   function navigate(next: number) {
     if (!data) return;
-    filter({ ...filters, to: filters.to ?? data.toExclusive });
+    filter({ ...filters, from: data.fromInclusive, to: data.toExclusive });
     turn(next);
   }
   return <section className="cp4-screen space-y-4">
@@ -74,7 +74,7 @@ function History() {
       query.isPaused ? <p role="alert">Chưa kết nối để đọc nhật ký.</p> :
       !data ? <p role="status">Đang đọc nhật ký…</p> : <>
         <button disabled={busy || !data.entries.length} onClick={() => void action.run(async signal => {
-          const count = await downloadActivity({ ...filters, to: data.toExclusive }, signal);
+          const count = await downloadActivity({ ...filters, from: data.fromInclusive, to: data.toExclusive }, signal);
           action.setMessage("Đã xuất " + count + " bản ghi.");
         })}>{action.busy ? "Đang xuất…" : "Xuất CSV theo bộ lọc đã áp dụng"}</button>
         {!data.entries.length && <p>Không có bản ghi phù hợp.</p>}
