@@ -67,7 +67,16 @@ it("requires the external QR refund reference before enabling confirmation", asy
   expect(request.mock.calls.every(([, options]) => options?.method !== "POST")).toBe(true);
 });
 
-it("keeps mixed payments read-only", async () => {
+it("keeps multiple QR payments read-only", async () => {
+  const qr = { ...paid.payments[0], amount: 50000, paymentMethod: "VIETQR" };
+  mockInventory(async () => json({ ...paid, payments: [qr, qr] }));
+  visit("MANAGER");
+  findOrder();
+  await screen.findByText(/Chỉ hỗ trợ hoàn/);
+  expect(screen.queryByRole("button", { name: /hoàn/i })).toBeNull();
+});
+
+it("confirms cash and a single QR separately before sending one refund", async () => {
   mockInventory(async () => json({ ...paid, payments: [
     { ...paid.payments[0], amount: 50000 },
     { ...paid.payments[0], amount: 50000, paymentMethod: "VIETQR" },
@@ -75,7 +84,14 @@ it("keeps mixed payments read-only", async () => {
   visit("MANAGER");
   findOrder();
   await screen.findByText(/VietQR ·/);
-  expect(screen.queryByRole("button", { name: "Ghi nhận hoàn VietQR" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Hoàn tiền mặt và VietQR" }));
+  screen.getByText(/Trả tiền mặt · 50/);
+  screen.getByText(/Đã chuyển trả qua VietQR · 50/);
+  fireEvent.change(screen.getByLabelText("Lý do hoàn tiền"), { target: { value: "Hoàn đơn khách" } });
+  const submit = screen.getByRole<HTMLButtonElement>("button", { name: "Xác nhận hoàn cả hai khoản" });
+  expect(submit.disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText("Mã giao dịch hoàn tiền"), { target: { value: "REFUND-DEMO-1" } });
+  expect(submit.disabled).toBe(false);
   expect(screen.queryByRole("button", { name: "Hoàn toàn bộ tiền mặt" })).toBeNull();
 });
 
