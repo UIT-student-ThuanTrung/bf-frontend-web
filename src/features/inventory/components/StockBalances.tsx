@@ -1,3 +1,4 @@
+import { StockAlerts } from "./StockAlerts";
 import { useState } from "react";
 import { ApiError } from "@/shared/api/client";
 import { formatVnd } from "@/shared/lib/format";
@@ -19,6 +20,7 @@ export function StockBalances({ initialIngredientId = "" }: { initialIngredientI
   if (!context.ready) return <section><h1>Tồn kho</h1><MissingBranch /></section>;
   return <section aria-label="Tồn kho hiện tại">
     <h1>Tồn kho</h1><p>Chi nhánh: <strong>{context.branch?.name}</strong>. Chỉ đọc dữ liệu máy chủ; không tạo giao dịch khi xem.</p>
+    <StockAlerts />
     <form className="inventory-filters" aria-label="Lọc tồn kho" onSubmit={event => { event.preventDefault(); setQ(search.trim()); setPage(0); setSelected(""); }}>
       <label>Tìm tồn theo tên hoặc mã<input maxLength={120} value={search} onChange={event => setSearch(event.target.value)} /></label>
       <VisibilityFilter value={active} change={value => { setActive(value); setPage(0); setSelected(""); }} />
