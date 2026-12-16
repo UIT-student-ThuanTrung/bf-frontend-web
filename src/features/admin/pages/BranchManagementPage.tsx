@@ -31,38 +31,67 @@ function OwnerBranches() {
   return (
     <section className="space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-slate-900">Chi nhánh</h1>
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Chi nhánh</h1>
+          <p className="mt-1 text-sm text-slate-500">Quản lý danh sách chi nhánh, cấu hình đặt bàn và chính sách bán mang đi.</p>
+        </div>
         <Button type="button" onClick={() => { setNotice(""); setOpen(true); }}>Tạo chi nhánh</Button>
       </header>
-      {notice && <p role="status" className="text-sm text-emerald-700">{notice}</p>}
-      {query.isPending && <p role="status">Đang tải danh sách chi nhánh…</p>}
+      {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-800">{notice}</p>}
+      {query.isPending && <p role="status" className="text-sm text-slate-500">Đang tải danh sách chi nhánh…</p>}
       {query.isError && <ReadError error={query.error} busy={query.isFetching} retry={() => void query.refetch()} />}
-      {current && <ReservationSettings key={current.branchId} />}
-      {current && <Button type="button" variant="secondary" onClick={() => { setNotice(""); setPolicy(true); }}>
-        Cấu hình mang đi · {current.branchCode}
-      </Button>}
-      {query.isSuccess && !current && <p>Chọn chi nhánh để cấu hình bán mang đi.</p>}
+      {current && (
+        <div className="rounded-2xl border border-blue-200 bg-blue-50/40 p-5 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex items-center rounded-full bg-blue-600 px-2.5 py-0.5 text-xs font-semibold text-white">Chi nhánh đang làm việc</span>
+              <code className="rounded bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 border border-slate-200">{current.branchCode}</code>
+              <span className="text-xs text-slate-500">{current.timezone}</span>
+            </div>
+            <Button type="button" variant="secondary" onClick={() => { setNotice(""); setPolicy(true); }}>
+              Cấu hình mang đi · {current.branchCode}
+            </Button>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white p-4">
+            <ReservationSettings key={current.branchId} />
+          </div>
+        </div>
+      )}
+      {query.isSuccess && !current && <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Chọn chi nhánh để cấu hình bán mang đi.</p>}
       {policy && current && <TakeawayDialog key={current.branchId} branch={current} onClose={() => setPolicy(false)}
         saved={() => { setPolicy(false); setNotice("Đã lưu cấu hình mang đi cho " + current.name); }} />}
       {query.isSuccess && (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
           <table className="w-full text-left text-sm" aria-label="Danh sách chi nhánh">
-            <thead className="bg-slate-50 text-slate-600">
+            <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
               <tr>
-                <th scope="col" className="px-4 py-3">Mã chi nhánh</th>
-                <th scope="col" className="px-4 py-3">Tên chi nhánh</th>
-                <th scope="col" className="px-4 py-3">Múi giờ</th>
+                <th scope="col" className="px-5 py-3.5 font-semibold">Mã chi nhánh</th>
+                <th scope="col" className="px-5 py-3.5 font-semibold">Tên chi nhánh</th>
+                <th scope="col" className="px-5 py-3.5 font-semibold">Múi giờ</th>
+                <th scope="col" className="px-5 py-3.5 font-semibold">Trạng thái</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {query.data.branches.map(branch => (
-                <tr key={branch.branchId}>
-                  <td className="px-4 py-3 font-medium">{branch.branchCode}</td>
-                  <td className="px-4 py-3">{branch.name}</td>
-                  <td className="px-4 py-3">{branch.timezone}</td>
-                </tr>
-              ))}
-              {!query.data.branches.length && <tr><td colSpan={3} className="px-4 py-3">Chưa có chi nhánh.</td></tr>}
+              {query.data.branches.map(branch => {
+                const isCurrent = branch.branchId === current?.branchId;
+                return (
+                  <tr key={branch.branchId} className={isCurrent ? "bg-blue-50/40" : "hover:bg-slate-50"}>
+                    <td className="px-5 py-3.5 font-medium">
+                      <code className="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">{branch.branchCode}</code>
+                    </td>
+                    <td className="px-5 py-3.5 font-semibold text-slate-900">{branch.name}</td>
+                    <td className="px-5 py-3.5 text-slate-600">{branch.timezone}</td>
+                    <td className="px-5 py-3.5">
+                      {isCurrent ? (
+                        <span className="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-700">Đang chọn</span>
+                      ) : (
+                        <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Hoạt động</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+              {!query.data.branches.length && <tr><td colSpan={4} className="px-5 py-6 text-center text-slate-500">Chưa có chi nhánh.</td></tr>}
             </tbody>
           </table>
         </div>

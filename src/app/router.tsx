@@ -1,7 +1,6 @@
 import { lazy, Suspense } from "react";
 import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
 import { RequireRole } from "@/shared/auth/RequireRole";
-import { BlankPage } from "@/shared/ui/BlankPage";
 import { NotFoundPage } from "@/shared/ui/NotFoundPage";
 
 // Mỗi khu vực được tải riêng để bundle POS không chứa code của Web Admin và ngược lại.
@@ -38,6 +37,9 @@ const AiBillOcrPage = lazy(() =>
 );
 const AccountProfilePage = lazy(() =>
   import("@/features/admin/pages/AccountProfilePage").then((m) => ({ default: m.AccountProfilePage })),
+);
+const AiReportsPage = lazy(() =>
+  import("@/features/admin/pages/AiReportsPage").then((m) => ({ default: m.AiReportsPage })),
 );
 
 const PosLayout = lazy(() => import("@/features/pos/PosLayout").then((m) => ({ default: m.PosLayout })));
@@ -111,7 +113,7 @@ const router = createBrowserRouter([
       { path: "ingredients", element: <AdminIngredientsPage /> },
       { path: "stock", element: <AdminStockPage /> },
       { path: "cashflow", element: <CashbookPage /> },
-      { path: "ai-reports", element: <BlankPage /> },
+      { path: "ai-reports", element: <AiReportsPage /> },
       // Các chức năng trong phạm vi BE 3.1–3.7 -> UI khớp Figma
       { path: "menu", element: <MenuCatalogPage /> },
       { path: "tables", element: <TableLayoutPage /> },
