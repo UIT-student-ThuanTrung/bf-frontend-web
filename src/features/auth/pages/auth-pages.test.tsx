@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { endSession, getSessionSnapshot, setSessionNotice, startSession } from "@/shared/auth/session";
 import { getDeviceConfig, saveDeviceConfig } from "@/shared/device/device-config";
+import { OwnerMfaProfile } from "@/features/auth/components/OwnerMfaProfile";
+import { env } from "@/shared/config/env";
 import { OwnerLoginPage } from "@/features/auth/pages/OwnerLoginPage";
 import { DeviceLoginPage } from "@/features/auth/pages/DeviceLoginPage";
 import { DeviceSetupPage } from "@/features/auth/pages/DeviceSetupPage";
@@ -43,4 +45,112 @@ it("leaving login aborts a late response before it can create a session", async 
   const fetch = vi.fn(() => new Promise<Response>(resolve => { finish = resolve; })); vi.stubGlobal("fetch", fetch);
   const rendered = view(<OwnerLoginPage />); ownerForm(); await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1)); rendered.unmount();
   await act(async () => { finish?.(response(ownerResult())); }); expect(getSessionSnapshot()).toBeNull(); vi.unstubAllGlobals();
+});
+
+describe("OWNER P2 TOTP", () => {
+  const expiresAt = () => new Date(Date.now() + 60_000).toISOString();
+  const challenge = () => ({ status: "MFA_REQUIRED", challengeToken: "fixture-login-proof", expiresAt: expiresAt() });
+
+  beforeEach(() => {
+    env.VITE_OWNER_MFA_ENABLED = "true";
+    endSession();
+    setSessionNotice("");
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  afterEach(() => {
+    cleanup();
+    endSession();
+    vi.unstubAllGlobals();
+    env.VITE_OWNER_MFA_ENABLED = "false";
+  });
+
+  function enterTotp() {
+    fireEvent.change(screen.getByLabelText("Mã xác thực"), { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Tiếp tục" }));
+  }
+
+  it("only starts a session after TOTP verification and keeps tenant selection", async () => {
+    const fetch = vi.fn(async (url: string) => url.endsWith("/login") ? response(challenge())
+      : response({ ...ownerResult(), availableTenants: [tenantSummary, { ...tenantSummary, id: otherId }] }));
+    vi.stubGlobal("fetch", fetch);
+    view(<OwnerLoginPage />);
+    ownerForm();
+    expect(await screen.findByLabelText("Mã xác thực")).toBeInTheDocument();
+    expect(getSessionSnapshot()).toBeNull();
+    expect(screen.queryByLabelText("Mật khẩu")).not.toBeInTheDocument();
+    enterTotp();
+    expect(await screen.findByLabelText("Gian hàng làm việc")).toBeInTheDocument();
+    expect(fetch.mock.calls.map(([url]) => new URL(url).pathname)).toEqual([
+      "/api/v1/auth/owner-mfa/login", "/api/v1/auth/owner-mfa/verify",
+    ]);
+    expect(getSessionSnapshot()?.claims.role).toBe("OWNER");
+    expect(localStorage.length + sessionStorage.length).toBe(0);
+  });
+
+  it("allows retry or cancel after a verification failure without creating a session", async () => {
+    const fetch = vi.fn(async (url: string) => url.endsWith("/login") ? response(challenge()) : response(null, 401));
+    vi.stubGlobal("fetch", fetch);
+    view(<OwnerLoginPage />);
+    ownerForm();
+    await screen.findByLabelText("Mã xác thực");
+    enterTotp();
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByLabelText("Mã xác thực")).toHaveValue("");
+    expect(getSessionSnapshot()).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Quay về đăng nhập" }));
+    expect(screen.getByLabelText("Mật khẩu")).toHaveValue("");
+  });
+
+  it("enrolls from an authenticated OWNER profile and clears the session after saving backup codes", async () => {
+    startSession(token());
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      expect(new Headers(init?.headers).get("Authorization")).toMatch(/^Bearer /);
+      if (url.endsWith("/enrollment")) return response({
+        enrollmentToken: "fixture-enrollment-proof", secret: "fixture-enrollment-secret", expiresAt: expiresAt(),
+      });
+      return response({ backupCodes: ["fixture-new-backup"] });
+    });
+    vi.stubGlobal("fetch", fetch);
+    view(<OwnerMfaProfile />, "/admin/profile");
+    fireEvent.change(screen.getByLabelText("Mật khẩu hiện tại"), { target: { value: password } });
+    fireEvent.click(screen.getByRole("button", { name: "Tiếp tục" }));
+    expect(await screen.findByText("fixture-enrollment-secret")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Mã xác thực"), { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Bật xác thực hai bước" }));
+    expect(await screen.findByText("fixture-new-backup")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Đã lưu, về đăng nhập" }));
+    expect(await screen.findByText("Cần đăng nhập OWNER")).toBeInTheDocument();
+    expect(getSessionSnapshot()).toBeNull();
+  });
+
+  it("requires reenrollment after backup-code recovery and never starts a session", async () => {
+    const fetch = vi.fn(async (url: string) => {
+      if (url.endsWith("/login")) return response(challenge());
+      if (url.endsWith("/recovery")) return response({
+        status: "MFA_REENROLL_REQUIRED", challengeToken: "fixture-recovery-proof", expiresAt: expiresAt(),
+      });
+      if (url.endsWith("/re-enrollment")) return response({
+        enrollmentToken: "fixture-enrollment-proof", secret: "fixture-enrollment-secret", expiresAt: expiresAt(),
+      });
+      return response({ backupCodes: ["fixture-new-backup"] });
+    });
+    vi.stubGlobal("fetch", fetch);
+    view(<OwnerLoginPage />);
+    ownerForm();
+    fireEvent.click(await screen.findByRole("button", { name: "Dùng mã dự phòng" }));
+    fireEvent.change(screen.getByLabelText("Mã dự phòng"), { target: { value: "fixture-old-backup" } });
+    fireEvent.click(screen.getByRole("button", { name: "Tiếp tục" }));
+    await screen.findByText("Đăng ký lại ứng dụng xác thực để tiếp tục.");
+    fireEvent.click(screen.getByRole("button", { name: "Tiếp tục" }));
+    expect(await screen.findByText("fixture-enrollment-secret")).toBeInTheDocument();
+    enterTotp();
+    expect(await screen.findByText("fixture-new-backup")).toBeInTheDocument();
+    expect(screen.queryByText("fixture-enrollment-secret")).not.toBeInTheDocument();
+    expect(getSessionSnapshot()).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Đã lưu, về đăng nhập" }));
+    expect(screen.queryByText("fixture-new-backup")).not.toBeInTheDocument();
+    expect(localStorage.length + sessionStorage.length).toBe(0);
+  });
 });

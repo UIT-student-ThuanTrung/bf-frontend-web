@@ -1,7 +1,13 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { ArrowLeft, Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { loginOwner, switchTenant, type TenantSummaryResponse } from "@/features/auth/api/auth-api";
+import {
+  beginOwnerReenrollment, confirmOwnerEnrollment, loginOwnerWithMfa, recoverOwnerMfa, verifyOwnerMfa,
+  type OwnerMfaChallenge, type OwnerMfaEnrollment,
+} from "@/features/auth/api/owner-mfa-api";
+import { OwnerMfaCodes, OwnerMfaTotpInput } from "@/features/auth/components/OwnerMfaFields";
+import { env } from "@/shared/config/env";
 import { ApiError } from "@/shared/api/client";
 import { decodeJwtClaims } from "@/shared/auth/jwt";
 import { useAction } from "@/shared/lib/use-action";
@@ -19,6 +25,13 @@ export function OwnerLoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [challenge, setChallenge] = useState<OwnerMfaChallenge | null>(null);
+  const [recovery, setRecovery] = useState(false);
+  const [recoveryToken, setRecoveryToken] = useState<{ challengeToken: string; expiresAt: string } | null>(null);
+  const [enrollment, setEnrollment] = useState<OwnerMfaEnrollment | null>(null);
+  const [backupCodes, setBackupCodes] = useState<string[]>([]);
+  const [code, setCode] = useState("");
+  const [backupCode, setBackupCode] = useState("");
 
   const action = useAction();
   const { logout, pending: loggingOut } = useLogout("/login");
@@ -26,36 +39,103 @@ export function OwnerLoginPage() {
   const [selected, setSelected] = useState("");
   const returnPath = from?.startsWith("/") && !from.startsWith("//") ? from : defaultRouteForRole("OWNER");
 
+  const expiresAt = enrollment?.expiresAt ?? recoveryToken?.expiresAt ?? challenge?.expiresAt;
+  const setMessage = action.setMessage;
+  useEffect(() => {
+    if (!expiresAt) return;
+    const timeout = window.setTimeout(() => {
+      setChallenge(null);
+      setRecovery(false);
+      setRecoveryToken(null);
+      setEnrollment(null);
+      setCode("");
+      setBackupCode("");
+      setMessage("Bước xác thực đã hết hạn. Vui lòng đăng nhập lại.");
+    }, Math.max(0, Date.parse(expiresAt) - Date.now()));
+    return () => window.clearTimeout(timeout);
+  }, [expiresAt, setMessage]);
+
   if (isSessionActive(session) && choices.length === 0) {
     return <Navigate to={defaultRouteForRole(session.claims.role)} replace />;
+  }
+
+  function finishLogin(data: Awaited<ReturnType<typeof loginOwner>>) {
+    const claims = decodeJwtClaims(data.accessToken);
+    if (data.availableTenants.length === 0) throw new ApiError("Không có gian hàng khả dụng. Vui lòng liên hệ hỗ trợ.", 403);
+    if (claims.role !== "OWNER" || claims.tenantId !== data.currentTenant.id
+        || !data.availableTenants.some(tenant => tenant.id === data.currentTenant.id)) {
+      throw new Error("Ngữ cảnh đăng nhập không hợp lệ.");
+    }
+    clearMfa();
+    if (data.availableTenants.length > 1) {
+      setChoices(data.availableTenants);
+      setSelected(data.currentTenant.id);
+    }
+    startSession(data.accessToken, Date.now(), {
+      fullName: data.user?.fullName,
+      email: data.user?.email ?? email.trim(),
+      status: data.user?.status,
+      tenantCode: data.currentTenant.tenantCode,
+      tenantName: data.currentTenant.tenantName,
+      availableTenants: data.availableTenants,
+    }, data);
+    if (data.availableTenants.length === 1) navigate(returnPath, { replace: true });
+  }
+
+  function clearMfa() {
+    setChallenge(null);
+    setRecovery(false);
+    setRecoveryToken(null);
+    setEnrollment(null);
+    setBackupCodes([]);
+    setCode("");
+    setBackupCode("");
+    action.setMessage("");
+  }
+
+  function assertUnexpired(expiresAt: string) {
+    if (Date.parse(expiresAt) <= Date.now()) {
+      clearMfa();
+      throw new Error("Bước xác thực đã hết hạn. Vui lòng đăng nhập lại.");
+    }
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void action.run(async signal => {
       try {
-        const data = await loginOwner({ email: email.trim(), password }, signal);
-        const claims = decodeJwtClaims(data.accessToken);
-        if (data.availableTenants.length === 0) throw new ApiError("Không có gian hàng khả dụng. Vui lòng liên hệ hỗ trợ.", 403);
-        if (claims.role !== "OWNER" || claims.tenantId !== data.currentTenant.id
-            || !data.availableTenants.some(tenant => tenant.id === data.currentTenant.id)) {
-          throw new Error("Ngữ cảnh đăng nhập không hợp lệ.");
+        if (enrollment) {
+          assertUnexpired(enrollment.expiresAt);
+          const result = await confirmOwnerEnrollment(enrollment.enrollmentToken, code, signal, true);
+          clearMfa();
+          setBackupCodes(result.backupCodes);
+        } else if (recoveryToken) {
+          assertUnexpired(recoveryToken.expiresAt);
+          setEnrollment(await beginOwnerReenrollment(recoveryToken.challengeToken, signal));
+          setRecoveryToken(null);
+        } else if (challenge && recovery) {
+          assertUnexpired(challenge.expiresAt);
+          const result = await recoverOwnerMfa(challenge.challengeToken, backupCode.trim(), signal);
+          clearMfa();
+          setRecoveryToken(result);
+        } else if (challenge) {
+          assertUnexpired(challenge.expiresAt);
+          finishLogin(await verifyOwnerMfa(challenge.challengeToken, code, signal));
+        } else {
+          const request = { email: email.trim(), password };
+          const data = env.VITE_OWNER_MFA_ENABLED === "true"
+            ? await loginOwnerWithMfa(request, signal)
+            : await loginOwner(request, signal);
+          if ("status" in data) {
+            setChallenge(data);
+          } else {
+            finishLogin(data);
+          }
         }
-        if (data.availableTenants.length > 1) {
-          setChoices(data.availableTenants);
-          setSelected(data.currentTenant.id);
-        }
-        startSession(data.accessToken, Date.now(), {
-          fullName: data.user?.fullName,
-          email: data.user?.email ?? email.trim(),
-          status: data.user?.status,
-          tenantCode: data.currentTenant.tenantCode,
-          tenantName: data.currentTenant.tenantName,
-          availableTenants: data.availableTenants,
-        }, data);
-        if (data.availableTenants.length === 1) navigate(returnPath, { replace: true });
       } finally {
         setPassword("");
+        setCode("");
+        setBackupCode("");
       }
     });
   }
@@ -94,6 +174,30 @@ export function OwnerLoginPage() {
           <button disabled={action.busy || loggingOut} className="rounded bg-blue-600 px-4 py-2 text-white">Tiếp tục</button>
           <button type="button" disabled={action.busy || loggingOut} onClick={() => void logout()}>Đăng xuất</button>
         </div>
+      </form>
+    </main>;
+  }
+
+  if (challenge || recoveryToken || enrollment || backupCodes.length > 0) {
+    return <main className="min-h-screen bg-slate-100 grid place-items-center p-4">
+      <form onSubmit={handleSubmit} className="w-full max-w-md space-y-4 rounded-xl bg-white p-6 shadow">
+        <h1 className="text-xl font-bold">Xác thực hai bước</h1>
+        {backupCodes.length > 0 ? <OwnerMfaCodes codes={backupCodes} onDone={clearMfa} /> : <>
+          {enrollment && <p className="break-all">Nhập khóa thiết lập vào ứng dụng xác thực: <strong>{enrollment.secret}</strong></p>}
+          {recoveryToken && <p>Đăng ký lại ứng dụng xác thực để tiếp tục.</p>}
+          {recovery && challenge
+            ? <label className="block">Mã dự phòng<input type="password" autoComplete="off" required disabled={action.busy}
+              className="mt-1 block w-full rounded border p-2" value={backupCode} onChange={event => setBackupCode(event.target.value)} /></label>
+            : !recoveryToken && <OwnerMfaTotpInput code={code} onChange={setCode} pending={action.busy} />}
+          {action.message && <p role="alert" className="text-red-700">{action.message}</p>}
+          <button disabled={action.busy} className="rounded bg-indigo-600 px-4 py-2 text-white">
+            {action.busy ? "Đang xác thực…" : "Tiếp tục"}
+          </button>
+          {challenge && !recovery && <button type="button" disabled={action.busy} className="block text-indigo-700"
+            onClick={() => { setCode(""); action.setMessage(""); setRecovery(true); }}>Dùng mã dự phòng</button>}
+          {recovery && <p>Nếu không còn mã dự phòng, tính năng tự khôi phục không khả dụng.</p>}
+          <button type="button" disabled={action.busy} onClick={clearMfa}>Quay về đăng nhập</button>
+        </>}
       </form>
     </main>;
   }

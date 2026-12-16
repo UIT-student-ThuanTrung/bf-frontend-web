@@ -200,7 +200,7 @@ export interface VietQrVerificationResponse {
 const tenantSummarySchema = z.object({
   id: z.string().min(1), tenantCode: z.string(), tenantName: z.string(), status: z.string(),
 });
-const ownerLoginSchema = z.object({
+export const ownerLoginSchema = z.object({
   accessToken: z.string().min(1),
   currentTenant: tenantSummarySchema,
   availableTenants: z.array(tenantSummarySchema),
