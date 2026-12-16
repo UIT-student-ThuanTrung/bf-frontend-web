@@ -3044,6 +3044,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cashbook/owner-digest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Cashflow_ownerDigestSchedule"];
+        put?: never;
+        post: operations["Cashflow_saveOwnerDigest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7809,6 +7825,23 @@ export interface components {
             /** Format: uuid */
             branchId?: string;
             rows?: components["schemas"]["Order_SalesRow"][];
+        };
+        Cashflow_ApiResponseSchedule: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Cashflow_Schedule"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Cashflow_Schedule: {
+            daily: boolean;
+            alerts: boolean;
+            time: string;
         };
     };
     responses: never;
@@ -16491,6 +16524,50 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Order_ApiResponseSalesSummary"];
+                };
+            };
+        };
+    };
+    Cashflow_ownerDigestSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponseSchedule"];
+                };
+            };
+        };
+    };
+    Cashflow_saveOwnerDigest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Cashflow_Schedule"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponseSchedule"];
                 };
             };
         };
