@@ -20,11 +20,16 @@ const line = z.object({
   quote: z.object({ variantId: uuid, productName: optional, variantName: optional, unitPriceSnapshot: money,
     options: z.array(z.object({ optionItemId: uuid, optionName: optional, priceDeltaSnapshot: z.number().int() })) }),
 }) satisfies z.ZodType<Schema["Order_Item"]>;
+const discountInput = z.object({
+  type: z.enum(["PERCENT", "AMOUNT"]), requestedValue: z.number().nonnegative(), reason: z.string(),
+});
 const ticket = z.object({
   orderId: uuid, tenantId: uuid, branchId: uuid, tableId: uuid.nullish().transform(id => id ?? null),
   orderType: z.enum(["DINE_IN","TAKEAWAY"]).optional(), queueNo: z.string().nullish(), shiftId: uuid, version: z.number().int(),
   holdsTable: z.boolean(), status: z.enum(["DRAFT","PENDING","PAID","PARTIALLY_REFUNDED","REFUNDED","CANCELLED"]),
   finalPayable: money, paidTotal: money, balanceDue: money, items: line.array(), payments: payment.array(),
+  orderDiscount: discountInput.extend({ appliedAmount: money }).nullish(),
+  lineDiscounts: z.array(discountInput.extend({ orderItemId: uuid, totalDiscount: money })).optional(),
 }) satisfies z.ZodType<Schema["Order_View"]>;
 const session = z.object({ orderId: uuid, amount: money.positive(), reference: z.string().min(1),
   status: z.enum(["PENDING","PAID","CANCELED","EXPIRED","REVIEW"]), expiresAt: z.string().datetime({ offset: true }), qrCode: optional,

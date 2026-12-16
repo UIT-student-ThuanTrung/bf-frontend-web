@@ -44,3 +44,8 @@ Recipe publication has no released idempotency API. Frontend keeps a same-sessio
 ## US-20 P2 · Hợp đồng OTP OWNER
 
 Thiết kế SCR-ADM-01/02 v1.1 đã được duyệt. Frontend cần Backend PR #123 và phần công bố hợp đồng Gateway cho các thao tác đăng nhập, xác minh, thiết lập và phục hồi OTP OWNER theo phạm vi đã duyệt. Cấp phiên đầy đủ sau xác minh yếu tố. Khôi phục thu hồi phiên cũ và yêu cầu đăng ký lại. Chỉ bật giao diện sau khi Auth/Gateway đã phát hành và schema được đồng bộ từ Docs. Giao diện mặc định tắt qua cấu hình bản build.
+
+
+## US-22 / US-30 · Giảm giá demo trong POS
+
+Cần hợp đồng Gateway đã công bố cho ba thao tác trong Backend #127: đọc quyền áp dụng theo đơn, áp dụng trong hạn mức, đọc người duyệt có quyền ở quầy gốc. Luồng vượt hạn mức sử dụng thao tác đã công bố `discount-approval` của Backend #126. Giao diện chỉ hiển thị khi máy chủ trả quyền áp dụng và không thay đổi thuế, phí hoặc quyền thu thay.
