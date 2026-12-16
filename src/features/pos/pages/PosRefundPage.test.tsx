@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { endSession, startSession } from "@/shared/auth/session";
-import { branchA, branchB, inventoryView, json, mockInventory, receiptId, tenantId, token } from "@/test/inventory-fixtures";
+import { branchA, branchB, inventoryView, json, mockInventory, otherId, receiptId, tenantId, token } from "@/test/inventory-fixtures";
 import { PosRefundPage } from "./PosRefundPage";
 
 const paid = {
@@ -77,4 +77,32 @@ it("keeps mixed payments read-only", async () => {
   await screen.findByText(/VietQR ·/);
   expect(screen.queryByRole("button", { name: "Ghi nhận hoàn VietQR" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Hoàn toàn bộ tiền mặt" })).toBeNull();
+});
+
+it("reports the Cashflow acknowledgement even while another service is pending", async () => {
+  let paidOrder = paid;
+  let posted = false;
+  mockInventory(async (url, options) => {
+    if (options?.method === "POST" && url.endsWith("/refund")) {
+      paidOrder = { ...paid, version: 5, status: "REFUNDED" };
+      return json({ order: paidOrder, operationId: otherId });
+    }
+    if (url.endsWith("/operations/" + otherId)) return json({
+      orderId: receiptId, operationId: otherId, status: "PENDING",
+      deliveries: [
+        { target: "TABLE", acknowledged: false, quarantined: false },
+        { target: "CASHFLOW", acknowledged: posted, quarantined: false },
+      ],
+    });
+    return json(paidOrder);
+  });
+  visit("MANAGER");
+  findOrder();
+  fireEvent.click(await screen.findByRole("button", { name: "Hoàn toàn bộ tiền mặt" }));
+  fireEvent.change(screen.getByLabelText("Lý do hoàn tiền"), { target: { value: "Hoàn đơn khách" } });
+  fireEvent.click(screen.getByRole("button", { name: "Xác nhận hoàn tiền" }));
+  await screen.findByText("Đang chờ sổ quỹ ghi nhận khoản chi.");
+  posted = true;
+  fireEvent.click(screen.getByRole("button", { name: "Kiểm tra lại sổ quỹ" }));
+  await screen.findByText("Đã ghi khoản chi vào sổ quỹ.");
 });
