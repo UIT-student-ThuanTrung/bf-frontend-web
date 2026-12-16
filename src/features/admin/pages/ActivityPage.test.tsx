@@ -50,6 +50,16 @@ it("stops multi-page export on a scope change and rejects unsafe values", async 
 const cancelled = { eventId: otherId, actorId: otherId, orderId: receiptId, itemId: receiptId,
   reason: "INPUT_ERROR", kitchenAcknowledged: false, occurredAt: row.occurredAt, payload: "private text" };
 
+it("discloses incomplete audit coverage when switching sources", () => {
+  login();
+  mockInventory(async () => json(response));
+  inventoryView(<ActivityPage />);
+  const notice = "Sửa giá, hoàn tiền và đổi quyền chưa có trong nhật ký này.";
+  expect(screen.getByText(notice)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Hủy món" }));
+  expect(screen.getByText(notice)).toBeVisible();
+});
+
 it("shows only allowed cancellation details and filters the report by reason", async () => {
   login();
   const requests = mockInventory(async url => json(url.includes("/orders/cancellations")
