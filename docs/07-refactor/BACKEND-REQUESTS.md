@@ -53,3 +53,7 @@ Cần hợp đồng Gateway đã công bố cho ba thao tác trong Backend #127:
 ## US-24 · Chi nhánh, giá và trạng thái món
 
 Catalog cần cung cấp danh sách và thao tác lưu/xóa ghi đè của chi nhánh lấy từ phiên OWNER. POS và Order dùng giá, trạng thái bán hiệu lực của Catalog. Scope ghi trong SCR-ADM-10 v1.2 và UC-05. Phụ thuộc triển khai tại [Backend #134](https://github.com/UIT-student-ThuanTrung/bf-backend-core/pull/134) và snapshot sinh từ runtime tại [Product Docs #72](https://github.com/UIT-student-ThuanTrung/bf-product-docs/pull/72).
+
+### US-36 · Ghi nhận hoàn VietQR thủ công
+
+POS dùng trường manualQrRefundReference của Order refund theo Docs #73. Trường bắt buộc cho đơn đã thu qua một giao dịch VietQR. Order lưu mã và gửi bút toán BANK OUT sang Cashflow.
