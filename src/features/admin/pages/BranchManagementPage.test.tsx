@@ -50,6 +50,29 @@ describe("Owner branch management", () => {
     expect(fetcher.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
   });
 
+  it.each([
+    ["BRANCH_PLAN_LIMIT_REACHED", "Gian hàng đã đạt giới hạn chi nhánh đang hoạt động theo gói."],
+    ["BRANCH_CODE_ALREADY_EXISTS", "Mã chi nhánh đã được sử dụng trong gian hàng này."],
+  ])("explains conflict %s without clearing the entered branch", async (reason, message) => {
+    const main = { branchId: branchA, branchCode: "MAIN", name: "Chi nhánh chính", timezone: "Asia/Ho_Chi_Minh" };
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        return new Response(JSON.stringify({ success: false, message: "Identity operation rejected", errors: { reason } }), {
+          status: 409, headers: { "Content-Type": "application/json" },
+        });
+      }
+      return json({ tenantId, currentBranchId: branchA, canSwitch: true, branches: [main] });
+    }));
+    renderPage("OWNER");
+    await screen.findByText("Chi nhánh chính");
+    fireEvent.click(screen.getByRole("button", { name: "Tạo chi nhánh" }));
+    change("Mã chi nhánh", "cn-02");
+    change("Tên chi nhánh", "Chi nhánh số 2");
+    fireEvent.click(screen.getByRole("button", { name: "Lưu chi nhánh" }));
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.getByLabelText("Tên chi nhánh")).toHaveValue("Chi nhánh số 2");
+  });
+
   it("does not expose branch creation to MANAGER", async () => {
     const fetcher = vi.fn();
     vi.stubGlobal("fetch", fetcher);

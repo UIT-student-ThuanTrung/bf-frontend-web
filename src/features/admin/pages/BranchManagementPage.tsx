@@ -96,8 +96,14 @@ function CreateBranchDialog({ onClose, onCreated }: { onClose: () => void; onCre
         onCreated(branch.name);
       } catch (error) {
         if (error instanceof ApiError && error.status === 409) {
-          action.setMessage("Mã chi nhánh đã được sử dụng trong gian hàng này.");
-          return;
+          if (error.code === "BRANCH_PLAN_LIMIT_REACHED") {
+            action.setMessage("Gian hàng đã đạt giới hạn chi nhánh đang hoạt động theo gói.");
+            return;
+          }
+          if (!error.code || error.code === "BRANCH_CODE_ALREADY_EXISTS") {
+            action.setMessage("Mã chi nhánh đã được sử dụng trong gian hàng này.");
+            return;
+          }
         }
         throw error;
       }
