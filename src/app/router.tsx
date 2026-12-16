@@ -63,6 +63,7 @@ const WarehousePage = lazy(() => import("@/features/inventory/pages/InventoryPag
 const PlatformPortalPage = lazy(() =>
   import("@/features/platform/pages/PlatformPortalPage").then((m) => ({ default: m.PlatformPortalPage })),
 );
+const SalesPage = lazy(() => import("@/features/admin/pages/SalesPage"));
 const ActivityPage = lazy(() =>
   import("@/features/admin/pages/ActivityPage").then(m => ({ default: m.ActivityPage })),
 );
@@ -107,6 +108,7 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <Navigate to="menu" replace /> },
       { path: "dashboard", element: <AdminDashboardPage /> },
+      { path: "sales", element: <SalesPage /> },
       { path: "activity", element: <ActivityPage /> },
       { path: "branches", element: <BranchManagementPage /> },
       { path: "recipes", element: <RecipePage /> },
