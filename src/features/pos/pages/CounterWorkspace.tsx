@@ -57,10 +57,15 @@ export function CounterWorkspace({ device, disabled }: { device: string; disable
     }
   }
   return <section className="cp4-panel">
-    <h3>Két của tôi</h3>
-    <button disabled={busy || state.isFetching} onClick={() => void refresh()}>Cập nhật ca</button>
-    {message && <p role="status">{message}</p>}
-    {problem && <p role="alert">{problem}</p>}
+    <div className="shift-panel-head">
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <h3>Két của tôi</h3>
+        {row && <span className={row.status === "OPEN" ? "shift-pill is-open" : row.status === "VARIANCE_REVIEW" ? "shift-pill is-warning" : "shift-pill is-locked"}>{row.status === "IDLE" ? "Sẵn sàng mở ca" : row.status === "OCCUPIED" ? "Quầy đang bận" : statusName(row.status)}</span>}
+      </div>
+      <button disabled={busy || state.isFetching} onClick={() => void refresh()}>Cập nhật ca</button>
+    </div>
+    {message && <p role="status" className="cp4-success">{message}</p>}
+    {problem && <p role="alert" className="cp4-error">{problem}</p>}
     {retry ? <button disabled={busy || disabled} onClick={() => void submit(retry)}>Gửi lại đúng yêu cầu</button> :
       state.isError ? <ReadError error={state.error} retry={() => void refresh()} /> : !row ? <p>Đang kiểm tra ca…</p> : <>
         {row.status === "IDLE" && (row.configured ? <>

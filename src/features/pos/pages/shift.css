@@ -1,4 +1,4 @@
-/* Figma CF-01 / POS Shift Workspace aligned to BF Design System v1.0 */
+/* Figma CRUD-08 / CF-01 POS Shift Workspace aligned to BF Design System v1.0 */
 .cp4-screen.shift-workspace {
   height: 100%;
   overflow: auto;
@@ -8,9 +8,171 @@
   background: var(--color-bg-canvas, #f8fafc);
 }
 
+.shift-header {
+  max-width: 1200px;
+  margin: 0 auto 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+
+.shift-header h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.shift-nav-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.shift-nav-links a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #0f172a;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.shift-nav-links a:hover {
+  background: #f1f5f9;
+}
+
 .shift-workspace .cp4-panel {
   margin: 16px auto;
   max-width: 1200px;
+  background: #ffffff;
+  border: 1px solid var(--color-border-default, #e2e8f0);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+
+.shift-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.shift-panel-head h3 {
+  margin: 0;
+}
+
+.shift-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.shift-kpi-card {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.shift-kpi-card.is-warning {
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.shift-kpi-card.is-primary {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.shift-kpi-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: uppercase;
+}
+
+.shift-kpi-value {
+  font-size: 20px;
+  font-weight: 700;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+.shift-register-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+  margin: 12px 0 16px;
+}
+
+.shift-register-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.shift-register-card.is-current {
+  border-color: #0070f4;
+  background: #eff6ff;
+}
+
+.shift-item-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 14px 16px !important;
+  margin-bottom: 12px;
+  background: #f8fafc;
+  display: grid;
+  gap: 8px;
+}
+
+.shift-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  width: fit-content;
+}
+
+.shift-pill.is-open {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.shift-pill.is-warning {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.shift-pill.is-locked {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.shift-pill.is-info {
+  background: #eff6ff;
+  color: #0070f4;
 }
 
 .shift-workspace .cp4-dialog,
@@ -19,24 +181,25 @@
 }
 
 .shift-workspace :is(button, input, select, a) {
-  min-height: 44px;
-  min-width: 44px;
+  min-height: 42px;
+  min-width: 42px;
 }
 
 .shift-workspace h3 {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 600;
   color: #0f172a;
 }
 
 .shift-workspace form.cp4-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: end;
 }
 
 .shift-workspace label {
   min-width: 0;
-  flex: 1 1 240px;
+  flex: 1 1 220px;
 }
 
 .shift-workspace button.primary {
@@ -49,14 +212,18 @@
   border-color: var(--color-bg-primary-hover, #005cd1);
 }
 
-.shift-workspace article,
 .shift-workspace details {
-  padding: 12px 0;
+  padding: 10px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
 }
 
 .shift-workspace summary {
   cursor: pointer;
-  min-height: 44px;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
   font-weight: 600;
   color: #0f172a;
 }
@@ -66,8 +233,9 @@
 }
 
 .shift-report {
-  max-width: 640px;
+  max-width: 720px;
   overflow-wrap: anywhere;
+  padding-top: 12px;
 }
 
 .shift-report dl > div {
@@ -81,6 +249,12 @@
 .shift-report dd {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .shift-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media print {
