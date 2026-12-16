@@ -82,6 +82,30 @@ it("rejects duplicate cancellation events during a paginated export", async () =
   await expect(downloadCancellations({}, new AbortController().signal)).rejects.toThrow(/thay đổi/);
 });
 
+it.each([false, true])("keeps the displayed audit range when paging and exporting (cancellations=%s)", async order => {
+  login();
+  const requests = mockInventory(async url => {
+    const page = new URL(url, "http://localhost").searchParams.get("page");
+    return json({ ...response, entries: [order ? cancelled : row], hasMore: page === "0" });
+  });
+  inventoryView(<ActivityPage />);
+  if (order) fireEvent.click(screen.getByText("Hủy món"));
+  fireEvent.click(await screen.findByRole("button", { name: "Trang sau" }));
+  await screen.findByText("Trang 2");
+  const range = (url: string) => new URL(url, "http://localhost").searchParams;
+  const pagination = requests.mock.calls.filter(([url]) => range(url).get("page") === "1").at(-1);
+  expect(pagination && range(pagination[0]).get("from")).toBe(response.fromInclusive);
+  expect(pagination && range(pagination[0]).get("to")).toBe(response.toExclusive);
+
+  fireEvent.click(screen.getByRole("button", { name: /Xuất CSV/ }));
+  await waitFor(() => {
+    const exportStart = requests.mock.calls.filter(([url]) => range(url).get("page") === "0").at(-1);
+    expect(exportStart && range(exportStart[0]).get("from")).toBe(response.fromInclusive);
+    expect(exportStart && range(exportStart[0]).get("to")).toBe(response.toExclusive);
+  });
+  await screen.findByText(/Dữ liệu đã thay đổi/);
+});
+
 it.each([
   { cancellation: false, endpoint: "/inventory/owner-activity", submit: "Lọc nhật ký" },
   { cancellation: true, endpoint: "/orders/cancellations", submit: "Lọc hủy món" },
