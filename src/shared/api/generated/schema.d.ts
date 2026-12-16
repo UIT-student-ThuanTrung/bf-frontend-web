@@ -7652,7 +7652,7 @@ export interface components {
             reason: string;
             /** @description Completed external refund transfer reference, required for a single VietQR payment */
             manualQrRefundReference?: string;
-            /** @description Whole cash order lines to refund at their paid gross. Omit to refund the remaining balance. */
+            /** @description Whole lines at paid gross for cash or one VietQR payment. Omit to refund the remaining balance. */
             orderItemIds?: string[];
         };
         Catalog_Update: {
