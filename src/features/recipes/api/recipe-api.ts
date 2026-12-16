@@ -2,9 +2,10 @@ import { z } from "zod";
 import { apiClient, ApiError } from "@/shared/api/client";
 import { getSessionSnapshot } from "@/shared/auth/session";
 import type { components } from "@/shared/api/generated/schema";
+import { uuidString } from "@/shared/lib/uuid-schema";
 
 type Schema = components["schemas"];
-const id = z.string().uuid();
+const id = uuidString();
 const number = z.number().finite();
 export const variantSchema = z.object({ id, sizeCode: z.string(), sizeName: z.string(), isActive: z.boolean() });
 export const productSchema = z.object({ id, tenantId: id, productName: z.string(), productCode: z.string(), status: z.string(), isTopping: z.boolean(), variants: z.array(variantSchema) });

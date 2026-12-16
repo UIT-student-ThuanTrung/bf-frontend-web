@@ -1,9 +1,10 @@
 import { z } from "zod";
 import type { components } from "@/shared/api/generated/schema";
 import { pageSchema } from "@/features/inventory/api/schemas";
+import { uuidString } from "@/shared/lib/uuid-schema";
 
 type Schema = components["schemas"];
-export const uuid = z.string().uuid();
+export const uuid = uuidString();
 const number = z.number().finite();
 const optionalId = uuid.nullish().transform(value => value ?? undefined);
 const optionalNumber = number.nullish().transform(value => value ?? undefined);

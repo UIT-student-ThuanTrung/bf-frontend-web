@@ -3,6 +3,7 @@ import { ApiError, apiClient } from "@/shared/api/client";
 import type { components, operations } from "@/shared/api/generated/schema";
 import { registerSessionCleanup, getSessionSnapshot } from "@/shared/auth/session";
 import { canAccessArea } from "@/shared/auth/roles";
+import { uuidString } from "@/shared/lib/uuid-schema";
 
 // SCR-ADM-09, UC-37. Gateway cashbook operations, verified branch from session.
 type Schema = components["schemas"];
@@ -13,9 +14,9 @@ const integer = z.string().regex(/^-?\d+$/);
 const balances = z.object({ cash: integer, bank: integer });
 const id = z.string().regex(/^[1-9]\d*$/);
 const row = z.object({
-  entryId: id, operationId: z.string().uuid(), sourceType: z.enum(["MANUAL", "MANUAL_REVERSAL", "ORDER_PAYMENT", "ORDER_REFUND", "RECEIPT_PAYMENT"]),
+  entryId: id, operationId: uuidString(), sourceType: z.enum(["MANUAL", "MANUAL_REVERSAL", "ORDER_PAYMENT", "ORDER_REFUND", "RECEIPT_PAYMENT"]),
   direction: z.enum(["IN", "OUT"]), fund: z.enum(["CASH", "BANK"]), amount: integer,
-  category: z.string().nullish(), note: z.string().nullish(), shiftId: z.string().uuid().nullish(),
+  category: z.string().nullish(), note: z.string().nullish(), shiftId: uuidString().nullish(),
   createdAt: z.string().datetime({ offset: true }), hasAttachment: z.boolean(), editable: z.literal(false),
 }) satisfies z.ZodType<Schema["Cashflow_CashbookEntryView"]>;
 const page = z.object({ items: z.array(row), total: z.number().int().nonnegative(), page: z.number().int().nonnegative(),

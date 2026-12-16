@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { apiClient } from "@/shared/api/client";
 import type { components } from "@/shared/api/generated/schema";
+import { uuidString } from "@/shared/lib/uuid-schema";
 
 type Schema = components["schemas"];
-const id = z.string().uuid();
+const id = uuidString();
 const scope = { tenantId: id, branchId: id, orderType: z.literal("DINE_IN") };
 const progress = z.enum(["QUEUED", "IN_PROGRESS", "DONE", "SERVED", "CANCELLED"]);
 const order = z.object({
