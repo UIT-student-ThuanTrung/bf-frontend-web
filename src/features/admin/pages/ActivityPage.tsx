@@ -6,7 +6,7 @@ import { getSessionEpoch } from "@/shared/auth/session";
 import { useAction } from "@/shared/lib/use-action";
 import { formatDateTime, vietnamLocalTimeToIso } from "@/shared/lib/date-time";
 import { ReadError } from "@/shared/ui/ReadFeedback";
-import { actions, activity, display, downloadActivity, unavailable, type Filters } from "./activity";
+import { actions, posActions, actionLabels, activity, display, downloadActivity, unavailable, type Filters } from "./activity";
 
 import { CancellationHistory } from "./CancellationHistory";
 
@@ -18,19 +18,20 @@ export function ActivityPage() {
 }
 
 function Sources() {
-  const [orders, select] = useState(false);
+  const [source, select] = useState("inventory");
   return <>
     <nav aria-label="Nguồn nhật ký" className="cp4-actions">
-      <button aria-pressed={!orders} onClick={() => select(false)}>Kho</button>
-      <button aria-pressed={orders} onClick={() => select(true)}>Hủy món</button>
+      <button aria-pressed={source === "inventory"} onClick={() => select("inventory")}>Kho</button>
+      <button aria-pressed={source === "cancel"} onClick={() => select("cancel")}>Hủy món</button>
+      <button aria-pressed={source === "pos"} onClick={() => select("pos")}>Hoàn tiền và phê duyệt</button>
     </nav>
-    <p>Sửa giá, hoàn tiền và đổi quyền chưa có trong nhật ký này.</p>
-    {orders ? <CancellationHistory /> : <History />}
+    <p>Sửa giá và đổi quyền chưa có trong nhật ký này.</p>
+    {source === "cancel" ? <CancellationHistory /> : <History key={source} pos={source === "pos"} />}
   </>;
 }
 
-function History() {
-  const [filters, filter] = useState<Filters>({});
+function History({ pos }: { pos: boolean }) {
+  const [filters, filter] = useState<Filters>({ pos });
   const [page, turn] = useState(0);
   const action = useAction();
   const query = useQuery({
@@ -46,7 +47,9 @@ function History() {
   }
   return <section className="cp4-screen space-y-4">
     <h1 className="text-2xl font-bold">Nhật ký hoạt động</h1>
-    <p>Chi nhánh hiện tại · 12 tháng gần nhất. Đã kết nối kiểm kê, cân bằng kho và xuất hủy.</p>
+    <p>Chi nhánh hiện tại · 12 tháng gần nhất. {pos
+      ? "Mỗi khoản hoàn hiển thị riêng. Với phê duyệt, lọc theo người duyệt."
+      : "Đã kết nối kiểm kê, cân bằng kho và xuất hủy."}</p>
     <form onSubmit={event => {
       event.preventDefault();
       const form = new FormData(event.currentTarget);
@@ -55,7 +58,7 @@ function History() {
       const to = vietnamLocalTimeToIso(get("to"));
       if (from && to && from >= to) { action.setMessage("Thời điểm kết thúc phải sau thời điểm bắt đầu."); return; }
       action.setMessage("");
-      const next = { actor: get("actor"), action: get("action"), from, to };
+      const next = { pos, actor: get("actor"), action: get("action"), from, to };
       if (!page && JSON.stringify(next) === JSON.stringify(filters)) void query.refetch();
       filter(next);
       turn(0);
@@ -63,7 +66,7 @@ function History() {
       <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">
         <label>Mã nhân viên<input name="actor" placeholder="UUID nhân viên" pattern="[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}" /></label>
         <label>Thao tác<select name="action"><option value="">Tất cả</option>
-          {Object.entries(actions).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
+          {Object.entries(pos ? posActions : actions).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
         </select></label>
         <label>Từ lúc (GMT+7)<input type="datetime-local" name="from" /></label>
         <label>Đến trước (GMT+7)<input type="datetime-local" name="to" /></label>
@@ -81,11 +84,13 @@ function History() {
         {!data.entries.length && <p>Không có bản ghi phù hợp.</p>}
         {data.entries.map(row => <details className="break-all rounded-lg border p-3" key={row.eventKey}>
           <summary className="cursor-pointer">
-            {formatDateTime(row.occurredAt, true)} · {actions[row.action]} · Nhân viên {row.actorId}
+            {formatDateTime(row.occurredAt, true)} · {actionLabels[row.action]} · Nhân viên {row.actorId}
           </summary>
           <p>Đối tượng {row.resourceId}</p>
           {row.detailId && <p>Dòng {row.detailId}</p>}
-          <p>Thiết bị · {unavailable}</p>
+          {row.requesterId && <p>Người yêu cầu · {row.requesterId}</p>}
+          {row.amount != null && <p>Số tiền hoàn · {row.amount.toLocaleString("vi-VN")} đ</p>}
+          <p>Thiết bị · {row.deviceId ?? unavailable}</p>
           <p>Trước · {display(row.beforeValue)}</p>
           <p>Sau · {display(row.afterValue)}</p>
         </details>)}
