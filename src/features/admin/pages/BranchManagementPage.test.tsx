@@ -84,6 +84,20 @@ function setupPolicy(mode: "missing" | "stale" | "foreign") {
 function change(label: string, value: string) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
+it("keeps reservation settings and the takeaway dialog distinct for the same branch", async () => {
+  const consoleError = vi.spyOn(console, "error");
+  try {
+    setupPolicy("missing");
+    fireEvent.click(await screen.findByText(/Cấu hình mang đi/));
+    expect(await screen.findByLabelText("Bán mang đi")).toBeInTheDocument();
+    expect(screen.getByText("Cấu hình giữ bàn")).toBeInTheDocument();
+    expect(consoleError.mock.calls.some(([message]) =>
+      typeof message === "string" && message.includes("same key"),
+    )).toBe(false);
+  } finally {
+    consoleError.mockRestore();
+  }
+});
 it("requires explicit owner settings and valid contact retention on the current branch", async () => {
   const writes = setupPolicy("missing");
   fireEvent.click(await screen.findByText(/Cấu hình mang đi/));

@@ -37,12 +37,12 @@ function OwnerBranches() {
       {notice && <p role="status" className="text-sm text-emerald-700">{notice}</p>}
       {query.isPending && <p role="status">Đang tải danh sách chi nhánh…</p>}
       {query.isError && <ReadError error={query.error} busy={query.isFetching} retry={() => void query.refetch()} />}
-      {current && <ReservationSettings key={current.branchId} />}
+      {current && <ReservationSettings key={`reservation-${current.branchId}`} />}
       {current && <Button type="button" variant="secondary" onClick={() => { setNotice(""); setPolicy(true); }}>
         Cấu hình mang đi · {current.branchCode}
       </Button>}
       {query.isSuccess && !current && <p>Chọn chi nhánh để cấu hình bán mang đi.</p>}
-      {policy && current && <TakeawayDialog key={current.branchId} branch={current} onClose={() => setPolicy(false)}
+      {policy && current && <TakeawayDialog key={`takeaway-${current.branchId}`} branch={current} onClose={() => setPolicy(false)}
         saved={() => { setPolicy(false); setNotice("Đã lưu cấu hình mang đi cho " + current.name); }} />}
       {query.isSuccess && (
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
