@@ -27,6 +27,9 @@ const KitchenStationsPage = lazy(() =>
 const PaymentAndStaffPage = lazy(() =>
   import("@/features/admin/pages/PaymentAndStaffPage").then((m) => ({ default: m.PaymentAndStaffPage })),
 );
+const PosRefundPage = lazy(() =>
+  import("@/features/pos/pages/PosRefundPage").then((m) => ({ default: m.PosRefundPage })),
+);
 const OrdersRefundPage = lazy(() =>
   import("@/features/admin/pages/OrdersRefundPage").then((m) => ({ default: m.OrdersRefundPage })),
 );
@@ -135,6 +138,7 @@ const router = createBrowserRouter([
       { index: true, element: <Navigate to="tables" replace /> },
       { path: "tables", element: <PosTablesPage /> },
       { path: "shift", element: <ShiftPage /> },
+      { path: "refunds", element: <PosRefundPage /> },
     ],
   },
   {
