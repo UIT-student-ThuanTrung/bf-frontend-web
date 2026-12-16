@@ -83,3 +83,30 @@ export async function submitRefund(command: RefundCommand, signal: AbortSignal) 
     throw new Error("Chưa có trạng thái hoàn tiền cuối cùng từ Order.");
   return result.operationId;
 }
+
+const cashflowOperation = z.object({
+  orderId: refundOrderId, operationId: refundOrderId,
+  deliveries: z.array(z.object({
+    target: z.string(), acknowledged: z.boolean(), quarantined: z.boolean(),
+  })),
+}) satisfies z.ZodType<components["schemas"]["Order_Operation"]>;
+
+export function useRefundPosting(orderId: string, operationId: string) {
+  const claims = getSessionSnapshot()?.claims;
+  return useQuery<"ACKNOWLEDGED" | "ATTENTION" | "PENDING">({
+    queryKey: ["pos", "refund-posting", claims?.tenantId, claims?.branchId, getSessionEpoch(), orderId, operationId],
+    enabled: !!orderId && !!operationId, retry: false, gcTime: 0,
+    refetchInterval: query => query.state.data === "PENDING" && query.state.dataUpdateCount < 5 ? 1500 : false,
+    queryFn: async ({ signal }): Promise<"ACKNOWLEDGED" | "ATTENTION" | "PENDING"> => {
+      scope();
+      const response = await apiClient(path(orderId) + "/operations/" + refundOrderId.parse(operationId), { signal });
+      const value = cashflowOperation.parse(response);
+      const deliveries = value.deliveries.filter(delivery => delivery.target === "CASHFLOW");
+      if (value.orderId !== orderId || value.operationId !== operationId || !deliveries.length)
+        throw new ApiError("Chưa xác minh được khoản chi của yêu cầu hoàn tiền.", 502);
+      if (deliveries.every(delivery => delivery.acknowledged)) return "ACKNOWLEDGED";
+      if (deliveries.some(delivery => delivery.quarantined)) return "ATTENTION";
+      return "PENDING";
+    },
+  });
+}

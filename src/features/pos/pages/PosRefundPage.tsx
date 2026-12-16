@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import {
   canRefund, completedPayments, pendingRefunds, refundMethod, refundOrderId, submitRefund,
-  useRefundOrder, type RefundCommand,
+  useRefundOrder, useRefundPosting, type RefundCommand,
 } from "@/features/pos/api/refund";
 import { ApiError, errorMessage } from "@/shared/api/client";
 import { getSessionEpoch, getSessionSignal } from "@/shared/auth/session";
@@ -41,6 +41,7 @@ function RefundWorkspace() {
   const [receipt, setReceipt] = useState("");
   const lock = useRef(false);
   const query = useRefundOrder(selected);
+  const posting = useRefundPosting(selected, receipt);
   const order = query.data;
   const retry = pendingRefunds.get(selected);
   const method = order && refundMethod(order);
@@ -121,9 +122,20 @@ function RefundWorkspace() {
         {busy ? "Đang gửi…" : "Gửi lại đúng yêu cầu"}
       </Button>
     </div>}
-    {receipt && <div role="status" className="mt-4">
-      <p>Đơn đã được xác nhận hoàn tiền. Tra cứu khoản chi trong sổ quỹ.</p>
-      <p className="select-text break-all">Mã thao tác {receipt}</p>
+    {receipt && <div className="mt-4 grid gap-2">
+      <div role="status">
+        <p>Order đã xác nhận hoàn tiền.</p>
+        <p className="select-text break-all">Mã thao tác {receipt}</p>
+        {posting.data === "ACKNOWLEDGED" && <p>Đã ghi khoản chi vào sổ quỹ.</p>}
+        {posting.data === "PENDING" && <p>Đang chờ sổ quỹ ghi nhận khoản chi.</p>}
+        {posting.data === "ATTENTION" && <p>Khoản chi cần được kiểm tra trên sổ quỹ.</p>}
+        {!posting.data && posting.isFetching && <p>Đang kiểm tra ghi sổ…</p>}
+      </div>
+      {posting.isError ? <ReadError error={posting.error} retry={() => void posting.refetch()} />
+        : posting.data && posting.data !== "ACKNOWLEDGED" &&
+          <Button type="button" className={touch} disabled={posting.isFetching} onClick={() => void posting.refetch()}>
+            Kiểm tra lại sổ quỹ
+          </Button>}
     </div>}
     {confirming && order && <Dialog title={qr ? "Ghi nhận hoàn VietQR thủ công" : "Xác nhận hoàn tiền mặt"}
       onClose={() => confirm(false)} busy={busy}>
