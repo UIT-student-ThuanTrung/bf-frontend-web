@@ -11,6 +11,7 @@ const order = z.object({
   orderId: refundOrderId, tenantId: refundOrderId, branchId: refundOrderId,
   version: z.number().int().nonnegative(), createdAt: z.string().datetime({ offset: true }),
   status: z.enum(["DRAFT", "PENDING", "PAID", "PARTIALLY_REFUNDED", "REFUNDED", "CANCELLED"]),
+  refundApprovalRequired: z.boolean().optional(),
   refundedItemIds: z.array(refundOrderId).nullish().transform(value => value ?? undefined),
   items: z.array(z.object({
     orderItemId: refundOrderId, quantity: z.number().int(),
@@ -81,10 +82,10 @@ export function refundMethod(value: RefundOrder) {
   return null;
 }
 
-export async function submitRefund(command: RefundCommand, signal: AbortSignal) {
+export async function submitRefund(command: RefundCommand, signal: AbortSignal, ownerPin?: string) {
   scope();
   const body: components["schemas"]["Order_RefundOrderRequest"] = {
-    reason: command.reason, orderItemIds: command.orderItemIds, manualQrRefundReference: command.manualQrRefundReference,
+    reason: command.reason, ownerPin, orderItemIds: command.orderItemIds, manualQrRefundReference: command.manualQrRefundReference,
   };
   const result = z.object({ order: z.unknown(), operationId: refundOrderId }).parse(
     await apiClient(path(command.orderId) + "/refund", {

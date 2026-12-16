@@ -13,7 +13,7 @@ const paid = {
 
 afterEach(() => { cleanup(); endSession(); vi.unstubAllGlobals(); });
 
-function visit(role: "MANAGER" | "CASHIER") {
+function visit(role: "MANAGER" | "CASHIER" | "OWNER") {
   startSession(token({ role, branch_id: branchA }));
   inventoryView(<PosRefundPage />);
 }
@@ -112,6 +112,32 @@ it.each(["CASH", "VIETQR"])("uses paid gross and locks returned lines for %s", a
   fireEvent.click(screen.getByRole("button", { name: "Hoàn món đã chọn" }));
   expect(screen.getByRole("dialog").textContent).toContain("70.000");
   if (paymentMethod === "VIETQR") screen.getByLabelText("Mã giao dịch hoàn tiền");
+});
+
+it("requires an owner PIN on the manager POS after the server cutoff", async () => {
+  mockInventory(async (_, options) => options?.method === "POST"
+    ? new Response(JSON.stringify({ success: false, message: "Order request rejected",
+      errors: { errorCode: "REFUND_PIN_LOCKED" } }), { status: 429, headers: { "Content-Type": "application/json" } })
+    : json({ ...paid, refundApprovalRequired: true }));
+  visit("MANAGER");
+  findOrder();
+  fireEvent.click(await screen.findByRole("button", { name: "Hoàn toàn bộ tiền mặt" }));
+  fireEvent.change(screen.getByLabelText("Lý do hoàn tiền"), { target: { value: "Sai món" } });
+  const submit = screen.getByRole<HTMLButtonElement>("button", { name: "Xác nhận hoàn tiền" });
+  expect(submit.disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText("PIN chủ cửa hàng"), { target: { value: "1234" } });
+  expect(submit.disabled).toBe(false);
+  fireEvent.click(submit);
+  await screen.findByText("PIN phê duyệt đã bị khóa trong 5 phút.");
+  expect(screen.queryByLabelText("PIN chủ cửa hàng")).toBeNull();
+});
+
+it("prevents self-approval on an overdue owner order", async () => {
+  mockInventory(async () => json({ ...paid, refundApprovalRequired: true }));
+  visit("OWNER");
+  findOrder();
+  await screen.findByText(/Đã quá hạn hoàn tiền/);
+  expect(screen.queryByRole("button", { name: "Hoàn toàn bộ tiền mặt" })).toBeNull();
 });
 
 it("reports the Cashflow acknowledgement even while another service is pending", async () => {

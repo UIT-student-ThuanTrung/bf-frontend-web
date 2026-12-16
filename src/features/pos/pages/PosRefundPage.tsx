@@ -37,6 +37,8 @@ function RefundWorkspace() {
   const [reference, setReference] = useState("");
   const [confirming, confirm] = useState(false);
   const [chosen, choose] = useState<string[]>([]);
+  const [pin, setPin] = useState("");
+  const role = useSession()?.claims?.role;
   const [busy, setBusy] = useState(false);
   const [problem, warn] = useState("");
   const [receipt, setReceipt] = useState("");
@@ -48,7 +50,8 @@ function RefundWorkspace() {
   const method = order && refundMethod(order);
   const mixed = method === "MIXED";
   const qr = retry ? !!retry.manualQrRefundReference : mixed || method === "VIETQR";
-  const eligible = !!method && !query.isFetching && !query.isError;
+  const overdue = order?.refundApprovalRequired === true;
+  const eligible = (!overdue || role === "MANAGER") && !!method && !query.isFetching && !query.isError;
   const lines = order?.totals?.groups.flatMap(group => group.lines) ?? [];
   const refunded = order?.refundedItemIds ?? [];
   const remaining = (order?.paidTotal ?? 0) - lines.reduce((sum, line) =>
@@ -56,7 +59,7 @@ function RefundWorkspace() {
   const ids = retry?.orderItemIds ?? chosen;
   const amount = ids.length ? lines.reduce((sum, line) =>
     sum + (ids.includes(line.orderItemId) ? line.gross : 0), 0) : remaining;
-  const canSubmit = eligible && amount > 0 && amount <= remaining && !!reason.trim() && (!qr || !!reference.trim());
+  const canSubmit = eligible && (!overdue || /^[0-9]{4}$/.test(pin)) && amount > 0 && amount <= remaining && !!reason.trim() && (!qr || !!reference.trim());
   const payments = order ? completedPayments(order) : [];
 
   function find(event: FormEvent<HTMLFormElement>) {
@@ -64,7 +67,7 @@ function RefundWorkspace() {
     if (lock.current) return;
     const result = refundOrderId.safeParse(code.trim().toLowerCase());
     if (!result.success) { warn("Nhập mã đơn đầy đủ đã hiển thị trên POS."); return; }
-    choose([]); warn(""); setReceipt(""); setReason(""); setReference("");
+    setPin(""); choose([]); warn(""); setReceipt(""); setReason(""); setReference("");
     if (selected === result.data) void query.refetch();
     else select(result.data);
   }
@@ -73,20 +76,24 @@ function RefundWorkspace() {
     if (lock.current) return;
     if (!navigator.onLine) { warn("Mất kết nối. Kiểm tra mạng rồi gửi lại."); return; }
     lock.current = true;
-    setBusy(true); warn("");
+    setBusy(true); setPin(""); warn("");
     pendingRefunds.set(command.orderId, command);
     const signal = getSessionSignal();
     try {
-      const id = await submitRefund(command, signal);
+      const id = await submitRefund(command, signal, overdue && !retry ? pin : undefined);
       if (signal.aborted) return;
       pendingRefunds.delete(command.orderId);
       setReceipt(id); choose([]); confirm(false); setReason(""); setReference("");
       await query.refetch();
     } catch (error) {
       if (signal.aborted) return;
-      warn(errorMessage(error));
-      if (error instanceof ApiError && [400, 403, 404, 409, 412, 422, 428].includes(error.status)
-          && error.code !== "IDEMPOTENCY_IN_PROGRESS") {
+      const approval = error instanceof ApiError && (error.code ?? error.fieldErrors?.errorCode?.[0]);
+      warn(approval === "REFUND_PIN_LOCKED" ? "PIN phê duyệt đã bị khóa trong 5 phút."
+        : approval === "REFUND_PIN_DENIED" ? "PIN chủ cửa hàng không hợp lệ."
+        : approval === "REFUND_OWNER_REQUIRED" ? "Đã quá hạn hoàn. Cần chủ cửa hàng phê duyệt trên POS của quản lý."
+        : errorMessage(error));
+      if (approval === "REFUND_PIN_LOCKED" || (error instanceof ApiError && [400, 403, 404, 409, 412, 422, 428].includes(error.status)
+          && approval !== "IDEMPOTENCY_IN_PROGRESS")) {
         pendingRefunds.delete(command.orderId);
         choose([]); confirm(false);
         await query.refetch();
@@ -117,6 +124,8 @@ function RefundWorkspace() {
           {methods[payment.paymentMethod] ?? "Phương thức khác"} · {formatVnd(payment.amount)}
         </li>)}
       </ul>}
+      {overdue && <p role="status">Đã quá hạn hoàn tiền. Chủ cửa hàng cần nhập PIN phê duyệt trên POS
+        của quản lý tại chi nhánh này.</p>}
       {order.status === "PAID" && !method &&
         <p>Chỉ hỗ trợ hoàn tiền mặt, một giao dịch VietQR hoặc kết hợp hai phương thức này.</p>}
       {eligible && !retry && !mixed && lines.length > 0 &&
@@ -165,7 +174,7 @@ function RefundWorkspace() {
           </Button>}
     </div>}
     {confirming && order && <Dialog title={mixed ? "Hoàn tiền mặt và VietQR" : qr ? "Ghi nhận hoàn VietQR thủ công" : "Xác nhận hoàn tiền mặt"}
-      onClose={() => confirm(false)} busy={busy}>
+      onClose={() => { setPin(""); confirm(false); }} busy={busy}>
       <p className="mb-2 select-text">{formatVnd(amount)} · {mixed ? "Tiền mặt và VietQR" : qr ? "VietQR" : "Tiền mặt"}</p>
       {mixed && payments.map((payment, index) => <p key={index}>
         {payment.paymentMethod === "CASH" ? "Trả tiền mặt" : "Đã chuyển trả qua VietQR"} · {formatVnd(payment.amount)}
@@ -186,6 +195,9 @@ function RefundWorkspace() {
           hint="Nhập mã sau khi đã chuyển trả qua ngân hàng."
           value={reference} onChange={e => setReference(e.target.value)} maxLength={128} required
           disabled={busy || !!retry} className={touch} />}
+        {overdue && !retry && <Input id="pos-refund-pin" label="PIN chủ cửa hàng" type="password"
+          inputMode="numeric" autoComplete="off" maxLength={4} required value={pin}
+          onChange={e => setPin(e.target.value)} disabled={busy} className={touch} />}
         {problem && <p role="alert">{problem}</p>}
         {retry && !busy && <p>Đang chờ xác nhận kết quả. Gửi lại cùng yêu cầu để kiểm tra.</p>}
         <Button type="submit" className={touch} disabled={busy || (!retry && !canSubmit)}>

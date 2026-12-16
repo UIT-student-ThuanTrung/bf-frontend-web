@@ -6148,6 +6148,7 @@ export interface components {
             paidTotal?: number;
             balanceDue?: number;
             refundedItemIds?: string[];
+            refundApprovalRequired?: boolean;
         };
         Order_Input: {
             name?: string | null;
@@ -7654,6 +7655,8 @@ export interface components {
             manualQrRefundReference?: string;
             /** @description Whole lines at paid gross for cash or one VietQR payment. Omit to refund the remaining balance. */
             orderItemIds?: string[];
+            /** @description Owner PIN entered on the requesting manager POS after the refund window */
+            ownerPin?: string;
         };
         Catalog_Update: {
             available?: boolean;
