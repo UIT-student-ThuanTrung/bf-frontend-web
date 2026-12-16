@@ -83,3 +83,24 @@ it("uses the scoped approver list after an authoritative over-cap rejection", as
   });
   expect(screen.queryByLabelText("PIN phê duyệt")).not.toBeInTheDocument();
 });
+
+it("informs the cashier of a temporarily locked reviewer and clears the PIN", async () => {
+  open(async (url, options) => {
+    if (url.endsWith("/discount-approvers")) return response([{ approverId: tenantId, displayName: "Quản lý A" }]);
+    if (url.endsWith("/discount-approval")) {
+      return new Response(JSON.stringify({ message: "Order request rejected", errors: { errorCode: "DISCOUNT_PIN_LOCKED" } }), { status: 429 });
+    }
+    if (options?.method === "POST") {
+      return new Response(JSON.stringify({ message: "Order request rejected", errors: { errorCode: "DISCOUNT_APPROVAL_REQUIRED" } }), { status: 403 });
+    }
+    return response({ available: true });
+  });
+  await fillDiscount();
+  await screen.findByRole("option", { name: "Quản lý A" });
+  fireEvent.change(screen.getByLabelText("Người duyệt"), { target: { value: tenantId } });
+  fireEvent.change(screen.getByLabelText("PIN phê duyệt"), { target: { value: "1234" } });
+  fireEvent.click(screen.getByRole("button", { name: "Xác nhận phê duyệt" }));
+  await screen.findByText(/PIN phê duyệt của người này đang bị khóa tạm thời/);
+  expect(screen.getByLabelText("PIN phê duyệt")).toHaveValue("");
+  expect(screen.getByLabelText("Người duyệt")).toBeEnabled();
+});
