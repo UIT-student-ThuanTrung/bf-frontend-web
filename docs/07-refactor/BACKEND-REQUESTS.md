@@ -49,3 +49,7 @@ Thiết kế SCR-ADM-01/02 v1.1 đã được duyệt. Frontend cần Backend PR
 ## US-22 / US-30 · Giảm giá demo trong POS
 
 Cần hợp đồng Gateway đã công bố cho ba thao tác trong Backend #127: đọc quyền áp dụng theo đơn, áp dụng trong hạn mức, đọc người duyệt có quyền ở quầy gốc. Luồng vượt hạn mức sử dụng thao tác đã công bố `discount-approval` của Backend #126. Giao diện chỉ hiển thị khi máy chủ trả quyền áp dụng và không thay đổi thuế, phí hoặc quyền thu thay.
+
+## US-24 · Chi nhánh, giá và trạng thái món
+
+Catalog cần cung cấp danh sách và thao tác lưu/xóa ghi đè của chi nhánh lấy từ phiên OWNER. POS và Order dùng giá, trạng thái bán hiệu lực của Catalog. Scope ghi trong SCR-ADM-10 v1.2 và UC-05. Phụ thuộc triển khai tại [Backend #134](https://github.com/UIT-student-ThuanTrung/bf-backend-core/pull/134) và snapshot sinh từ runtime tại [Product Docs #72](https://github.com/UIT-student-ThuanTrung/bf-product-docs/pull/72).

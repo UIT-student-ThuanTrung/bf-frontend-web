@@ -1990,7 +1990,11 @@ export interface paths {
          */
         get: operations["Auth_branches"];
         put?: never;
-        post?: never;
+        /**
+         * Create a branch in the current owned tenant
+         * @description When enabled, supports the configured active-branch cap of the current plan. Existing branches remain accessible after a plan downgrade.
+         */
+        post: operations["Auth_createBranch"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2951,6 +2955,58 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{orderId}/refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a full financial refund for a paid Order
+         * @description An OWNER or MANAGER can refund a PAID Order for an open shift. Order records the refund against the original payment methods and enqueues Cashflow outflows. Cashflow delivery is asynchronous. Ingredient balances are unaffected. Send If-Match and Idempotency-Key. Retry with the same headers and reason to recover the original result.
+         */
+        post: operations["Order_refund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products/branch-menu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Catalog_getBranchMenu"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products/{productId}/branch-menu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["Catalog_setBranchMenu"];
+        post?: never;
+        delete: operations["Catalog_resetBranchMenu"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7572,6 +7628,78 @@ export interface components {
             };
             /** Format: date-time */
             timestamp?: string;
+        };
+        Auth_CreateBranchRequest: {
+            branchCode: string;
+            name: string;
+            address?: string;
+            phone?: string;
+        };
+        Auth_ApiResponseBranchContextSummary: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Auth_BranchContextSummary"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Order_RefundOrderRequest: {
+            reason: string;
+        };
+        Catalog_Update: {
+            available?: boolean;
+            priceOverride?: number;
+        };
+        Catalog_ApiResponseItem: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Catalog_Item"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Catalog_Item: {
+            /** Format: uuid */
+            productId?: string;
+            productName?: string;
+            available?: boolean;
+            availabilityOverride?: boolean;
+            priceOverride?: number;
+            variants?: components["schemas"]["Catalog_Variant"][];
+        };
+        Catalog_Variant: {
+            /** Format: uuid */
+            variantId?: string;
+            variantName?: string;
+            basePrice?: number;
+            effectivePrice?: number;
+        };
+        Catalog_ApiResponseMenu: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Catalog_Menu"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Catalog_Menu: {
+            /** Format: uuid */
+            tenantId?: string;
+            /** Format: uuid */
+            branchId?: string;
+            products?: components["schemas"]["Catalog_Item"][];
         };
     };
     responses: never;
@@ -12952,6 +13080,69 @@ export interface operations {
             };
         };
     };
+    Auth_createBranch: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Auth_CreateBranchRequest"];
+            };
+        };
+        responses: {
+            /** @description Branch created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponseBranchContextSummary"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description BRANCH_CODE_ALREADY_EXISTS or BRANCH_PLAN_LIMIT_REACHED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                    "*/*": components["schemas"]["Auth_ApiResponseBranchContextSummary"];
+                };
+            };
+            /** @description Access authority unavailable or admission deadline exceeded */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+        };
+    };
     Auth_switchBranch: {
         parameters: {
             query?: never;
@@ -16048,6 +16239,101 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["Order_ApiResponseListDiscountApprover"];
                 };
+            };
+        };
+    };
+    Order_refund: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Order_RefundOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseResult"];
+                };
+            };
+        };
+    };
+    Catalog_getBranchMenu: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Catalog_ApiResponseMenu"];
+                };
+            };
+        };
+    };
+    Catalog_setBranchMenu: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                productId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Catalog_Update"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Catalog_ApiResponseItem"];
+                };
+            };
+        };
+    };
+    Catalog_resetBranchMenu: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                productId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

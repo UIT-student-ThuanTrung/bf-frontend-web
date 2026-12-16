@@ -9,6 +9,7 @@ import { Dialog } from "@/shared/ui/Dialog";
 import { Input } from "@/shared/ui/Input";
 import { ReadError } from "@/shared/ui/ReadFeedback";
 import { TakeawayDialog } from "./TakeawayDialog";
+import { BranchMenuDialog } from "./BranchMenuDialog";
 import { createBranch } from "@/features/inventory/api/branch-api";
 import { useBranches } from "@/features/inventory/api/use-inventory";
 
@@ -24,6 +25,7 @@ export function BranchManagementPage() {
 function OwnerBranches() {
   const query = useBranches();
   const [policy, setPolicy] = useState(false);
+  const [menu, setMenu] = useState(false);
   const current = query.data?.branches.find(branch => branch.branchId === query.data?.currentBranchId);
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState("");
@@ -41,7 +43,13 @@ function OwnerBranches() {
       {current && <Button type="button" variant="secondary" onClick={() => { setNotice(""); setPolicy(true); }}>
         Cấu hình mang đi · {current.branchCode}
       </Button>}
-      {query.isSuccess && !current && <p>Chọn chi nhánh để cấu hình bán mang đi.</p>}
+      {current && query.data && <Button type="button" variant="secondary" onClick={() => setMenu(true)}>
+        Giá và trạng thái bán · {current.branchCode}
+      </Button>}
+      {menu && current && query.data && <BranchMenuDialog key={current.branchId}
+        name={current.name} scope={{ tenantId: query.data.tenantId, branchId: current.branchId }}
+        onClose={() => setMenu(false)} />}
+      {query.isSuccess && !current && <p>Chọn chi nhánh để cập nhật cấu hình.</p>}
       {policy && current && <TakeawayDialog key={`takeaway-${current.branchId}`} branch={current} onClose={() => setPolicy(false)}
         saved={() => { setPolicy(false); setNotice("Đã lưu cấu hình mang đi cho " + current.name); }} />}
       {query.isSuccess && (
