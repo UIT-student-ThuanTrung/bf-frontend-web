@@ -11,13 +11,21 @@ const order = z.object({
   orderId: refundOrderId, tenantId: refundOrderId, branchId: refundOrderId,
   version: z.number().int().nonnegative(), createdAt: z.string().datetime({ offset: true }),
   status: z.enum(["DRAFT", "PENDING", "PAID", "PARTIALLY_REFUNDED", "REFUNDED", "CANCELLED"]),
+  refundedItemIds: z.array(refundOrderId).nullish().transform(value => value ?? undefined),
+  items: z.array(z.object({
+    orderItemId: refundOrderId, quantity: z.number().int(),
+    quote: z.object({ productName: z.string().nullish().transform(value => value ?? undefined), variantName: z.string().nullish().transform(value => value ?? undefined) }),
+  })).optional(),
+  totals: z.object({ groups: z.array(z.object({ lines: z.array(z.object({
+    orderItemId: refundOrderId, gross: money,
+  })) })) }).optional(),
   paidTotal: money, finalPayable: money, balanceDue: money,
   payments: z.array(z.object({ status: z.string(), paymentMethod: z.string(), amount: money })),
 }) satisfies z.ZodType<components["schemas"]["Order_View"]>;
 
 export type RefundOrder = z.infer<typeof order>;
 export type RefundCommand = {
-  orderId: string; version: number; key: string; reason: string; manualQrRefundReference?: string;
+  orderId: string; version: number; key: string; reason: string; manualQrRefundReference?: string; orderItemIds?: string[];
 };
 export const pendingRefunds = new Map<string, RefundCommand>();
 registerSessionCleanup(() => pendingRefunds.clear());
@@ -59,9 +67,12 @@ export function completedPayments(value: RefundOrder) {
 
 export function refundMethod(value: RefundOrder) {
   const payments = completedPayments(value);
-  if (value.status !== "PAID" || value.balanceDue !== 0 || value.paidTotal <= 0 ||
+  if ((value.status !== "PAID" && value.status !== "PARTIALLY_REFUNDED") || value.balanceDue !== 0 || value.paidTotal <= 0 ||
       value.paidTotal !== value.finalPayable ||
       payments.reduce((sum, payment) => sum + payment.amount, 0) !== value.paidTotal) return null;
+  if (value.status === "PARTIALLY_REFUNDED" && (!value.refundedItemIds?.length ||
+      !value.refundedItemIds.every(id => value.totals?.groups.some(group =>
+        group.lines.some(line => line.orderItemId === id))))) return null;
   if (payments.every(payment => payment.paymentMethod === "CASH")) return "CASH";
   if (payments.filter(payment => payment.paymentMethod === "VIETQR").length === 1 &&
       payments.every(payment => payment.paymentMethod === "VIETQR" || payment.paymentMethod === "CASH")) {
@@ -73,7 +84,7 @@ export function refundMethod(value: RefundOrder) {
 export async function submitRefund(command: RefundCommand, signal: AbortSignal) {
   scope();
   const body: components["schemas"]["Order_RefundOrderRequest"] = {
-    reason: command.reason, manualQrRefundReference: command.manualQrRefundReference,
+    reason: command.reason, orderItemIds: command.orderItemIds, manualQrRefundReference: command.manualQrRefundReference,
   };
   const result = z.object({ order: z.unknown(), operationId: refundOrderId }).parse(
     await apiClient(path(command.orderId) + "/refund", {
@@ -82,7 +93,9 @@ export async function submitRefund(command: RefundCommand, signal: AbortSignal) 
     }),
   );
   const saved = checked(result.order, command.orderId);
-  if (saved.status !== "REFUNDED" || saved.version <= command.version)
+  const partial = saved.status === "PARTIALLY_REFUNDED" && command.orderItemIds?.length &&
+    command.orderItemIds.every(id => saved.refundedItemIds?.includes(id));
+  if ((!partial && saved.status !== "REFUNDED") || saved.version <= command.version)
     throw new Error("Chưa có trạng thái hoàn tiền cuối cùng từ Order.");
   return result.operationId;
 }

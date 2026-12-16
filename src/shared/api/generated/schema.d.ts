@@ -2971,7 +2971,7 @@ export interface paths {
         put?: never;
         /**
          * Record a full financial refund for a paid Order
-         * @description An OWNER or MANAGER can refund a PAID Order for an open shift. Order records the refund against the original payment methods and enqueues Cashflow outflows. Cashflow delivery is asynchronous. Ingredient balances are unaffected. For a single VietQR payment, record the completed manual transfer with manualQrRefundReference. Send If-Match and Idempotency-Key. Retry with the same headers and body to recover the original result.
+         * @description An OWNER or MANAGER can refund a paid order or its remaining balance in an open shift. Order records the refund against the original payment methods and enqueues Cashflow outflows. Cashflow delivery is asynchronous. Ingredient balances are unaffected. For a single VietQR payment, record the completed manual transfer with manualQrRefundReference. Send If-Match and Idempotency-Key. Retry with the same headers and body to recover the original result.
          */
         post: operations["Order_refund"];
         delete?: never;
@@ -6147,6 +6147,7 @@ export interface components {
             finalPayable?: number;
             paidTotal?: number;
             balanceDue?: number;
+            refundedItemIds?: string[];
         };
         Order_Input: {
             name?: string | null;
@@ -7651,6 +7652,8 @@ export interface components {
             reason: string;
             /** @description Completed external refund transfer reference, required for a single VietQR payment */
             manualQrRefundReference?: string;
+            /** @description Whole cash order lines to refund at their paid gross. Omit to refund the remaining balance. */
+            orderItemIds?: string[];
         };
         Catalog_Update: {
             available?: boolean;
