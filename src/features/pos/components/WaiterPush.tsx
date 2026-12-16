@@ -25,8 +25,9 @@ async function revoke(subscription: PushSubscription) {
 async function waitForActivation(registration: ServiceWorkerRegistration) {
   // A client created on /device/login can reach /pos with client-side routing.
   // Wait for this registration, independently of the client's original scope.
-  const worker = registration.active ?? registration.installing ?? registration.waiting;
-  if (!worker) throw new Error("Service worker was not registered");
+  const pendingWorker = registration.active ?? registration.installing ?? registration.waiting;
+  if (!pendingWorker) throw new Error("Service worker was not registered");
+  const worker = pendingWorker;
   if (worker.state === "activated") return;
 
   await new Promise<void>((resolve, reject) => {
