@@ -95,8 +95,9 @@ it("confirms cash and a single QR separately before sending one refund", async (
   expect(screen.queryByRole("button", { name: "Hoàn toàn bộ tiền mặt" })).toBeNull();
 });
 
-it("uses the paid line gross and disables a previously refunded item", async () => {
+it.each(["CASH", "VIETQR"])("uses paid gross and locks returned lines for %s", async paymentMethod => {
   mockInventory(async () => json({ ...paid, status: "PARTIALLY_REFUNDED", refundedItemIds: [otherId],
+    payments: [{ ...paid.payments[0], paymentMethod }],
     items: [otherId, receiptId].map((orderItemId, index) => ({
       orderItemId, quantity: 1, quote: { productName: index ? "Cà phê" : "Trà" },
     })),
@@ -110,6 +111,7 @@ it("uses the paid line gross and disables a previously refunded item", async () 
   fireEvent.click(screen.getByRole("checkbox", { name: /Cà phê/ }));
   fireEvent.click(screen.getByRole("button", { name: "Hoàn món đã chọn" }));
   expect(screen.getByRole("dialog").textContent).toContain("70.000");
+  if (paymentMethod === "VIETQR") screen.getByLabelText("Mã giao dịch hoàn tiền");
 });
 
 it("reports the Cashflow acknowledgement even while another service is pending", async () => {

@@ -118,8 +118,8 @@ function RefundWorkspace() {
         </li>)}
       </ul>}
       {order.status === "PAID" && !method &&
-        <p>Chỉ hỗ trợ hoàn toàn bộ bằng tiền mặt, một giao dịch VietQR hoặc kết hợp hai phương thức này.</p>}
-      {eligible && !retry && method === "CASH" && lines.length > 0 &&
+        <p>Chỉ hỗ trợ hoàn tiền mặt, một giao dịch VietQR hoặc kết hợp hai phương thức này.</p>}
+      {eligible && !retry && !mixed && lines.length > 0 &&
         <fieldset className="grid gap-2" disabled={busy || confirming}>
           <legend>Chọn món cần hoàn hoặc để trống để hoàn toàn bộ số dư</legend>
           {lines.map(line => {
@@ -138,7 +138,7 @@ function RefundWorkspace() {
         </fieldset>}
       {eligible && !retry &&
         <Button type="button" className={touch} disabled={busy} onClick={() => { warn(""); confirm(true); }}>
-          {chosen.length ? "Hoàn món đã chọn" : refunded.length ? "Hoàn số dư tiền mặt"
+          {chosen.length ? "Hoàn món đã chọn" : refunded.length ? (qr ? "Ghi nhận hoàn số dư VietQR" : "Hoàn số dư tiền mặt")
             : mixed ? "Hoàn tiền mặt và VietQR" : qr ? "Ghi nhận hoàn VietQR" : "Hoàn toàn bộ tiền mặt"}
         </Button>}
     </section>}
