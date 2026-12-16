@@ -36,6 +36,7 @@ function RefundWorkspace() {
   const [reason, setReason] = useState("");
   const [reference, setReference] = useState("");
   const [confirming, confirm] = useState(false);
+  const [chosen, choose] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [problem, warn] = useState("");
   const [receipt, setReceipt] = useState("");
@@ -48,7 +49,14 @@ function RefundWorkspace() {
   const mixed = method === "MIXED";
   const qr = retry ? !!retry.manualQrRefundReference : mixed || method === "VIETQR";
   const eligible = !!method && !query.isFetching && !query.isError;
-  const canSubmit = eligible && !!reason.trim() && (!qr || !!reference.trim());
+  const lines = order?.totals?.groups.flatMap(group => group.lines) ?? [];
+  const refunded = order?.refundedItemIds ?? [];
+  const remaining = (order?.paidTotal ?? 0) - lines.reduce((sum, line) =>
+    sum + (refunded.includes(line.orderItemId) ? line.gross : 0), 0);
+  const ids = retry?.orderItemIds ?? chosen;
+  const amount = ids.length ? lines.reduce((sum, line) =>
+    sum + (ids.includes(line.orderItemId) ? line.gross : 0), 0) : remaining;
+  const canSubmit = eligible && amount > 0 && amount <= remaining && !!reason.trim() && (!qr || !!reference.trim());
   const payments = order ? completedPayments(order) : [];
 
   function find(event: FormEvent<HTMLFormElement>) {
@@ -56,7 +64,7 @@ function RefundWorkspace() {
     if (lock.current) return;
     const result = refundOrderId.safeParse(code.trim().toLowerCase());
     if (!result.success) { warn("Nhập mã đơn đầy đủ đã hiển thị trên POS."); return; }
-    warn(""); setReceipt(""); setReason(""); setReference("");
+    choose([]); warn(""); setReceipt(""); setReason(""); setReference("");
     if (selected === result.data) void query.refetch();
     else select(result.data);
   }
@@ -72,7 +80,7 @@ function RefundWorkspace() {
       const id = await submitRefund(command, signal);
       if (signal.aborted) return;
       pendingRefunds.delete(command.orderId);
-      setReceipt(id); confirm(false); setReason(""); setReference("");
+      setReceipt(id); choose([]); confirm(false); setReason(""); setReference("");
       await query.refetch();
     } catch (error) {
       if (signal.aborted) return;
@@ -80,7 +88,7 @@ function RefundWorkspace() {
       if (error instanceof ApiError && [400, 403, 404, 409, 412, 422, 428].includes(error.status)
           && error.code !== "IDEMPOTENCY_IN_PROGRESS") {
         pendingRefunds.delete(command.orderId);
-        confirm(false);
+        choose([]); confirm(false);
         await query.refetch();
       }
     } finally {
@@ -111,9 +119,27 @@ function RefundWorkspace() {
       </ul>}
       {order.status === "PAID" && !method &&
         <p>Chỉ hỗ trợ hoàn toàn bộ bằng tiền mặt, một giao dịch VietQR hoặc kết hợp hai phương thức này.</p>}
+      {eligible && !retry && method === "CASH" && lines.length > 0 &&
+        <fieldset className="grid gap-2" disabled={busy || confirming}>
+          <legend>Chọn món cần hoàn hoặc để trống để hoàn toàn bộ số dư</legend>
+          {lines.map(line => {
+            const item = order.items?.find(entry => entry.orderItemId === line.orderItemId);
+            if (!item || !line.gross) return null;
+            const done = refunded.includes(line.orderItemId);
+            return <label key={line.orderItemId} className="flex min-h-12 items-center gap-2">
+              <input type="checkbox" checked={chosen.includes(line.orderItemId)} disabled={done}
+                onChange={e => choose(e.target.checked ? [...chosen, line.orderItemId]
+                  : chosen.filter(id => id !== line.orderItemId))} />
+              {item.quote.productName || line.orderItemId} {item.quote.variantName} × {item.quantity}
+              {" · "}{formatVnd(line.gross)}{done && " · Đã hoàn"}
+            </label>;
+          })}
+          <p>Còn có thể hoàn {formatVnd(remaining)}</p>
+        </fieldset>}
       {eligible && !retry &&
         <Button type="button" className={touch} disabled={busy} onClick={() => { warn(""); confirm(true); }}>
-          {mixed ? "Hoàn tiền mặt và VietQR" : qr ? "Ghi nhận hoàn VietQR" : "Hoàn toàn bộ tiền mặt"}
+          {chosen.length ? "Hoàn món đã chọn" : refunded.length ? "Hoàn số dư tiền mặt"
+            : mixed ? "Hoàn tiền mặt và VietQR" : qr ? "Ghi nhận hoàn VietQR" : "Hoàn toàn bộ tiền mặt"}
         </Button>}
     </section>}
     {!confirming && problem && <p role="alert" className="mt-4">{problem}</p>}
@@ -140,7 +166,7 @@ function RefundWorkspace() {
     </div>}
     {confirming && order && <Dialog title={mixed ? "Hoàn tiền mặt và VietQR" : qr ? "Ghi nhận hoàn VietQR thủ công" : "Xác nhận hoàn tiền mặt"}
       onClose={() => confirm(false)} busy={busy}>
-      <p className="mb-2 select-text">{formatVnd(order.paidTotal)} · {mixed ? "Tiền mặt và VietQR" : qr ? "VietQR" : "Tiền mặt"}</p>
+      <p className="mb-2 select-text">{formatVnd(amount)} · {mixed ? "Tiền mặt và VietQR" : qr ? "VietQR" : "Tiền mặt"}</p>
       {mixed && payments.map((payment, index) => <p key={index}>
         {payment.paymentMethod === "CASH" ? "Trả tiền mặt" : "Đã chuyển trả qua VietQR"} · {formatVnd(payment.amount)}
       </p>)}
@@ -150,6 +176,7 @@ function RefundWorkspace() {
         if (!canSubmit) return;
         void submit({
           orderId: order.orderId, version: order.version, key: crypto.randomUUID(), reason: reason.trim(),
+          orderItemIds: chosen.length ? chosen : undefined,
           manualQrRefundReference: qr ? reference.trim() : undefined,
         });
       }}>
