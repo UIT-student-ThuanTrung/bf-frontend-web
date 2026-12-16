@@ -7,7 +7,7 @@ import { WaiterPush } from "./WaiterPush";
 afterEach(() => { cleanup(); endSession(); vi.unstubAllGlobals(); });
 
 // MOCK: browser permission and opaque test endpoint. No real push or external delivery.
-function browser(permission: string) {
+function browser(permission: string, installing?: EventTarget & { state: ServiceWorkerState }) {
   startSession(token({ role: "WAITER", branch_id: branchA, sub: otherId }));
   const requestPermission = vi.fn(async () => permission);
   const unsubscribe = vi.fn(async () => true);
@@ -15,10 +15,12 @@ function browser(permission: string) {
   vi.stubGlobal("isSecureContext", true);
   vi.stubGlobal("PushManager", class {});
   vi.stubGlobal("Notification", { requestPermission });
-  const register = vi.fn(async () => ({ active: true, pushManager: { subscribe } }));
+  const register = vi.fn(async () => ({
+    active: installing ? null : { state: "activated" }, installing, pushManager: { subscribe },
+  }));
   const original = window.navigator;
   vi.stubGlobal("navigator", Object.create(original, {
-    serviceWorker: { value: { register } }, onLine: { value: true },
+    serviceWorker: { value: { register, ready: new Promise(() => {}) } }, onLine: { value: true },
   }));
   const updates: unknown[] = [];
   mockInventory(async (url, opts) => {
@@ -30,7 +32,7 @@ function browser(permission: string) {
     return json({ enabled: true, applicationServerKey: btoa("fixture") });
   });
   inventoryView(<WaiterPush watches={[{ itemId: ingredientId, tableId: branchA }]} />);
-  return { requestPermission, updates, register, unsubscribe };
+  return { requestPermission, updates, register, subscribe, unsubscribe };
 }
 
 it("only subscribes on explicit opt-in and drops the lease on session change", async () => {
@@ -51,4 +53,15 @@ it("keeps notifications off when permission is denied", async () => {
   await screen.findByRole("alert");
   expect(register).not.toHaveBeenCalled();
   expect(updates).toHaveLength(0);
+});
+
+it("subscribes after the registered worker activates during SPA navigation", async () => {
+  const worker = Object.assign(new EventTarget(), { state: "installing" as ServiceWorkerState });
+  const { register, subscribe, updates } = browser("granted", worker);
+  fireEvent.click(await screen.findByText("Bật thông báo nền"));
+  await waitFor(() => expect(register).toHaveBeenCalledOnce());
+  expect(subscribe).not.toHaveBeenCalled();
+  worker.state = "activated";
+  worker.dispatchEvent(new Event("statechange"));
+  await waitFor(() => expect(updates).toHaveLength(1));
 });
