@@ -31,12 +31,11 @@ export function InventoryCatalogue() {
     </form>
     {lookup && <p>Tra cứu nhanh chỉ trả tối đa 20 nguyên liệu đang hoạt động. Thu hẹp từ khóa nếu cần; dùng danh mục để xem nguyên liệu đã ẩn và phân trang.</p>}
     {query.isPending ? <p role="status">Đang tải nguyên liệu…</p> : query.isError ? <ReadError error={query.error} busy={query.isFetching} retry={() => void query.refetch()} /> : <>
-      {!query.data.content.length ? <p role="status">{lookup && !q ? "Nhập tên, mã hoặc mã vạch để tra cứu." : q || active ? "Không có nguyên liệu khớp bộ lọc. Hãy xóa bộ lọc hoặc đổi từ khóa." : "Chưa có nguyên liệu trong danh mục."}</p> : <table className="inventory-summary" aria-label="Danh sách nguyên liệu"><thead><tr><th>Tên / Mã</th><th>Đơn vị gốc</th><th>Tồn tối thiểu</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{query.data.content.map(item => <tr key={item.ingredientId}>
-        <td data-label="Tên / Mã"><strong>{item.name}</strong><br /><code>{item.ingredientCode}</code>{item.kind !== "RAW" && <p>Bán thành phẩm · chỉ xem</p>}</td>
+      {!query.data.content.length ? <p role="status">{lookup && !q ? "Nhập tên, mã hoặc mã vạch để tra cứu." : q || active ? "Không có nguyên liệu khớp bộ lọc. Hãy xóa bộ lọc hoặc đổi từ khóa." : "Chưa có nguyên liệu trong danh mục."}</p> : <div className="inventory-card-shell"><table className="inventory-summary" aria-label="Danh sách nguyên liệu"><thead><tr><th>Tên / Mã</th><th>Đơn vị gốc</th><th>Tồn tối thiểu</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{query.data.content.map(item => <tr key={item.ingredientId}>
+        <td data-label="Tên / Mã"><strong>{item.name}</strong><div style={{ marginTop: 4, display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}><code className="inventory-code-chip">{item.ingredientCode}</code>{item.kind !== "RAW" && <span className="inventory-pill is-info">Bán thành phẩm · chỉ xem</span>}</div></td>
         <td data-label="Đơn vị gốc">{item.baseUnit}</td><td data-label="Tồn tối thiểu" className="inventory-number">{formatQuantity(item.minStock)}</td>
-        <td data-label="Trạng thái">{item.isActive ? "Đang hiện" : "Đã ẩn · giữ lịch sử"}</td><td data-label="Thao tác"><button onClick={() => setDetailId(item.ingredientId)}>Chi tiết {item.ingredientCode}</button></td>
-      </tr>)}</tbody></table>}
-      {!lookup && <InventoryPagination data={query.data} busy={query.isFetching || context.busy} change={setPage} />}
+        <td data-label="Trạng thái"><span className={item.isActive ? "inventory-pill is-active" : "inventory-pill is-inactive"}>{item.isActive ? "Đang hiện" : "Đã ẩn · giữ lịch sử"}</span></td><td data-label="Thao tác"><button onClick={() => setDetailId(item.ingredientId)}>Chi tiết {item.ingredientCode}</button></td>
+      </tr>)}</tbody></table>{!lookup && <InventoryPagination data={query.data} busy={query.isFetching || context.busy} change={setPage} />}</div>}
     </>}
     {creating && <Dialog title="Thêm nguyên liệu RAW" onClose={() => setCreating(false)} busy={context.busy}><IngredientForm done={done} /></Dialog>}
     {detailId && <IngredientDetail id={detailId} close={() => setDetailId("")} done={done} opening={item => { setDetailId(""); setOpening(item); }} />}

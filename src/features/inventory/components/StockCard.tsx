@@ -22,9 +22,22 @@ export function StockCard({ id, close }: { id: string; close: () => void }) {
   const history = useMovements(filters, page, size, context.ready);
   const timezone = context.branch?.timezone;
   return <section aria-label="Thẻ kho" className="inventory-stock-card">
-    <div className="inventory-title"><h2>Thẻ kho</h2><button disabled={context.busy} onClick={close}>Đóng thẻ kho</button></div>
-    <p>Chi nhánh: <strong>{context.branch?.name}</strong> · {timezone}</p>
-    {current.isPending ? <p role="status">Đang tải tồn hiện tại…</p> : current.isError ? <ReadError error={current.error} busy={current.isFetching} retry={() => void current.refetch()} /> : <p><strong>{current.data.name} ({current.data.ingredientCode})</strong> · Hiện tại: <span className="inventory-number">{formatQuantity(current.data.quantity)} {current.data.baseUnit}</span> · Giá trị: {current.data.stockValue === null ? "Đang đối soát giá vốn" : formatVnd(current.data.stockValue)}</p>}
+    <div className="inventory-title">
+      <div><h2>Thẻ kho</h2><p className="inventory-meta">Chi nhánh: <strong>{context.branch?.name}</strong> · {timezone}</p></div>
+      <div className="cp4-actions" style={{ margin: 0 }}>
+        <button disabled={context.busy || !context.ready || !context.online || !!validation} onClick={() => void action.run(async signal => {
+          setNotice(""); setLimit(false);
+          try { const file = await exportMovements(filters, signal); saveWorkbook(file); setNotice(`Đã chuẩn bị tệp ${file.filename} theo toàn bộ bộ lọc đã áp dụng.`); }
+          catch (error) { setLimit(error instanceof ApiError && error.status === 400); throw error; }
+        })}>{action.busy ? "Đang xuất thẻ kho…" : "Thẻ kho Excel"}</button>
+        <button disabled={context.busy} onClick={close}>Đóng thẻ kho</button>
+      </div>
+    </div>
+    {current.isPending ? <p role="status">Đang tải tồn hiện tại…</p> : current.isError ? <ReadError error={current.error} busy={current.isFetching} retry={() => void current.refetch()} /> : <div className="inventory-stock-summary-strip">
+      <div><span className="label">Nguyên liệu</span><strong>{current.data.name} ({current.data.ingredientCode})</strong></div>
+      <div><span className="label">Tồn hiện tại</span><span className="inventory-number">{formatQuantity(current.data.quantity)} {current.data.baseUnit}</span></div>
+      <div><span className="label">Giá trị tồn</span><span className="inventory-number">{current.data.stockValue === null ? "Đang đối soát giá vốn" : formatVnd(current.data.stockValue)}</span></div>
+    </div>}
     <form className="inventory-filters" aria-label="Lọc thẻ kho" onSubmit={event => {
       event.preventDefault();
       try { if (!timezone) throw new ApiError("Chưa xác thực múi giờ chi nhánh.", 400); const range = movementRange(from, to, timezone); setFilters({ ingredientId: id, reason: reason || undefined, ...range }); setPage(0); setValidation(""); }
@@ -38,16 +51,15 @@ export function StockCard({ id, close }: { id: string; close: () => void }) {
     </form>
     {validation && <p role="alert" className="cp4-error">{validation}</p>}
     <p className="inventory-meta">Bộ lọc đã áp dụng: {filters.reason || "mọi loại"} · {filters.from && timezone ? branchDate(filters.from, timezone) : "không giới hạn từ"} → {filters.to && timezone ? branchDate(filters.to, timezone) : "không giới hạn đến"}. Khoảng thời gian gồm đầu, không gồm cuối; không tính lại tồn sau khi lọc.</p>
-    <button disabled={context.busy || !context.ready || !context.online || !!validation} onClick={() => void action.run(async signal => {
-      setNotice(""); setLimit(false);
-      try { const file = await exportMovements(filters, signal); saveWorkbook(file); setNotice(`Đã chuẩn bị tệp ${file.filename} theo toàn bộ bộ lọc đã áp dụng.`); }
-      catch (error) { setLimit(error instanceof ApiError && error.status === 400); throw error; }
-    })}>{action.busy ? "Đang xuất thẻ kho…" : "Thẻ kho Excel"}</button>
     {notice && <p role="status" className="cp4-success">{notice}</p>}{action.message && <p role="alert" className="cp4-error">{action.message}</p>}{limit && <p>Hãy thu hẹp bộ lọc nếu vượt giới hạn. Không tải bản xuất bị cắt ngầm.</p>}
     {history.isPending ? <p role="status">Đang tải phát sinh kho…</p> : history.isError ? <ReadError error={history.error} busy={history.isFetching} retry={() => void history.refetch()} /> : <>
-      {!history.data.content.length ? <p role="status">Chưa có phát sinh kho phù hợp bộ lọc.</p> : <div className="inventory-history-scroll" role="region" tabIndex={0} aria-label="Lịch sử thẻ kho có thể cuộn ngang"><table><thead><tr><th>Mã phát sinh</th><th>Thời gian</th><th>Thay đổi</th><th>Tồn sau</th><th>Loại</th><th>Chứng từ</th><th>Người tạo</th><th>Giá gốc</th><th>Giá hiệu lực</th><th>Điều chỉnh giá trị</th></tr></thead><tbody>{history.data.content.map(row => <tr key={row.movementId}>
-        <td>{row.movementId}</td><td>{timezone ? branchDate(row.createdAt, timezone) : "Chưa xác thực múi giờ"}</td><td className="inventory-number">{formatQuantity(row.qtyChange)}</td><td className="inventory-number">{formatQuantity(row.balanceAfter)}</td><td>{row.reason}</td><td>{row.refType ?? "—"}<br />{row.refId ?? "—"}</td><td>{row.createdBy ?? "—"}</td><td>{formatCost(row.costAtMoment)}</td><td>{formatCost(row.effectiveCostAtMoment)}</td><td>{formatCost(row.valuationAdjustment)}</td>
-      </tr>)}</tbody></table></div>}
+      {!history.data.content.length ? <p role="status">Chưa có phát sinh kho phù hợp bộ lọc.</p> : <div className="inventory-history-scroll" role="region" tabIndex={0} aria-label="Lịch sử thẻ kho có thể cuộn ngang"><table><thead><tr><th>Mã phát sinh</th><th>Thời gian</th><th>Thay đổi</th><th>Tồn sau</th><th>Loại</th><th>Chứng từ</th><th>Người tạo</th><th>Giá gốc</th><th>Giá hiệu lực</th><th>Điều chỉnh giá trị</th></tr></thead><tbody>{history.data.content.map(row => {
+        const delta = Number(row.qtyChange);
+        const deltaClass = delta > 0 ? "inventory-pill is-active" : delta < 0 ? "inventory-pill is-danger" : "inventory-pill is-inactive";
+        return <tr key={row.movementId}>
+          <td><code className="inventory-code-chip">{row.movementId}</code></td><td>{timezone ? branchDate(row.createdAt, timezone) : "Chưa xác thực múi giờ"}</td><td className="inventory-number"><span className={deltaClass}>{delta > 0 ? "+" : ""}{formatQuantity(row.qtyChange)}</span></td><td className="inventory-number">{formatQuantity(row.balanceAfter)}</td><td><span className="inventory-pill is-info">{REASONS[row.reason as keyof typeof REASONS] ?? row.reason}</span></td><td>{row.refType ?? "—"}<br />{row.refId ?? "—"}</td><td>{row.createdBy ?? "—"}</td><td>{formatCost(row.costAtMoment)}</td><td>{formatCost(row.effectiveCostAtMoment)}</td><td>{formatCost(row.valuationAdjustment)}</td>
+        </tr>;
+      })}</tbody></table></div>}
       <InventoryPagination data={history.data} busy={history.isFetching || context.busy} change={setPage} />
     </>}
   </section>;

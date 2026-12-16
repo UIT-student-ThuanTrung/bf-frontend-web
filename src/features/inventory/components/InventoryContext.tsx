@@ -62,14 +62,22 @@ function BranchHeader({ compact }: { compact: boolean }) {
   }}><label>Chi nhánh làm việc<select value={choice} disabled={context.busy || !context.online} onChange={event => setSelected(event.target.value)}><option value="">Chọn chi nhánh</option>{choices.map(branch => <option key={branch.branchId} value={branch.branchId}>{branch.name} ({branch.branchCode})</option>)}</select></label><button className="primary" disabled={context.busy || !context.online || !choice || choice === context.branch?.branchId}>{action.busy ? "Đang chuyển chi nhánh…" : "Sử dụng chi nhánh"}</button></form>;
   const help = <p className="inventory-meta">Danh mục dùng chung toàn gian hàng. Tồn kho, thẻ kho và tồn đầu kỳ thuộc chi nhánh được xác thực ở trên.</p>;
   return <section className={compact ? "inventory-context inventory-context-compact" : "inventory-context"} aria-label="Phạm vi gian hàng và chi nhánh">
-    <div><strong>{name}</strong>{!compact && <p className="inventory-meta">Gian hàng: {scope.tenantId}</p>}<p>Chi nhánh: <strong>{context.branch ? `${context.branch.name} (${context.branch.branchCode})` : "Chưa xác định"}</strong>{context.branch && !compact && <span> · {context.branch.timezone}</span>}</p></div>
+    <div className="inventory-context-bar">
+      <div className="inventory-context-info">
+        <span className="inventory-context-store" title={scope.tenantId}>{name}</span>
+        <span className="inventory-context-branch">
+          Chi nhánh: <strong>{context.branch ? `${context.branch.name} (${context.branch.branchCode})` : "Chưa xác định"}</strong>
+          {context.branch && !compact && <span> · {context.branch.timezone}</span>}
+        </span>
+      </div>
+      {!query.isPending && !query.isError && !compact && owner && query.data.canSwitch ? selector : null}
+    </div>
     {query.isPending ? <p role="status">Đang xác thực chi nhánh…</p> : query.isError ? <ReadError error={query.error} busy={query.isFetching || context.busy} retry={() => void query.refetch()} /> : <>
       {!query.data.branches.length && <p role="status">{owner ? "Chưa có chi nhánh hoạt động đủ điều kiện." : "Chưa có chi nhánh được phân công đang hoạt động."} Danh mục dùng chung toàn gian hàng vẫn có thể sử dụng theo quyền.</p>}
-      {compact ? <details><summary>{owner && query.data.canSwitch ? "Đổi chi nhánh" : "Thông tin phạm vi"}</summary><p className="inventory-meta">Gian hàng: {scope.tenantId} · {context.branch?.timezone}</p>{help}{owner && query.data.canSwitch && selector}</details> : owner && query.data.canSwitch ? selector : null}
-      {!owner && <p className={compact ? "inventory-meta" : undefined}>Nhân viên chỉ làm việc tại chi nhánh được phân công.</p>}
+      {compact ? <details><summary>{owner && query.data.canSwitch ? "Đổi chi nhánh" : "Thông tin phạm vi"}</summary><p className="inventory-meta">Gian hàng: {scope.tenantId} · {context.branch?.timezone}</p>{help}{owner && query.data.canSwitch && selector}</details> : null}
+      {!owner && <p className="inventory-meta">Nhân viên chỉ làm việc tại chi nhánh được phân công.</p>}
     </>}
     {action.message && <p role="alert" className="cp4-error">{action.message}</p>}
-    {!compact && help}
   </section>;
 }
 export function MissingBranch() { return <p role="status" className="inventory-warning">Chưa có chi nhánh hợp lệ để xem tồn kho hoặc xác nhận tồn đầu kỳ. Hãy xác thực chi nhánh ở phía trên.</p>; }
