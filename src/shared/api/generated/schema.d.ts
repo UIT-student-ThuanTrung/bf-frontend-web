@@ -2796,6 +2796,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders/{orderId}/discount-approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Order_approveDiscounts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/owner-mfa/verify": {
         parameters: {
             query?: never;
@@ -7382,6 +7398,12 @@ export interface components {
             };
             /** Format: date-time */
             timestamp?: string;
+        };
+        Order_ApprovedDiscountInput: {
+            discount: components["schemas"]["Order_ApplyDiscountInput"];
+            /** Format: uuid */
+            approverId: string;
+            pin: string;
         };
         Auth_Verify: {
             challengeToken: string;
@@ -15637,6 +15659,35 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Order_ApiResponseCancellationPage"];
+                };
+            };
+        };
+    };
+    Order_approveDiscounts: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Order_ApprovedDiscountInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseResult"];
                 };
             };
         };
