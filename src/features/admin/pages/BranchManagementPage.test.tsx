@@ -155,3 +155,64 @@ it("never edits a different branch response", async () => {
   expect(screen.queryByText("Lưu cấu hình")).toBeNull();
   expect(writes).toHaveLength(0);
 });
+
+describe("Branch menu overrides", () => {
+  const main = { branchId: branchA, branchCode: "MAIN", name: "Chi nhánh chính", timezone: "Asia/Ho_Chi_Minh" };
+  const shared = {
+    productId: otherId, productName: "Cà phê", available: true,
+    availabilityOverride: null, priceOverride: null,
+    variants: [{ variantId: branchB, variantName: "Vừa", basePrice: 25000, effectivePrice: 25000 }],
+  };
+
+  function setup(branchId = branchA) {
+    let product: Omit<typeof shared, "availabilityOverride" | "priceOverride"> & {
+      availabilityOverride: boolean | null; priceOverride: number | null;
+    } = shared;
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/auth/branches")) return json({ tenantId, currentBranchId: branchA, canSwitch: true, branches: [main] });
+      if (url.endsWith("/products/branch-menu")) return json({ tenantId, branchId, products: [product] });
+      if (!url.endsWith("/products/" + otherId + "/branch-menu")) return failure("Sai đường dẫn", 404);
+      expect(new Headers(init?.headers).has("X-Branch-Id")).toBe(false);
+      if (init?.method === "DELETE") {
+        product = shared;
+        return new Response(null, { status: 204 });
+      }
+      expect(init?.method).toBe("PUT");
+      expect(JSON.parse(String(init?.body))).toEqual({ priceOverride: 32000, available: false });
+      product = { ...shared, available: false, availabilityOverride: false, priceOverride: 32000,
+        variants: [{ ...shared.variants[0], effectivePrice: 32000 }] };
+      return json(product);
+    });
+    vi.stubGlobal("fetch", fetcher);
+    renderPage("OWNER");
+    return fetcher;
+  }
+
+  async function open() {
+    fireEvent.click(await screen.findByRole("button", { name: "Giá và trạng thái bán · MAIN" }));
+  }
+
+  it("loads the branch menu on demand and applies and clears scoped overrides", async () => {
+    const fetcher = setup();
+    await open();
+    await screen.findByRole("option", { name: "Cà phê" });
+    change("Chọn món", otherId);
+    change("Giá ghi đè (₫)", "32000");
+    change("Trạng thái bán tại chi nhánh", "pause");
+    fireEvent.click(screen.getByRole("button", { name: "Lưu cấu hình món" }));
+    expect(await screen.findByText("Đã lưu cấu hình món tại chi nhánh.")).toBeInTheDocument();
+    expect(screen.getByText(/Trạng thái hiện tại.*Đang ngưng bán/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Xóa ghi đè" }));
+    expect(await screen.findByText("Đã dùng lại cấu hình mặc định.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Giá ghi đè (₫)")).toHaveValue("");
+    expect(fetcher.mock.calls.filter(([, init]) => ["PUT", "DELETE"].includes(init?.method ?? ""))).toHaveLength(2);
+  });
+
+  it("rejects a menu returned for a different branch", async () => {
+    const fetcher = setup(branchB);
+    await open();
+    expect(await screen.findByText(/Kết quả thực đơn không khớp chi nhánh/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Chọn món")).not.toBeInTheDocument();
+    expect(fetcher.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
+  });
+});
