@@ -18,9 +18,11 @@ export type OwnerMfaChallenge = z.infer<typeof loginChallenge>;
 export type OwnerMfaEnrollment = z.infer<typeof enrollment>;
 
 export async function loginOwnerWithMfa(body: OwnerLoginRequest, signal: AbortSignal) {
-  return z.union([ownerLoginSchema, loginChallenge]).parse(
-    await apiClient(base + "/login", { method: "POST", body, signal, skipAuth: true }),
-  );
+  const response = await apiClient(base + "/login", { method: "POST", body, signal, skipAuth: true });
+  if (response && typeof response === "object" && "status" in response) {
+    return loginChallenge.parse(response);
+  }
+  return ownerLoginSchema.parse(response);
 }
 
 export async function verifyOwnerMfa(challengeToken: string, code: string, signal: AbortSignal) {

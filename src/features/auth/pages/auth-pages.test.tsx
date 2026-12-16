@@ -89,6 +89,14 @@ describe("OWNER P2 TOTP", () => {
     expect(localStorage.length + sessionStorage.length).toBe(0);
   });
 
+  it("never treats a challenge response as an authenticated session", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => response({ ...ownerResult(), ...challenge() })));
+    view(<OwnerLoginPage />);
+    ownerForm();
+    expect(await screen.findByLabelText("Mã xác thực")).toBeInTheDocument();
+    expect(getSessionSnapshot()).toBeNull();
+  });
+
   it("allows retry or cancel after a verification failure without creating a session", async () => {
     const fetch = vi.fn(async (url: string) => url.endsWith("/login") ? response(challenge()) : response(null, 401));
     vi.stubGlobal("fetch", fetch);
