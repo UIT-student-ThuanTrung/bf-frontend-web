@@ -31,6 +31,23 @@ it("ignores unrequested fields, shows missing devices and keeps only filtered CS
   expect(activityCsv(page.entries)).toContain("Xuất hủy");
 });
 
+it("displays verified approval device and requester and excludes sensitive fields from CSV", async () => {
+  login();
+  const approval = { ...row, eventKey: "REFUND_APPROVAL-" + otherId, action: "REFUND_APPROVAL",
+    deviceId: branchA, requesterId: receiptId, fingerprint: "sensitive" };
+  const requests = mockInventory(async url => json(url.includes("/orders/owner-activity")
+    ? { ...response, entries: [approval] } : response));
+  inventoryView(<ActivityPage />);
+  fireEvent.click(screen.getByText("Hoàn tiền và phê duyệt"));
+  fireEvent.click(await screen.findByText(/Duyệt hoàn tiền · Nhân viên/));
+  screen.getByText("Thiết bị · " + branchA);
+  screen.getByText("Người yêu cầu · " + receiptId);
+  const page = await activity({ pos: true, action: "REFUND_APPROVAL" }, 0, new AbortController().signal);
+  expect(requests.mock.calls.some(([url]) => url.includes("action=REFUND_APPROVAL"))).toBe(true);
+  expect(activityCsv(page.entries)).toContain(branchA);
+  expect(activityCsv(page.entries)).not.toMatch(/sensitive|private text/);
+});
+
 it.each(["MANAGER", "STOREKEEPER", "CASHIER"])("blocks %s before reading", async role => {
   login(role);
   const requests = mockInventory();
@@ -54,7 +71,8 @@ it("discloses incomplete audit coverage when switching sources", () => {
   login();
   mockInventory(async () => json(response));
   inventoryView(<ActivityPage />);
-  const notice = "Sửa giá, hoàn tiền và đổi quyền chưa có trong nhật ký này.";
+  expect(screen.getByRole("button", { name: "Hoàn tiền và phê duyệt" })).toBeVisible();
+  const notice = "Sửa giá và đổi quyền chưa có trong nhật ký này.";
   expect(screen.getByText(notice)).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Hủy món" }));
   expect(screen.getByText(notice)).toBeVisible();
