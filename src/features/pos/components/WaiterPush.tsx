@@ -22,6 +22,31 @@ async function revoke(subscription: PushSubscription) {
   await Promise.allSettled([sync(subscription, []), subscription.unsubscribe()]);
 }
 
+async function waitForActivation(registration: ServiceWorkerRegistration) {
+  // A client created on /device/login can reach /pos with client-side routing.
+  // Wait for this registration, independently of the client's original scope.
+  const pendingWorker = registration.active ?? registration.installing ?? registration.waiting;
+  if (!pendingWorker) throw new Error("Service worker was not registered");
+  const worker = pendingWorker;
+  if (worker.state === "activated") return;
+
+  await new Promise<void>((resolve, reject) => {
+    const timer = window.setTimeout(() => finish(new Error("Service worker did not activate")), 10000);
+    function finish(error?: Error) {
+      window.clearTimeout(timer);
+      worker.removeEventListener("statechange", check);
+      if (error) reject(error);
+      else resolve();
+    }
+    function check() {
+      if (worker.state === "activated") finish();
+      else if (worker.state === "redundant") finish(new Error("Service worker is redundant"));
+    }
+    worker.addEventListener("statechange", check);
+    check();
+  });
+}
+
 export function WaiterPush({ watches }: { watches: Watch[] }) {
   const epoch = getSessionEpoch();
   const config = useQuery({
@@ -80,7 +105,7 @@ export function WaiterPush({ watches }: { watches: Watch[] }) {
         return;
       }
       const registration = await navigator.serviceWorker.register("/waiter-push.js", { scope: "/pos/" });
-      if (!registration.active) await navigator.serviceWorker.ready;
+      await waitForActivation(registration);
       if (!alive.current || epoch !== getSessionEpoch()) return;
       const key = config.data.applicationServerKey.replaceAll("-", "+").replaceAll("_", "/");
       const next = await registration.pushManager.subscribe({
