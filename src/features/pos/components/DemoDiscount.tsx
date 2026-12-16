@@ -100,6 +100,10 @@ export function DemoDiscount({ order, disabled, lock, refresh }: {
             requestApproval(null);
             refresh();
           }
+          if (id && error.status === 429 && (error.code === "DISCOUNT_PIN_LOCKED" || error.fieldErrors?.errorCode?.includes("DISCOUNT_PIN_LOCKED"))) {
+            notify("PIN phê duyệt của người này đang bị khóa tạm thời. Thử lại sau hoặc chọn người duyệt khác.");
+            return;
+          }
           notify(errorMessage(error));
         } else {
           notify("Chưa rõ kết quả giảm giá. Gửi lại đúng yêu cầu trước khi thay đổi đơn.");
