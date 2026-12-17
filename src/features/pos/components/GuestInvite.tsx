@@ -63,7 +63,7 @@ export function GuestInvite({ tables }: { tables: PosTable[] }) {
       <div className="sale-ticket">
         {message && <p role="alert">{message}</p>}
         {!visit && <><p>Chọn bàn trống. Giữ màn hình sơ đồ bàn mở để nhận đơn.</p>
-          {tables.filter(t => t.status === "AVAILABLE").map(t => <button key={t.id} disabled={busy} onClick={() => {
+          {tables.filter(t => t.status === "AVAILABLE" && !t.locked && !t.orderId).map(t => <button key={t.id} disabled={busy} onClick={() => {
             load(true); warn("");
             void invite(t.id).then(set).catch(() => warn("Kiểm tra bàn, ca và thực đơn trước khi cấp mã.")).finally(() => load(false));
           }}>{t.area} · {t.name}</button>)}</>}
