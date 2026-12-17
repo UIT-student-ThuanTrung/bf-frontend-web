@@ -156,3 +156,19 @@ it.each([
   })).toBe(true));
   expect(await screen.findByText(/01\/10\/2026 16:00:00/)).toBeInTheDocument();
 });
+
+it("keeps owner identity history scoped and excludes unsolicited secrets", async () => {
+  login();
+  const change = { ...row, eventKey: "R-22", action: "ROLE_CHANGE", beforeValue: "MANAGER/EDIT_MENU/true",
+    afterValue: "MANAGER/EDIT_MENU/false", pinHash: "sensitive" };
+  mockInventory(async url => json(url.includes("/auth/owner-activity")
+    ? { ...response, entries: [change] } : response));
+  inventoryView(<ActivityPage />);
+  fireEvent.click(screen.getByText("Tài khoản và thiết bị"));
+  fireEvent.click(await screen.findByText(/Đổi quyền · Nhân viên/));
+  const result = await activity({ auth: true }, 0, new AbortController().signal);
+  expect(activityCsv(result.entries)).toContain("MANAGER/EDIT_MENU/false");
+  expect(activityCsv(result.entries)).not.toContain("sensitive");
+  await expect(activity({ auth: true, actor: branchB }, 0, new AbortController().signal))
+    .rejects.toThrow("Sai phạm vi");
+});

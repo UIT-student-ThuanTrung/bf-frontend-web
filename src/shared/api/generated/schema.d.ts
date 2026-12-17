@@ -3190,6 +3190,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/owner-activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Owner activity for the authenticated tenant and branch, last 12 months */
+        get: operations["Auth_ownerAuthActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -8186,6 +8203,45 @@ export interface components {
             code?: number;
             message?: string;
             data?: components["schemas"]["Order_Fact"][];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Auth_OwnerActivityEntry: {
+            eventKey?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+            /** Format: uuid */
+            actorId?: string;
+            /** @enum {string} */
+            action?: "STAFF_CREATE" | "STAFF_BRANCH" | "STAFF_UNLOCK" | "ROLE_CHANGE" | "DEVICE_REGISTER" | "DEVICE_BIND" | "DEVICE_REVOKE";
+            /** Format: uuid */
+            resourceId?: string;
+            /** Format: uuid */
+            deviceId?: string;
+            beforeValue?: string;
+            afterValue?: string;
+        };
+        Auth_OwnerActivityPage: {
+            /** Format: uuid */
+            tenantId?: string;
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: date-time */
+            fromInclusive?: string;
+            /** Format: date-time */
+            toExclusive?: string;
+            entries?: components["schemas"]["Auth_OwnerActivityEntry"][];
+            hasMore?: boolean;
+        };
+        Auth_ApiResponseOwnerActivityPage: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Auth_OwnerActivityPage"];
             errors?: {
                 [key: string]: string;
             };
@@ -17193,6 +17249,68 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Order_ApiResponseResult"];
+                };
+            };
+        };
+    };
+    Auth_ownerAuthActivity: {
+        parameters: {
+            query?: {
+                actor?: string;
+                action?: "STAFF_CREATE" | "STAFF_BRANCH" | "STAFF_UNLOCK" | "ROLE_CHANGE" | "DEVICE_REGISTER" | "DEVICE_BIND" | "DEVICE_REVOKE";
+                from?: string;
+                to?: string;
+                page?: number;
+            };
+            header: {
+                Authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponseOwnerActivityPage"];
+                };
+            };
+            /** @description Invalid activity filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Access credential, scope or status rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access authority unavailable or admission deadline exceeded */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
                 };
             };
         };

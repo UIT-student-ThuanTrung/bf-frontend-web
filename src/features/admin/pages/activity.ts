@@ -13,7 +13,12 @@ export const posActions = {
   REFUND: "Hoàn tiền", REFUND_APPROVAL: "Duyệt hoàn tiền", DISCOUNT_APPROVAL: "Duyệt giảm giá",
   ITEM_APPROVAL: "Duyệt thay đổi món",
 };
-export const actionLabels = { ...actions, ...posActions };
+export const authActions = {
+  STAFF_CREATE: "Tạo nhân viên", STAFF_BRANCH: "Chuyển chi nhánh", STAFF_UNLOCK: "Mở khóa đăng nhập",
+  ROLE_CHANGE: "Đổi quyền", DEVICE_REGISTER: "Đăng ký thiết bị", DEVICE_BIND: "Gắn thiết bị",
+  DEVICE_REVOKE: "Thu hồi thiết bị",
+};
+export const actionLabels = { ...actions, ...posActions, ...authActions };
 const id = z.string().uuid();
 const instant = z.string().datetime({ offset: true });
 const optional = z.string().regex(/^(?:OPEN|SUBMITTED|APPROVED|CANCELLED|UNCOUNTED|-?\d+(?:\.\d+)?)$/)
@@ -34,8 +39,15 @@ const posEntry = z.object({
   amount: z.number().int().positive().safe().nullish().transform(v => v ?? undefined),
 }) satisfies z.ZodType<Schema["Order_PosActivityEntry"]>;
 const posResult = result.extend({ entries: posEntry.array().max(50) });
-export type Filters = { pos?: boolean; actor?: string; action?: string; from?: string; to?: string };
-type Activity = (z.infer<typeof entry> | z.infer<typeof posEntry>) & {
+const value = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_/-]{0,100}$/).nullish().transform(v => v ?? undefined);
+const authEntry = entry.extend({
+  eventKey: z.string().regex(/^(?:[DR]-[0-9]+|S-[a-f0-9-]{36})$/),
+  action: z.enum(["STAFF_CREATE","STAFF_BRANCH","STAFF_UNLOCK","ROLE_CHANGE","DEVICE_REGISTER","DEVICE_BIND","DEVICE_REVOKE"]),
+  deviceId: id.nullish().transform(v => v ?? undefined), beforeValue: value, afterValue: value,
+}) satisfies z.ZodType<Schema["Auth_OwnerActivityEntry"]>;
+const authResult = result.extend({ entries: authEntry.array().max(50) }) satisfies z.ZodType<Schema["Auth_OwnerActivityPage"]>;
+export type Filters = { auth?: boolean; pos?: boolean; actor?: string; action?: string; from?: string; to?: string };
+type Activity = (z.infer<typeof authEntry> | z.infer<typeof entry> | z.infer<typeof posEntry>) & {
   deviceId?: string; requesterId?: string; amount?: number; beforeValue?: string; afterValue?: string;
 };
 export const unavailable = "Chưa có dữ liệu";
@@ -47,9 +59,9 @@ export function display(value?: string) {
 export async function activity(filters: Filters, page: number, signal: AbortSignal) {
   const claims = getSessionSnapshot()?.claims;
   if (claims?.role !== "OWNER" || !claims.branchId) throw new ApiError("Yêu cầu chủ gian hàng và chi nhánh.", 403);
-  const { pos, ...params } = filters;
-  const path = pos ? "/api/v1/orders/owner-activity" : "/api/v1/inventory/owner-activity";
-  const data = (pos ? posResult : result).parse(await apiClient(path, { params: { ...params, page }, signal }));
+  const { auth, pos, ...params } = filters;
+  const path = auth ? "/api/v1/auth/owner-activity" : pos ? "/api/v1/orders/owner-activity" : "/api/v1/inventory/owner-activity";
+  const data = (auth ? authResult : pos ? posResult : result).parse(await apiClient(path, { params: { ...params, page }, signal }));
   if (data.tenantId !== claims.tenantId || data.branchId !== claims.branchId || data.entries.some(e =>
     (filters.actor && e.actorId !== filters.actor.toLowerCase()) || (filters.action && e.action !== filters.action)))
     throw new ApiError("Sai phạm vi nhật ký.", 403);
