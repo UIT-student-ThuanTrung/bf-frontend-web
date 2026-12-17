@@ -3076,6 +3076,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ai/bill-ocr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Extract and validate fields from a purchase bill image */
+        post: operations["Ai_extract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/bill-ocr/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record aggregate OCR review counts after saving a draft */
+        post: operations["Ai_recordReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7881,6 +7915,76 @@ export interface components {
             /** @enum {string} */
             permission: "CANCEL_ITEM" | "DISCOUNT" | "REFUND" | "SHIFT_REPORT" | "STOCK_EXPORT" | "STOCK_COST" | "EDIT_MENU";
             allowed: boolean;
+        };
+        Ai_ApiResponseBillOcrResponse: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Ai_BillOcrResponse"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Ai_BillOcrIssueResponse: {
+            code?: string;
+            severity?: string;
+            field?: string;
+            /** Format: int32 */
+            lineIndex?: number;
+            message?: string;
+        };
+        Ai_BillOcrLineResponse: {
+            rawName?: string;
+            purchaseUnit?: string;
+            normalizedUnit?: string;
+            quantity?: number;
+            unitPrice?: number;
+            lineTotal?: number;
+            inferredUnitPrice?: number;
+            inferredLineTotal?: number;
+            confidence?: number;
+            note?: string;
+        };
+        Ai_BillOcrResponse: {
+            model?: string;
+            supplierName?: string;
+            supplierPhone?: string;
+            supplierTaxCode?: string;
+            invoiceNumber?: string;
+            invoiceDate?: string;
+            currency?: string;
+            subtotal?: number;
+            discount?: number;
+            vatAmount?: number;
+            totalAmount?: number;
+            paymentHint?: string;
+            notes?: string;
+            lines?: components["schemas"]["Ai_BillOcrLineResponse"][];
+            computedLinesTotal?: number;
+            expectedInvoiceTotal?: number;
+            mathValid?: boolean;
+            issues?: components["schemas"]["Ai_BillOcrIssueResponse"][];
+        };
+        Ai_BillOcrReviewRequest: {
+            /** Format: int32 */
+            reviewedFields: number;
+            /** Format: int32 */
+            correctedFields: number;
+        };
+        Ai_ApiResponseVoid: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: unknown;
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
         };
     };
     responses: never;
@@ -16709,6 +16813,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+        };
+    };
+    Ai_extract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Ai_ApiResponseBillOcrResponse"];
+                };
+            };
+        };
+    };
+    Ai_recordReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Ai_BillOcrReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Ai_ApiResponseVoid"];
                 };
             };
         };
