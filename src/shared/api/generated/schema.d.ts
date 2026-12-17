@@ -3110,6 +3110,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders/guest-tables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Order_openGuestTable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/guest-tables/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Order_acceptGuestTable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/guest-entry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Order_guestEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7985,6 +8033,93 @@ export interface components {
             };
             /** Format: date-time */
             timestamp?: string;
+        };
+        Order_GuestDish: {
+            /** Format: uuid */
+            variant: string;
+            name: string;
+            /** Format: int64 */
+            price?: number;
+            groups: components["schemas"]["Order_GuestGroup"][];
+        };
+        Order_GuestGroup: {
+            name: string;
+            /** Format: int32 */
+            minimum?: number;
+            /** Format: int32 */
+            maximum?: number;
+            options: components["schemas"]["Order_GuestOption"][];
+        };
+        Order_GuestMenu: {
+            /** Format: uuid */
+            tableId: string;
+            /** Format: uuid */
+            shiftId: string;
+            dishes: components["schemas"]["Order_GuestDish"][];
+        };
+        Order_GuestOption: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: int64 */
+            delta?: number;
+        };
+        Order_ApiResponseGuestInvitation: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Order_GuestInvitation"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Order_GuestInvitation: {
+            /** Format: uuid */
+            invite?: string;
+            /** Format: uuid */
+            orderId?: string;
+            /** Format: date-time */
+            deadline?: string;
+        };
+        Order_ApiResponseGuestView: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Order_GuestView"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Order_GuestView: {
+            table?: string;
+            dishes?: components["schemas"]["Order_GuestDish"][];
+            state?: string;
+            /** Format: int64 */
+            total?: number;
+            qr?: string;
+            /** Format: date-time */
+            deadline?: string;
+        };
+        Order_GuestLine: {
+            /** Format: uuid */
+            variant: string;
+            /** Format: int32 */
+            quantity?: number;
+            options: string[];
+        };
+        Order_GuestRequest: {
+            /** Format: uuid */
+            invite: string;
+            /** Format: uuid */
+            device: string;
+            lines?: components["schemas"]["Order_GuestLine"][];
+            requestQr?: boolean;
         };
     };
     responses: never;
@@ -16864,6 +16999,76 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Ai_ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    Order_openGuestTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Order_GuestMenu"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseGuestInvitation"];
+                };
+            };
+        };
+    };
+    Order_acceptGuestTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseGuestView"];
+                };
+            };
+        };
+    };
+    Order_guestEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Order_GuestRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseGuestView"];
                 };
             };
         };
