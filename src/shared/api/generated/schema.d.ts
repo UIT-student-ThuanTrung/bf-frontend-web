@@ -3060,6 +3060,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/role-permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Auth_rolePermissions"];
+        put: operations["Auth_changeRolePermission"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7842,6 +7858,29 @@ export interface components {
             daily: boolean;
             alerts: boolean;
             time: string;
+        };
+        Auth_ApiResponseRoleMatrix: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Auth_RoleMatrix"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Auth_RoleMatrix: {
+            /** Format: uuid */
+            tenantId: string;
+            settings: components["schemas"]["Auth_RoleSetting"][];
+        };
+        Auth_RoleSetting: {
+            role: string;
+            /** @enum {string} */
+            permission: "CANCEL_ITEM" | "DISCOUNT" | "REFUND" | "SHIFT_REPORT" | "STOCK_EXPORT" | "STOCK_COST" | "EDIT_MENU";
+            allowed: boolean;
         };
     };
     responses: never;
@@ -16568,6 +16607,108 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Cashflow_ApiResponseSchedule"];
+                };
+            };
+        };
+    };
+    Auth_rolePermissions: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponseRoleMatrix"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access authority unavailable or admission deadline exceeded */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+        };
+    };
+    Auth_changeRolePermission: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Auth_RoleSetting"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponseRoleMatrix"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access authority unavailable or admission deadline exceeded */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
                 };
             };
         };
