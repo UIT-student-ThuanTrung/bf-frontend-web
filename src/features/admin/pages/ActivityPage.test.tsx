@@ -172,3 +172,15 @@ it("keeps owner identity history scoped and excludes unsolicited secrets", async
   await expect(activity({ auth: true, actor: branchB }, 0, new AbortController().signal))
     .rejects.toThrow("Sai phạm vi");
 });
+
+it("keeps old and new variant prices in the owner export", async () => {
+  login();
+  const price = { ...row, eventKey: "P-8", action: "VARIANT_PRICE", beforeValue: "25000", afterValue: "27000" };
+  mockInventory(async url => json(url.includes("/products/owner-activity")
+    ? { ...response, entries: [price] } : response));
+  inventoryView(<ActivityPage />);
+  fireEvent.click(screen.getByText("Giá bán"));
+  fireEvent.click(await screen.findByText(/Sửa giá biến thể · Nhân viên/));
+  const result = await activity({ prices: true }, 0, new AbortController().signal);
+  expect(activityCsv(result.entries)).toContain('"25000","27000"');
+});
