@@ -3158,6 +3158,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders/{orderId}/items/{orderItemId}/preparation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Order_preparation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{orderId}/items/{orderItemId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Order_cancelItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -8120,6 +8152,45 @@ export interface components {
             device: string;
             lines?: components["schemas"]["Order_GuestLine"][];
             requestQr?: boolean;
+        };
+        Order_Actual: {
+            /** Format: uuid */
+            partId?: string;
+            used?: components["schemas"]["Order_Usage"][];
+        };
+        Order_Fact: {
+            /** Format: uuid */
+            partId?: string;
+            /** @enum {string} */
+            state?: "QUEUED" | "IN_PROGRESS" | "DONE" | "SENT_WITHOUT_KDS" | "SERVED" | "CANCELLED";
+        };
+        Order_SentCancellation: {
+            reason: string;
+            /** Format: int32 */
+            quantity?: number;
+            note?: string;
+            /** Format: uuid */
+            approverId?: string;
+            pin?: string;
+            actuals?: components["schemas"]["Order_Actual"][];
+            expected?: components["schemas"]["Order_Fact"][];
+        };
+        Order_Usage: {
+            /** Format: uuid */
+            ingredientId?: string;
+            quantity?: number;
+        };
+        Order_ApiResponseListFact: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Order_Fact"][];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
         };
     };
     responses: never;
@@ -17069,6 +17140,59 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Order_ApiResponseGuestView"];
+                };
+            };
+        };
+    };
+    Order_preparation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+                orderItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseListFact"];
+                };
+            };
+        };
+    };
+    Order_cancelItem: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match"?: string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                orderId: string;
+                orderItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Order_SentCancellation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseResult"];
                 };
             };
         };
