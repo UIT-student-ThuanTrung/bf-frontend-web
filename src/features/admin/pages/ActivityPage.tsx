@@ -6,7 +6,7 @@ import { getSessionEpoch } from "@/shared/auth/session";
 import { useAction } from "@/shared/lib/use-action";
 import { formatDateTime, vietnamLocalTimeToIso } from "@/shared/lib/date-time";
 import { ReadError } from "@/shared/ui/ReadFeedback";
-import { actions, posActions, actionLabels, activity, display, downloadActivity, unavailable, type Filters } from "./activity";
+import { actions, posActions, authActions, actionLabels, activity, display, downloadActivity, unavailable, type Filters } from "./activity";
 
 import { CancellationHistory } from "./CancellationHistory";
 
@@ -24,14 +24,15 @@ function Sources() {
       <button aria-pressed={source === "inventory"} onClick={() => select("inventory")}>Kho</button>
       <button aria-pressed={source === "cancel"} onClick={() => select("cancel")}>Hủy món</button>
       <button aria-pressed={source === "pos"} onClick={() => select("pos")}>Hoàn tiền và phê duyệt</button>
+      <button aria-pressed={source === "auth"} onClick={() => select("auth")}>Tài khoản và thiết bị</button>
     </nav>
     <p>Sửa giá và đổi quyền chưa có trong nhật ký này.</p>
-    {source === "cancel" ? <CancellationHistory /> : <History key={source} pos={source === "pos"} />}
+    {source === "cancel" ? <CancellationHistory /> : <History key={source} auth={source === "auth"} pos={source === "pos"} />}
   </>;
 }
 
-function History({ pos }: { pos: boolean }) {
-  const [filters, filter] = useState<Filters>({ pos });
+function History({ auth, pos }: { auth: boolean; pos: boolean }) {
+  const [filters, filter] = useState<Filters>({ auth, pos });
   const [page, turn] = useState(0);
   const action = useAction();
   const query = useQuery({
@@ -47,7 +48,7 @@ function History({ pos }: { pos: boolean }) {
   }
   return <section className="cp4-screen space-y-4">
     <h1 className="text-2xl font-bold">Nhật ký hoạt động</h1>
-    <p>Chi nhánh hiện tại · 12 tháng gần nhất. {pos
+    <p>Chi nhánh hiện tại · 12 tháng gần nhất. {auth ? "Nhân viên, quyền theo vai trò và thiết bị POS." : pos
       ? "Mỗi khoản hoàn hiển thị riêng. Với phê duyệt, lọc theo người duyệt."
       : "Đã kết nối kiểm kê, cân bằng kho và xuất hủy."}</p>
     <form onSubmit={event => {
@@ -58,7 +59,7 @@ function History({ pos }: { pos: boolean }) {
       const to = vietnamLocalTimeToIso(get("to"));
       if (from && to && from >= to) { action.setMessage("Thời điểm kết thúc phải sau thời điểm bắt đầu."); return; }
       action.setMessage("");
-      const next = { pos, actor: get("actor"), action: get("action"), from, to };
+      const next = { auth, pos, actor: get("actor"), action: get("action"), from, to };
       if (!page && JSON.stringify(next) === JSON.stringify(filters)) void query.refetch();
       filter(next);
       turn(0);
@@ -66,7 +67,7 @@ function History({ pos }: { pos: boolean }) {
       <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">
         <label>Mã nhân viên<input name="actor" placeholder="UUID nhân viên" pattern="[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}" /></label>
         <label>Thao tác<select name="action"><option value="">Tất cả</option>
-          {Object.entries(pos ? posActions : actions).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
+          {Object.entries(auth ? authActions : pos ? posActions : actions).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
         </select></label>
         <label>Từ lúc (GMT+7)<input type="datetime-local" name="from" /></label>
         <label>Đến trước (GMT+7)<input type="datetime-local" name="to" /></label>
