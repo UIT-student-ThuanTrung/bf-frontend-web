@@ -16458,8 +16458,26 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description Reservation cancelled */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseBoolean"];
+                };
+            };
+            /** @description Reservation not visible */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseBoolean"];
+                };
+            };
+            /** @description Reservation not active */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
