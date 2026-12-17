@@ -105,7 +105,7 @@ export async function downloadActivity(filters: Filters, signal: AbortSignal) {
   if (signal.aborted || epoch !== getSessionEpoch()) throw new DOMException("Đã đổi phiên", "AbortError");
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([activityCsv(rows)], { type: "text/csv;charset=utf-8" }));
-  link.download = filters.pos ? "nhat-ky-pos.csv" : "nhat-ky-kho.csv";
+  link.download = filters.prices ? "nhat-ky-gia.csv" : filters.auth ? "nhat-ky-tai-khoan.csv" : filters.pos ? "nhat-ky-pos.csv" : "nhat-ky-kho.csv";
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   return rows.length;
