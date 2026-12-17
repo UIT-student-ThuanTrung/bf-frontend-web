@@ -3207,6 +3207,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/products/owner-activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Owner price history within the authenticated branch */
+        get: operations["Catalog_ownerPriceActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -8242,6 +8259,45 @@ export interface components {
             code?: number;
             message?: string;
             data?: components["schemas"]["Auth_OwnerActivityPage"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Catalog_PriceActivityPage: {
+            /** Format: uuid */
+            tenantId?: string;
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: date-time */
+            fromInclusive?: string;
+            /** Format: date-time */
+            toExclusive?: string;
+            entries?: components["schemas"]["Catalog_PriceActivityEntry"][];
+            hasMore?: boolean;
+        };
+        Catalog_PriceActivityEntry: {
+            eventKey?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+            /** Format: uuid */
+            actorId?: string;
+            /** @enum {string} */
+            action?: "PRODUCT_PRICE" | "VARIANT_PRICE" | "BRANCH_PRICE";
+            /** Format: uuid */
+            resourceId?: string;
+            beforeValue?: string;
+            afterValue?: string;
+            /** Format: uuid */
+            detailId?: string;
+        };
+        Catalog_ApiResponsePriceActivityPage: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Catalog_PriceActivityPage"];
             errors?: {
                 [key: string]: string;
             };
@@ -17312,6 +17368,53 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Auth_ApiResponse"];
                 };
+            };
+        };
+    };
+    Catalog_ownerPriceActivity: {
+        parameters: {
+            query?: {
+                actor?: string;
+                action?: "PRODUCT_PRICE" | "VARIANT_PRICE" | "BRANCH_PRICE";
+                from?: string;
+                to?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Catalog_ApiResponsePriceActivityPage"];
+                };
+            };
+            /** @description Invalid activity filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Owner access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
