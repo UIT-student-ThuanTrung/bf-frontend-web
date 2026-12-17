@@ -27,7 +27,7 @@ function Sources() {
       <button aria-pressed={source === "prices"} onClick={() => select("prices")}>Giá bán</button>
       <button aria-pressed={source === "auth"} onClick={() => select("auth")}>Tài khoản và thiết bị</button>
     </nav>
-    <p>Sửa giá và đổi quyền chưa có trong nhật ký này.</p>
+    <p>Nhật ký chưa có lịch sử đổi PIN. Một số thao tác chưa có thông tin thiết bị.</p>
     {source === "cancel" ? <CancellationHistory /> : <History key={source} prices={source === "prices"} auth={source === "auth"} pos={source === "pos"} />}
   </>;
 }

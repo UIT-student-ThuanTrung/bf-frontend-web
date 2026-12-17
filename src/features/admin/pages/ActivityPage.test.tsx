@@ -72,7 +72,7 @@ it("discloses incomplete audit coverage when switching sources", () => {
   mockInventory(async () => json(response));
   inventoryView(<ActivityPage />);
   expect(screen.getByRole("button", { name: "Hoàn tiền và phê duyệt" })).toBeVisible();
-  const notice = "Sửa giá và đổi quyền chưa có trong nhật ký này.";
+  const notice = "Nhật ký chưa có lịch sử đổi PIN. Một số thao tác chưa có thông tin thiết bị.";
   expect(screen.getByText(notice)).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Hủy món" }));
   expect(screen.getByText(notice)).toBeVisible();
