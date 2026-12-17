@@ -80,7 +80,7 @@ async function openDrawer(signal: AbortSignal) {
   if (!state.shiftId || state.status !== "OPEN") throw new ApiError("Cần ca đang mở tại quầy.", 409);
   return { label: current.label, shiftId: state.shiftId };
 }
-function checked(data: unknown, sale: Sale, discarded = false) {
+export function checked(data: unknown, sale: Sale, discarded = false) {
   const value = ticket.parse(data);
   const c = scope();
   const takeaway = sale.tableId === null;
