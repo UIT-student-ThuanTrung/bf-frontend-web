@@ -143,11 +143,19 @@ export function PaymentAndStaffPage() {
       setVerifySession(res);
       setConfigNotice({ type: "ok", text: "Đã khởi tạo phiên xác minh VietQR 1.000đ." });
     },
-    onError: (err) =>
+    onError: (err) => {
+      if (err instanceof ApiError && err.status === 401) {
+        setConfigNotice({
+          type: "err",
+          text: "Chưa thể tạo phiên xác minh VietQR: chi nhánh này chưa được cấp cấu hình kết nối VietQR callback trên máy chủ (hoặc chưa lưu thông tin ngân hàng & Mã bảo mật Webhook).",
+        });
+        return;
+      }
       setConfigNotice({
         type: "err",
         text: err instanceof ApiError ? err.message : "Không thể khởi tạo phiên xác minh VietQR.",
-      }),
+      });
+    },
   });
 
   const createStaffMut = useMutation({

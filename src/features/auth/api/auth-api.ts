@@ -370,6 +370,6 @@ export function updateBranchPaymentSettings(
 export function startVietQrVerification(branchId: string): Promise<VietQrVerificationResponse> {
   return apiClient<VietQrVerificationResponse>(
     `/api/v1/auth/branches/${branchId}/payment-settings/vietqr-verification`,
-    { method: "POST" },
+    { method: "POST", noRefresh: true },
   );
 }
