@@ -196,12 +196,10 @@ export interface UpdatePaymentSettingsRequest {
 }
 
 export interface VietQrVerificationResponse {
-  verificationId?: string;
-  referenceCode?: string;
-  amount?: number;
-  qrPayload?: string;
-  qrUrl?: string;
-  expiresAt?: string;
+  reference: string;
+  amount: number;
+  qrCode: string;
+  expiresAt: string;
 }
 
 const tenantSummarySchema = z.object({
