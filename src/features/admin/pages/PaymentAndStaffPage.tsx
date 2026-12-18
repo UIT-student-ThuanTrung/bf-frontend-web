@@ -1,3 +1,4 @@
+import { RoleMatrix } from "./RoleMatrix";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { StaffSessionSettings } from "@/features/auth/StaffSessionSettings";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -252,6 +253,9 @@ export function PaymentAndStaffPage() {
           {(session?.claims.role === "OWNER" || session?.claims.role === "MANAGER") &&
             session.claims.branchId && session.claims.branchId === (ctxBranchId || session.claims.branchId) &&
             <StaffSessionSettings key={session.claims.branchId} unlock={handleUnlockStaff} />}
+          {session?.claims.role === "OWNER" && session.claims.branchId &&
+            session.claims.branchId === (ctxBranchId || session.claims.branchId) &&
+            <RoleMatrix key={session.claims.tenantId} />}
           {staffNotice && (
             <p
               className={`text-xs px-3 py-2 rounded-lg ${

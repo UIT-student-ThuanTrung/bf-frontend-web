@@ -2,7 +2,114 @@ import { TrendingUp, Users, DollarSign, Utensils } from "lucide-react";
 import { formatVnd } from "@/shared/lib/format";
 import { dashboardStats } from "@/mocks/dashboard";
 
+import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { z } from "zod";
+import { apiClient, ApiError } from "@/shared/api/client";
+import type { components } from "@/shared/api/generated/schema";
+import { getSessionEpoch, getSessionSignal } from "@/shared/auth/session";
+import { useSession } from "@/shared/auth/useSession";
+import { ReadError } from "@/shared/ui/ReadFeedback";
+import { branchShifts } from "@/features/pos/api/shift";
+import { getTableOverview } from "@/features/tables/api/table-api";
+import { sales, sum } from "./sales";
+
+const digest = "/api/v1/cashbook/owner-digest";
+const schedule = z.object({ daily: z.boolean(), alerts: z.boolean(), time: z.string() }) satisfies z.ZodType<components["schemas"]["Cashflow_Schedule"]>;
+
 export function DashboardPage() {
+  const claims = useSession()?.claims;
+  if (claims?.role !== "OWNER") return <IllustrativeDashboard />;
+  if (!claims.branchId) return <p>Chọn chi nhánh để xem tổng quan.</p>;
+  return <Today key={getSessionEpoch()} tenant={claims.tenantId} branch={claims.branchId} />;
+}
+
+function Today({ tenant, branch }: { tenant: string; branch: string }) {
+  const epoch = getSessionEpoch();
+  const [message, setMessage] = useState("");
+  const [saving, setSaving] = useState(false);
+  const notified = useRef("");
+  const settings = useQuery({
+    queryKey: ["owner-digest", epoch, tenant, branch], retry: false, gcTime: 0,
+    queryFn: async ({signal}) => schedule.parse(await apiClient(digest, { signal, cache: "no-store" })),
+  });
+  const query = useQuery({
+    queryKey: ["owner-today", epoch, tenant, branch], retry: false, gcTime: 0,
+    refetchInterval: 30000, refetchIntervalInBackground: true,
+    queryFn: async ({signal}) => {
+      const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+      const [rows, tables, shifts] = await Promise.all([
+        sales({ from: today, to: today }, signal), getTableOverview(branch), branchShifts(signal),
+      ]);
+      if (tables.tenantId !== tenant || tables.branchId !== branch) throw new ApiError("Sai phạm vi bàn.", 403);
+      const count = (key: string) => rows.reduce((n,r) => n + (r.dimension === key ? r.units : 0), 0);
+      const cancelled = count("CANCEL");
+      const variance = shifts.some(({statement: s}) => s && Math.abs(Number(s.variance)) >= 500000 &&
+        new Date(Date.parse(s.countedAt) + 7 * 3600000).toISOString().slice(0,10) === today);
+      const alerts = [cancelled >= 5 && "Đã hủy từ 5 món hôm nay", variance && "Chênh lệch két từ 500.000 đồng"]
+        .filter(Boolean).join(" · ");
+      return { today, revenue: sum(rows,"DAY") - sum(rows,"REFUND"), orders: count("DAY"),
+        tables: tables.occupiedCount + tables.billingCount, alerts,
+        pending: shifts.some(s => ["OPEN","VARIANCE_REVIEW"].includes(s.status)) };
+    },
+  });
+  const data = query.data;
+  const config = settings.data;
+  useEffect(() => {
+    if (!config?.alerts || !data?.alerts || query.isError || epoch !== getSessionEpoch()) return;
+    const key = data.today + data.alerts;
+    if (notified.current === key || !("Notification" in window) || Notification.permission !== "granted") return;
+    try {
+      new Notification("Cảnh báo tại chi nhánh", {body: data.alerts});
+      notified.current = key;
+    } catch { /* The same warning remains visible in the dashboard. */ }
+  }, [config, data, epoch, query.isError]);
+  async function save(form: FormData) {
+    setSaving(true);
+    setMessage("");
+    try {
+      const alerts = form.has("alerts");
+      if (alerts && "Notification" in window && Notification.permission === "default")
+        await Notification.requestPermission();
+      if (epoch !== getSessionEpoch()) return;
+      schedule.parse(await apiClient(digest, { method: "POST", signal: getSessionSignal(),
+        body: { daily: form.has("daily"), alerts, time: form.get("time") } }));
+      await settings.refetch();
+      setMessage("Đã lưu lịch báo cáo.");
+    } catch { setMessage("Không lưu được lịch. Vui lòng thử lại."); }
+    finally { setSaving(false); }
+  }
+  return <section className="cp4-screen space-y-5">
+    <h1 className="text-2xl font-bold">Tổng quan hôm nay</h1>
+    {query.isError ? <ReadError error={query.error} retry={() => void query.refetch()} /> :
+      !data ? <p role="status">Đang tải tổng quan…</p> : <>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {[["Doanh thu sau hoàn",formatVnd(data.revenue)],["Đơn đã thanh toán",data.orders],["Bàn đang mở",data.tables]]
+            .map(([title,value]) => <div className="rounded-xl border bg-white p-5" key={title}>
+              {title}<strong className="block text-2xl">{value}</strong></div>)}
+        </div>
+        <p>{data.pending ? "Chưa chốt hết ca" : "Không có ca đang mở"} · Cập nhật mỗi 30 giây</p>
+        {config?.alerts && data.alerts && <p role="alert">{data.alerts}</p>}
+      </>}
+    {config ? <form key={JSON.stringify(config)} onSubmit={e => {
+      e.preventDefault();
+      void save(new FormData(e.currentTarget));
+    }}>
+      <h2 className="text-lg font-semibold">Báo cáo cuối ngày</h2>
+      <p>Thư thử nghiệm theo giờ Việt Nam. Lịch có hiệu lực đến khi dịch vụ khởi động lại.</p>
+      <p>Cảnh báo hủy món qua trình duyệt khi trang này mở. Cảnh báo lệch két và báo cáo qua hộp thư thử nghiệm.</p>
+      <fieldset className="cp4-actions" disabled={saving}>
+        <label><input name="daily" type="checkbox" defaultChecked={config.daily} /> Nhận báo cáo</label>
+        <label>Giờ gửi<input name="time" type="time" required defaultValue={config.time} /></label>
+        <label><input name="alerts" type="checkbox" defaultChecked={config.alerts} /> Nhận cảnh báo</label>
+        <button>Lưu lịch</button>
+      </fieldset>
+      <p role="status">{message}</p>
+    </form> : settings.isError && <p>Chưa kết nối hộp thư thử nghiệm.</p>}
+  </section>;
+}
+
+function IllustrativeDashboard() {
   const stats = dashboardStats;
 
   return (

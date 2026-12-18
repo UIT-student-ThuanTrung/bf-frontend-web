@@ -8,7 +8,9 @@ import { Dialog } from "@/shared/ui/Dialog";
 import { ReadError } from "@/shared/ui/ReadFeedback";
 import { formatVnd } from "@/shared/lib/format";
 import { TakeawayContact } from "./TakeawayContact";
+import { SentLineChange } from "./SentLineChange";
 import { TableTransfer } from "./TableTransfer";
+import { DemoDiscount, hasUnresolvedDiscount } from "./DemoDiscount";
 import { Checkout } from "./VietQrCheckoutModal";
 import { activeQr, commit, menu, menuOptions, orderDrawers, readTicket, unresolved, type Command, type Ticket } from "../api/tickets";
 import type { PosTable } from "../types";
@@ -49,7 +51,7 @@ export function OrderModal({ table, reservationId, tables = [], onClose, onTable
   }, []);
   const disabled = busy || !online || !shift || drawer.isFetching || drawer.isError || query.isFetching;
   async function send(command: Command) {
-    if (lock.current || disabled || !navigator.onLine || command.shiftId !== shift) return;
+    if (lock.current || disabled || (orderId && hasUnresolvedDiscount(orderId)) || !navigator.onLine || command.shiftId !== shift) return;
     lock.current = true; setBusy(true); warn(""); notify("");
     const signal = getSessionSignal();
     try {
@@ -84,6 +86,7 @@ export function OrderModal({ table, reservationId, tables = [], onClose, onTable
         : { shiftId: shift, orderId: id, tableId: table.id, reservationId, source: waiter ? "WAITER_TABLET" : "POS", orderType: "DINE_IN" } });
   }
   const order = query.data;
+  const orderDisabled = disabled || (!!order && hasUnresolvedDiscount(order.orderId));
   return <Dialog title={table.name + " · " + table.area} busy={busy} onClose={onClose}>
     <div className="sale-ticket">
       {!online && <p role="alert">Mất kết nối. Chưa gửi thao tác mới.</p>}
@@ -108,13 +111,23 @@ export function OrderModal({ table, reservationId, tables = [], onClose, onTable
               <p>{order.queueNo && <strong>#{order.queueNo} · </strong>}Đơn {order.orderId}</p>
               <button disabled={disabled} onClick={refresh}>Cập nhật đơn</button>
               {cashier && order.orderType === "TAKEAWAY" &&
-                <TakeawayContact key={"contact-" + order.version} order={order} disabled={disabled} lock={setBusy} refresh={refresh} />}
+                <TakeawayContact key={"contact-" + order.version} order={order} disabled={orderDisabled} lock={setBusy} refresh={refresh} />}
               {!substitute && order.tableId && order.holdsTable && !order.paidTotal && !activeQr(order.orderId) &&
                 ["DRAFT","PENDING"].includes(order.status) &&
                 <TableTransfer key={"transfer-" + order.version} tables={tables} order={order}
-                  waiter={waiter} disabled={disabled} submit={send} />}
-              {!substitute && <Lines waiter={waiter} key={"lines-" + order.version} order={order} disabled={disabled} submit={send} />}
-              {!waiter && !!order.items.length && <Checkout substitute={substitute} key={order.version} order={order} disabled={disabled} submit={send} refresh={refresh} />}
+                  waiter={waiter} disabled={orderDisabled} submit={send} />}
+              {!substitute && <Lines waiter={waiter} key={"lines-" + order.version} order={order} disabled={orderDisabled} submit={send} />}
+              {(cashier || role === "MANAGER") && order.status === "PENDING" && !activeQr(order.orderId)
+                && !order.payments.some(payment => payment.status !== "FAILED") &&
+                <SentLineChange key={"sent-" + order.orderId + "-" + order.version} order={order} disabled={orderDisabled}
+                  lock={setBusy} done={released => {
+                    onTableUpdate();
+                    if (released) onClose();
+                    else refresh();
+                  }} />}
+              {cashier && !!order.items.length && !activeQr(order.orderId) &&
+                <DemoDiscount key={order.orderId + "-" + order.version} order={order} disabled={disabled} lock={setBusy} refresh={refresh} />}
+              {!waiter && !!order.items.length && <Checkout substitute={substitute} key={order.version} order={order} disabled={orderDisabled} submit={send} refresh={refresh} />}
             </>}
         </>}
     </div>

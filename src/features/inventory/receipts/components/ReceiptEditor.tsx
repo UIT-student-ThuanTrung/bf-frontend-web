@@ -1,3 +1,4 @@
+import { ReceiptOcr } from "./ReceiptOcr";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/shared/api/client";
@@ -93,6 +94,8 @@ export function ReceiptEditor({ initial, original, close, confirmed }: { initial
       <label>Hình thức thanh toán<select value={form.payment} onChange={event => { const payment = event.target.value; if (payment === "PAID" || payment === "DEBT") change({ ...form, payment }); }}><option value="PAID">Đã trả ngay</option><option value="DEBT">Ghi nợ nhà cung cấp</option></select></label>
       {form.payment === "PAID" && <label>Quỹ thanh toán<select value={form.fund} onChange={event => change({ ...form, fund: event.target.value })}><option value="">Chọn quỹ khi có tiền phải trả</option><option value="CASH">Tiền mặt</option><option value="BANK">Ngân hàng</option></select></label>}
     </div><SupplierChoice value={form.supplier} change={supplier => change({ ...form, supplier })} disabled={locked || stale} legend="Nhà cung cấp của phiếu (bắt buộc khi ghi nợ)" />{form.payment === "DEBT" && <p>Ghi nợ bắt buộc có nhà cung cấp cùng gian hàng; không tạo khoản chi tiền.</p>}</fieldset>
+    {!snapshot && !original && !form.lines.length && !form.image && scope.session?.claims.role === "STOREKEEPER" &&
+      <ReceiptOcr disabled={locked || stale || !context.online} apply={(image, lines) => change({ ...form, image, lines })} />}
     <ReceiptIngredientLookup disabled={locked || stale} add={ingredient => { try { change({ ...form, lines: [...form.lines, selectedLine(ingredient)] }); } catch (error) { action.setMessage(error instanceof Error ? error.message : "Không chọn được nguyên liệu."); } }} />
     {!form.lines.length && <p role="status">Chưa có dòng nguyên liệu. Có thể lưu nháp rỗng; cần thêm dòng trước khi đối soát.</p>}
     {form.lines.map(line => <ReceiptLineEditor key={line.key} line={line} disabled={locked || stale} change={next => change({ ...form, lines: form.lines.map(row => row.key === line.key ? next : row) })} remove={() => change({ ...form, lines: form.lines.filter(row => row.key !== line.key) })} />)}

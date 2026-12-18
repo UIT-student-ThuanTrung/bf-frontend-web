@@ -1,3 +1,5 @@
+import { GuestInvite } from "../components/GuestInvite";
+import { OfflineCash } from "../components/OfflineCash";
 import { TakeawayQueue } from "../components/TakeawayQueue";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -104,6 +106,7 @@ function Tables() {
   return (
     <div className="pos-tables h-full flex flex-col p-4 space-y-4">
       <TableSync />
+      {user?.role === "CASHIER" && user.branchId && <><OfflineCash tables={allTables.map(toPosTable)} /><GuestInvite tables={allTables.map(toPosTable)} /></>}
       {book && overviewQuery.isSuccess && <Reservations tables={allTables} rows={holds.data ?? []}
         update={async () => { await holds.refetch(); }} arrive={r => {
           const table = allTables.find(t => t.id === r.tableId);

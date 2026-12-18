@@ -1990,7 +1990,11 @@ export interface paths {
          */
         get: operations["Auth_branches"];
         put?: never;
-        post?: never;
+        /**
+         * Create a branch in the current owned tenant
+         * @description When enabled, supports the configured active-branch cap of the current plan. Existing branches remain accessible after a plan downgrade.
+         */
+        post: operations["Auth_createBranch"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2788,6 +2792,430 @@ export interface paths {
             cookie?: never;
         };
         get: operations["Order_listCancelledLines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{orderId}/discount-approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Order_approveDiscounts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/owner-mfa/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Auth_ownerMfaVerify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/owner-mfa/recovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Auth_ownerMfaRecovery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/owner-mfa/re-enrollment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Auth_ownerMfaReEnrollment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/owner-mfa/re-enrollment/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Auth_ownerMfaReEnrollmentConfirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/owner-mfa/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Auth_ownerMfaLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/owner-mfa/enrollment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Auth_ownerMfaEnrollment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/owner-mfa/enrollment/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Auth_ownerMfaEnrollmentConfirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{orderId}/demo-discounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Order_demoDiscountAvailability"];
+        put?: never;
+        post: operations["Order_applyDemoDiscounts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{orderId}/discount-approvers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Order_demoDiscountApprovers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{orderId}/refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a full financial refund for a paid Order
+         * @description An OWNER or MANAGER can refund a paid order or its remaining balance in an open shift. Order records the refund against the original payment methods and enqueues Cashflow outflows. Cashflow delivery is asynchronous. Ingredient balances are unaffected. For a single VietQR payment, record the completed manual transfer with manualQrRefundReference. Send If-Match and Idempotency-Key. Retry with the same headers and body to recover the original result.
+         */
+        post: operations["Order_refund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products/branch-menu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Catalog_getBranchMenu"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products/{productId}/branch-menu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["Catalog_setBranchMenu"];
+        post?: never;
+        delete: operations["Catalog_resetBranchMenu"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/owner-activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Order_listPosActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/sales-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Order_salesReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cashbook/owner-digest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Cashflow_ownerDigestSchedule"];
+        put?: never;
+        post: operations["Cashflow_saveOwnerDigest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/role-permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Auth_rolePermissions"];
+        put: operations["Auth_changeRolePermission"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/bill-ocr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Extract and validate fields from a purchase bill image */
+        post: operations["Ai_extract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/bill-ocr/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record aggregate OCR review counts after saving a draft */
+        post: operations["Ai_recordReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/guest-tables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Order_openGuestTable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/guest-tables/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Order_acceptGuestTable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/guest-entry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Order_guestEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{orderId}/items/{orderItemId}/preparation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Order_preparation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{orderId}/items/{orderItemId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Order_cancelItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/owner-activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Owner activity for the authenticated tenant and branch, last 12 months */
+        get: operations["Auth_ownerAuthActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products/owner-activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Owner price history within the authenticated branch */
+        get: operations["Catalog_ownerPriceActivity"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5931,6 +6359,8 @@ export interface components {
             finalPayable?: number;
             paidTotal?: number;
             balanceDue?: number;
+            refundedItemIds?: string[];
+            refundApprovalRequired?: boolean;
         };
         Order_Input: {
             name?: string | null;
@@ -7265,6 +7695,609 @@ export interface components {
             code?: number;
             message?: string;
             data?: components["schemas"]["Order_CancellationPage"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Order_ApprovedDiscountInput: {
+            discount: components["schemas"]["Order_ApplyDiscountInput"];
+            /** Format: uuid */
+            approverId: string;
+            pin: string;
+        };
+        Auth_Verify: {
+            challengeToken: string;
+            code: string;
+        };
+        Auth_ApiResponseOwnerMfaSession: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Auth_OwnerMfaSession"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Auth_OwnerMfaSession: {
+            accessToken?: string;
+            tokenType?: string;
+            /** Format: int64 */
+            expiresIn?: number;
+            user?: components["schemas"]["Auth_UserSummaryResponse"];
+            currentTenant?: components["schemas"]["Auth_TenantSummaryResponse"];
+            availableTenants?: components["schemas"]["Auth_TenantSummaryResponse"][];
+        };
+        Auth_Recovery: {
+            challengeToken: string;
+            backupCode: string;
+        };
+        Auth_ApiResponseLoginChallenge: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Auth_LoginChallenge"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Auth_LoginChallenge: {
+            status?: string;
+            challengeToken?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        Auth_Reenrollment: {
+            challengeToken: string;
+        };
+        Auth_ApiResponseEnrollment: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Auth_Enrollment"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Auth_Enrollment: {
+            enrollmentToken?: string;
+            secret?: string;
+            otpAuthUri?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        Auth_Confirm: {
+            enrollmentToken: string;
+            code: string;
+        };
+        Auth_ApiResponseBackupCodes: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Auth_BackupCodes"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Auth_BackupCodes: {
+            backupCodes?: string[];
+        };
+        Auth_ApiResponseLoginResult: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Auth_LoginResult"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Auth_LoginResult: components["schemas"]["Auth_OwnerMfaSession"] | components["schemas"]["Auth_LoginChallenge"];
+        Auth_Reauthenticate: {
+            password: string;
+        };
+        Order_DemoDiscountAvailability: {
+            available?: boolean;
+        };
+        Order_ApiResponseListDiscountApprover: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Order_DiscountApprover"][];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Order_DiscountApprover: {
+            /** Format: uuid */
+            approverId?: string;
+            displayName?: string;
+        };
+        Order_ApiResponseDemoDiscountAvailability: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Order_DemoDiscountAvailability"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Auth_CreateBranchRequest: {
+            branchCode: string;
+            name: string;
+            address?: string;
+            phone?: string;
+        };
+        Auth_ApiResponseBranchContextSummary: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Auth_BranchContextSummary"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Order_RefundOrderRequest: {
+            reason: string;
+            /** @description Completed external refund transfer reference, required for a single VietQR payment */
+            manualQrRefundReference?: string;
+            /** @description Whole lines at paid gross for cash or one VietQR payment. Omit to refund the remaining balance. */
+            orderItemIds?: string[];
+            /** @description Owner PIN entered on the requesting manager POS after the refund window */
+            ownerPin?: string;
+        };
+        Catalog_Update: {
+            available?: boolean;
+            priceOverride?: number;
+        };
+        Catalog_ApiResponseItem: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Catalog_Item"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Catalog_Item: {
+            /** Format: uuid */
+            productId?: string;
+            productName?: string;
+            available?: boolean;
+            availabilityOverride?: boolean;
+            priceOverride?: number;
+            variants?: components["schemas"]["Catalog_Variant"][];
+        };
+        Catalog_Variant: {
+            /** Format: uuid */
+            variantId?: string;
+            variantName?: string;
+            basePrice?: number;
+            effectivePrice?: number;
+        };
+        Catalog_ApiResponseMenu: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Catalog_Menu"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Catalog_Menu: {
+            /** Format: uuid */
+            tenantId?: string;
+            /** Format: uuid */
+            branchId?: string;
+            products?: components["schemas"]["Catalog_Item"][];
+        };
+        Order_ApiResponsePosActivityPage: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Order_PosActivityPage"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Order_PosActivityEntry: {
+            eventKey?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+            /** Format: uuid */
+            actorId?: string;
+            /** @enum {string} */
+            action?: "REFUND" | "REFUND_APPROVAL" | "DISCOUNT_APPROVAL" | "ITEM_APPROVAL";
+            /** Format: uuid */
+            resourceId?: string;
+            /** Format: uuid */
+            detailId?: string;
+            /** Format: uuid */
+            deviceId?: string;
+            /** Format: uuid */
+            requesterId?: string;
+            amount?: number;
+        };
+        Order_PosActivityPage: {
+            /** Format: uuid */
+            tenantId?: string;
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: date-time */
+            fromInclusive?: string;
+            /** Format: date-time */
+            toExclusive?: string;
+            entries?: components["schemas"]["Order_PosActivityEntry"][];
+            hasMore?: boolean;
+        };
+        Order_ApiResponseSalesSummary: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Order_SalesSummary"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Order_SalesRow: {
+            dimension?: string;
+            label?: string;
+            detail?: string;
+            /** Format: int64 */
+            units?: number;
+            amount?: number;
+        };
+        Order_SalesSummary: {
+            /** Format: uuid */
+            tenantId?: string;
+            /** Format: uuid */
+            branchId?: string;
+            rows?: components["schemas"]["Order_SalesRow"][];
+        };
+        Cashflow_ApiResponseSchedule: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Cashflow_Schedule"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Cashflow_Schedule: {
+            daily: boolean;
+            alerts: boolean;
+            time: string;
+        };
+        Auth_ApiResponseRoleMatrix: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Auth_RoleMatrix"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Auth_RoleMatrix: {
+            /** Format: uuid */
+            tenantId: string;
+            settings: components["schemas"]["Auth_RoleSetting"][];
+        };
+        Auth_RoleSetting: {
+            role: string;
+            /** @enum {string} */
+            permission: "CANCEL_ITEM" | "DISCOUNT" | "REFUND" | "SHIFT_REPORT" | "STOCK_EXPORT" | "STOCK_COST" | "EDIT_MENU";
+            allowed: boolean;
+        };
+        Ai_ApiResponseBillOcrResponse: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Ai_BillOcrResponse"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Ai_BillOcrIssueResponse: {
+            code?: string;
+            severity?: string;
+            field?: string;
+            /** Format: int32 */
+            lineIndex?: number;
+            message?: string;
+        };
+        Ai_BillOcrLineResponse: {
+            rawName?: string;
+            purchaseUnit?: string;
+            normalizedUnit?: string;
+            quantity?: number;
+            unitPrice?: number;
+            lineTotal?: number;
+            inferredUnitPrice?: number;
+            inferredLineTotal?: number;
+            confidence?: number;
+            note?: string;
+        };
+        Ai_BillOcrResponse: {
+            model?: string;
+            supplierName?: string;
+            supplierPhone?: string;
+            supplierTaxCode?: string;
+            invoiceNumber?: string;
+            invoiceDate?: string;
+            currency?: string;
+            subtotal?: number;
+            discount?: number;
+            vatAmount?: number;
+            totalAmount?: number;
+            paymentHint?: string;
+            notes?: string;
+            lines?: components["schemas"]["Ai_BillOcrLineResponse"][];
+            computedLinesTotal?: number;
+            expectedInvoiceTotal?: number;
+            mathValid?: boolean;
+            issues?: components["schemas"]["Ai_BillOcrIssueResponse"][];
+        };
+        Ai_BillOcrReviewRequest: {
+            /** Format: int32 */
+            reviewedFields: number;
+            /** Format: int32 */
+            correctedFields: number;
+        };
+        Ai_ApiResponseVoid: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: unknown;
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Order_GuestDish: {
+            /** Format: uuid */
+            variant: string;
+            name: string;
+            /** Format: int64 */
+            price?: number;
+            groups: components["schemas"]["Order_GuestGroup"][];
+        };
+        Order_GuestGroup: {
+            name: string;
+            /** Format: int32 */
+            minimum?: number;
+            /** Format: int32 */
+            maximum?: number;
+            options: components["schemas"]["Order_GuestOption"][];
+        };
+        Order_GuestMenu: {
+            /** Format: uuid */
+            tableId: string;
+            /** Format: uuid */
+            shiftId: string;
+            dishes: components["schemas"]["Order_GuestDish"][];
+        };
+        Order_GuestOption: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: int64 */
+            delta?: number;
+        };
+        Order_ApiResponseGuestInvitation: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Order_GuestInvitation"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Order_GuestInvitation: {
+            /** Format: uuid */
+            invite?: string;
+            /** Format: uuid */
+            orderId?: string;
+            /** Format: date-time */
+            deadline?: string;
+        };
+        Order_ApiResponseGuestView: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Order_GuestView"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Order_GuestView: {
+            table?: string;
+            dishes?: components["schemas"]["Order_GuestDish"][];
+            state?: string;
+            /** Format: int64 */
+            total?: number;
+            qr?: string;
+            /** Format: date-time */
+            deadline?: string;
+        };
+        Order_GuestLine: {
+            /** Format: uuid */
+            variant: string;
+            /** Format: int32 */
+            quantity?: number;
+            options: string[];
+        };
+        Order_GuestRequest: {
+            /** Format: uuid */
+            invite: string;
+            /** Format: uuid */
+            device: string;
+            lines?: components["schemas"]["Order_GuestLine"][];
+            requestQr?: boolean;
+        };
+        Order_Actual: {
+            /** Format: uuid */
+            partId?: string;
+            used?: components["schemas"]["Order_Usage"][];
+        };
+        Order_Fact: {
+            /** Format: uuid */
+            partId?: string;
+            /** @enum {string} */
+            state?: "QUEUED" | "IN_PROGRESS" | "DONE" | "SENT_WITHOUT_KDS" | "SERVED" | "CANCELLED";
+        };
+        Order_SentCancellation: {
+            reason: string;
+            /** Format: int32 */
+            quantity?: number;
+            note?: string;
+            /** Format: uuid */
+            approverId?: string;
+            pin?: string;
+            actuals?: components["schemas"]["Order_Actual"][];
+            expected?: components["schemas"]["Order_Fact"][];
+        };
+        Order_Usage: {
+            /** Format: uuid */
+            ingredientId?: string;
+            quantity?: number;
+        };
+        Order_ApiResponseListFact: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Order_Fact"][];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Auth_OwnerActivityEntry: {
+            eventKey?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+            /** Format: uuid */
+            actorId?: string;
+            /** @enum {string} */
+            action?: "STAFF_CREATE" | "STAFF_BRANCH" | "STAFF_UNLOCK" | "ROLE_CHANGE" | "DEVICE_REGISTER" | "DEVICE_BIND" | "DEVICE_REVOKE";
+            /** Format: uuid */
+            resourceId?: string;
+            /** Format: uuid */
+            deviceId?: string;
+            beforeValue?: string;
+            afterValue?: string;
+        };
+        Auth_OwnerActivityPage: {
+            /** Format: uuid */
+            tenantId?: string;
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: date-time */
+            fromInclusive?: string;
+            /** Format: date-time */
+            toExclusive?: string;
+            entries?: components["schemas"]["Auth_OwnerActivityEntry"][];
+            hasMore?: boolean;
+        };
+        Auth_ApiResponseOwnerActivityPage: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Auth_OwnerActivityPage"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Catalog_PriceActivityPage: {
+            /** Format: uuid */
+            tenantId?: string;
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: date-time */
+            fromInclusive?: string;
+            /** Format: date-time */
+            toExclusive?: string;
+            entries?: components["schemas"]["Catalog_PriceActivityEntry"][];
+            hasMore?: boolean;
+        };
+        Catalog_PriceActivityEntry: {
+            eventKey?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+            /** Format: uuid */
+            actorId?: string;
+            /** @enum {string} */
+            action?: "PRODUCT_PRICE" | "VARIANT_PRICE" | "BRANCH_PRICE";
+            /** Format: uuid */
+            resourceId?: string;
+            beforeValue?: string;
+            afterValue?: string;
+            /** Format: uuid */
+            detailId?: string;
+        };
+        Catalog_ApiResponsePriceActivityPage: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Catalog_PriceActivityPage"];
             errors?: {
                 [key: string]: string;
             };
@@ -12650,6 +13683,69 @@ export interface operations {
             };
         };
     };
+    Auth_createBranch: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Auth_CreateBranchRequest"];
+            };
+        };
+        responses: {
+            /** @description Branch created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponseBranchContextSummary"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description BRANCH_CODE_ALREADY_EXISTS or BRANCH_PLAN_LIMIT_REACHED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                    "*/*": components["schemas"]["Auth_ApiResponseBranchContextSummary"];
+                };
+            };
+            /** @description Access authority unavailable or admission deadline exceeded */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+        };
+    };
     Auth_switchBranch: {
         parameters: {
             query?: never;
@@ -15362,8 +16458,26 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description Reservation cancelled */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseBoolean"];
+                };
+            };
+            /** @description Reservation not visible */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseBoolean"];
+                };
+            };
+            /** @description Reservation not active */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15422,6 +16536,903 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["Order_ApiResponseCancellationPage"];
                 };
+            };
+        };
+    };
+    Order_approveDiscounts: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Order_ApprovedDiscountInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseResult"];
+                };
+            };
+        };
+    };
+    Auth_ownerMfaVerify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Auth_Verify"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponseOwnerMfaSession"];
+                };
+            };
+        };
+    };
+    Auth_ownerMfaRecovery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Auth_Recovery"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponseLoginChallenge"];
+                };
+            };
+        };
+    };
+    Auth_ownerMfaReEnrollment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Auth_Reenrollment"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponseEnrollment"];
+                };
+            };
+        };
+    };
+    Auth_ownerMfaReEnrollmentConfirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Auth_Confirm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponseBackupCodes"];
+                };
+            };
+        };
+    };
+    Auth_ownerMfaLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Auth_OwnerLoginRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponseLoginResult"];
+                };
+            };
+        };
+    };
+    Auth_ownerMfaEnrollment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Auth_Reauthenticate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponseEnrollment"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access authority unavailable or admission deadline exceeded */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+        };
+    };
+    Auth_ownerMfaEnrollmentConfirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Auth_Confirm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponseBackupCodes"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access authority unavailable or admission deadline exceeded */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+        };
+    };
+    Order_demoDiscountAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseDemoDiscountAvailability"];
+                };
+            };
+        };
+    };
+    Order_applyDemoDiscounts: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Order_ApplyDiscountInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseResult"];
+                };
+            };
+        };
+    };
+    Order_demoDiscountApprovers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseListDiscountApprover"];
+                };
+            };
+        };
+    };
+    Order_refund: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Order_RefundOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseResult"];
+                };
+            };
+        };
+    };
+    Catalog_getBranchMenu: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Catalog_ApiResponseMenu"];
+                };
+            };
+        };
+    };
+    Catalog_setBranchMenu: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                productId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Catalog_Update"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Catalog_ApiResponseItem"];
+                };
+            };
+        };
+    };
+    Catalog_resetBranchMenu: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                productId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Order_listPosActivity: {
+        parameters: {
+            query?: {
+                actor?: string;
+                action?: "REFUND" | "REFUND_APPROVAL" | "DISCOUNT_APPROVAL" | "ITEM_APPROVAL";
+                from?: string;
+                to?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponsePosActivityPage"];
+                };
+            };
+        };
+    };
+    Order_salesReport: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseSalesSummary"];
+                };
+            };
+        };
+    };
+    Cashflow_ownerDigestSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponseSchedule"];
+                };
+            };
+        };
+    };
+    Cashflow_saveOwnerDigest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Cashflow_Schedule"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Cashflow_ApiResponseSchedule"];
+                };
+            };
+        };
+    };
+    Auth_rolePermissions: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponseRoleMatrix"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access authority unavailable or admission deadline exceeded */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+        };
+    };
+    Auth_changeRolePermission: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Auth_RoleSetting"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponseRoleMatrix"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access authority unavailable or admission deadline exceeded */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+        };
+    };
+    Ai_extract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Ai_ApiResponseBillOcrResponse"];
+                };
+            };
+        };
+    };
+    Ai_recordReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Ai_BillOcrReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Ai_ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    Order_openGuestTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Order_GuestMenu"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseGuestInvitation"];
+                };
+            };
+        };
+    };
+    Order_acceptGuestTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseGuestView"];
+                };
+            };
+        };
+    };
+    Order_guestEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Order_GuestRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseGuestView"];
+                };
+            };
+        };
+    };
+    Order_preparation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+                orderItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseListFact"];
+                };
+            };
+        };
+    };
+    Order_cancelItem: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match"?: string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                orderId: string;
+                orderItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Order_SentCancellation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseResult"];
+                };
+            };
+        };
+    };
+    Auth_ownerAuthActivity: {
+        parameters: {
+            query?: {
+                actor?: string;
+                action?: "STAFF_CREATE" | "STAFF_BRANCH" | "STAFF_UNLOCK" | "ROLE_CHANGE" | "DEVICE_REGISTER" | "DEVICE_BIND" | "DEVICE_REVOKE";
+                from?: string;
+                to?: string;
+                page?: number;
+            };
+            header: {
+                Authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponseOwnerActivityPage"];
+                };
+            };
+            /** @description Invalid activity filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Access credential, scope or status rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access authority unavailable or admission deadline exceeded */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+        };
+    };
+    Catalog_ownerPriceActivity: {
+        parameters: {
+            query?: {
+                actor?: string;
+                action?: "PRODUCT_PRICE" | "VARIANT_PRICE" | "BRANCH_PRICE";
+                from?: string;
+                to?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Catalog_ApiResponsePriceActivityPage"];
+                };
+            };
+            /** @description Invalid activity filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Owner access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

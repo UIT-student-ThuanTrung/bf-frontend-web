@@ -1,3 +1,4 @@
+import { StockAlerts } from "./StockAlerts";
 import { useState } from "react";
 import { ApiError } from "@/shared/api/client";
 import { formatVnd } from "@/shared/lib/format";
@@ -54,6 +55,7 @@ export function StockBalances({ initialIngredientId = "" }: { initialIngredientI
         </div>
       </div>
     )}
+    <StockAlerts />
     <form className="inventory-filters" aria-label="Lọc tồn kho" onSubmit={event => { event.preventDefault(); setQ(search.trim()); setPage(0); setSelected(""); }}>
       <label>Tìm tồn theo tên hoặc mã<input maxLength={120} value={search} onChange={event => setSearch(event.target.value)} /></label>
       <VisibilityFilter value={active} change={value => { setActive(value); setPage(0); setSelected(""); }} />

@@ -26,6 +26,9 @@ const KitchenStationsPage = lazy(() =>
 const PaymentAndStaffPage = lazy(() =>
   import("@/features/admin/pages/PaymentAndStaffPage").then((m) => ({ default: m.PaymentAndStaffPage })),
 );
+const PosRefundPage = lazy(() =>
+  import("@/features/pos/pages/PosRefundPage").then((m) => ({ default: m.PosRefundPage })),
+);
 const OrdersRefundPage = lazy(() =>
   import("@/features/admin/pages/OrdersRefundPage").then((m) => ({ default: m.OrdersRefundPage })),
 );
@@ -62,6 +65,7 @@ const WarehousePage = lazy(() => import("@/features/inventory/pages/InventoryPag
 const PlatformPortalPage = lazy(() =>
   import("@/features/platform/pages/PlatformPortalPage").then((m) => ({ default: m.PlatformPortalPage })),
 );
+const SalesPage = lazy(() => import("@/features/admin/pages/SalesPage"));
 const ActivityPage = lazy(() =>
   import("@/features/admin/pages/ActivityPage").then(m => ({ default: m.ActivityPage })),
 );
@@ -76,7 +80,9 @@ function Loading() {
   return <div className="p-8 text-sm text-slate-500">Đang tải…</div>;
 }
 
+const GuestPage = lazy(() => import("@/features/pos/pages/GuestPage"));
 const router = createBrowserRouter([
+  { path: "/guest", element: <GuestPage /> },
   { path: "/", element: <LandingPage /> },
   { path: "/login", element: <OwnerLoginPage /> },
   { path: "/register", element: <RegisterPage /> },
@@ -106,6 +112,7 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <Navigate to="menu" replace /> },
       { path: "dashboard", element: <AdminDashboardPage /> },
+      { path: "sales", element: <SalesPage /> },
       { path: "activity", element: <ActivityPage /> },
       { path: "branches", element: <BranchManagementPage /> },
       { path: "recipes", element: <RecipePage /> },
@@ -137,6 +144,7 @@ const router = createBrowserRouter([
       { index: true, element: <Navigate to="tables" replace /> },
       { path: "tables", element: <PosTablesPage /> },
       { path: "shift", element: <ShiftPage /> },
+      { path: "refunds", element: <PosRefundPage /> },
     ],
   },
   {

@@ -9,6 +9,7 @@ import { Dialog } from "@/shared/ui/Dialog";
 import { Input } from "@/shared/ui/Input";
 import { ReadError } from "@/shared/ui/ReadFeedback";
 import { TakeawayDialog } from "./TakeawayDialog";
+import { BranchMenuDialog } from "./BranchMenuDialog";
 import { createBranch } from "@/features/inventory/api/branch-api";
 import { useBranches } from "@/features/inventory/api/use-inventory";
 
@@ -24,6 +25,7 @@ export function BranchManagementPage() {
 function OwnerBranches() {
   const query = useBranches();
   const [policy, setPolicy] = useState(false);
+  const [menu, setMenu] = useState(false);
   const current = query.data?.branches.find(branch => branch.branchId === query.data?.currentBranchId);
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState("");
@@ -48,17 +50,27 @@ function OwnerBranches() {
               <code className="rounded bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 border border-slate-200">{current.branchCode}</code>
               <span className="text-xs text-slate-500">{current.timezone}</span>
             </div>
-            <Button type="button" variant="secondary" onClick={() => { setNotice(""); setPolicy(true); }}>
-              Cấu hình mang đi · {current.branchCode}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" variant="secondary" onClick={() => { setNotice(""); setPolicy(true); }}>
+                Cấu hình mang đi · {current.branchCode}
+              </Button>
+              {query.data && (
+                <Button type="button" variant="secondary" onClick={() => setMenu(true)}>
+                  Giá và trạng thái bán · {current.branchCode}
+                </Button>
+              )}
+            </div>
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-4">
-            <ReservationSettings key={current.branchId} />
+            <ReservationSettings key={`reservation-${current.branchId}`} />
           </div>
         </div>
       )}
-      {query.isSuccess && !current && <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Chọn chi nhánh để cấu hình bán mang đi.</p>}
-      {policy && current && <TakeawayDialog key={current.branchId} branch={current} onClose={() => setPolicy(false)}
+      {menu && current && query.data && <BranchMenuDialog key={current.branchId}
+        name={current.name} scope={{ tenantId: query.data.tenantId, branchId: current.branchId }}
+        onClose={() => setMenu(false)} />}
+      {query.isSuccess && !current && <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Chọn chi nhánh để cập nhật cấu hình.</p>}
+      {policy && current && <TakeawayDialog key={`takeaway-${current.branchId}`} branch={current} onClose={() => setPolicy(false)}
         saved={() => { setPolicy(false); setNotice("Đã lưu cấu hình mang đi cho " + current.name); }} />}
       {query.isSuccess && (
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -125,8 +137,14 @@ function CreateBranchDialog({ onClose, onCreated }: { onClose: () => void; onCre
         onCreated(branch.name);
       } catch (error) {
         if (error instanceof ApiError && error.status === 409) {
-          action.setMessage("Mã chi nhánh đã được sử dụng trong gian hàng này.");
-          return;
+          if (error.code === "BRANCH_PLAN_LIMIT_REACHED") {
+            action.setMessage("Gian hàng đã đạt giới hạn chi nhánh đang hoạt động theo gói.");
+            return;
+          }
+          if (!error.code || error.code === "BRANCH_CODE_ALREADY_EXISTS") {
+            action.setMessage("Mã chi nhánh đã được sử dụng trong gian hàng này.");
+            return;
+          }
         }
         throw error;
       }

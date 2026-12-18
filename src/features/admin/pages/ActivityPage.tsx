@@ -4,8 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useSession } from "@/shared/auth/useSession";
 import { getSessionEpoch } from "@/shared/auth/session";
 import { useAction } from "@/shared/lib/use-action";
+import { formatDateTime, vietnamLocalTimeToIso } from "@/shared/lib/date-time";
 import { ReadError } from "@/shared/ui/ReadFeedback";
-import { actions, activity, display, downloadActivity, unavailable, type Filters } from "./activity";
+import { actions, posActions, authActions, priceActions, actionLabels, activity, display, downloadActivity, unavailable, type Filters } from "./activity";
 
 import { CancellationHistory } from "./CancellationHistory";
 
@@ -17,32 +18,35 @@ export function ActivityPage() {
 }
 
 function Sources() {
-  const [orders, select] = useState(false);
+  const [source, select] = useState("inventory");
+  const tabs = [
+    { id: "inventory", label: "Kho" },
+    { id: "cancel", label: "Hủy món" },
+    { id: "pos", label: "Hoàn tiền và phê duyệt" },
+    { id: "prices", label: "Giá bán" },
+    { id: "auth", label: "Tài khoản và thiết bị" },
+  ] as const;
   return <div className="space-y-4">
-    <nav aria-label="Nguồn nhật ký" className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm gap-1">
-      <button
-        type="button"
-        aria-pressed={!orders}
-        onClick={() => select(false)}
-        className={!orders
-          ? "rounded-lg bg-[#0070F4] px-4 py-2 text-sm font-semibold text-white shadow-sm"
-          : "rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100"}
-      >Kho</button>
-      <button
-        type="button"
-        aria-pressed={orders}
-        onClick={() => select(true)}
-        className={orders
-          ? "rounded-lg bg-[#0070F4] px-4 py-2 text-sm font-semibold text-white shadow-sm"
-          : "rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100"}
-      >Hủy món</button>
+    <nav aria-label="Nguồn nhật ký" className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-white p-1 shadow-sm gap-1">
+      {tabs.map(tab => (
+        <button
+          key={tab.id}
+          type="button"
+          aria-pressed={source === tab.id}
+          onClick={() => select(tab.id)}
+          className={source === tab.id
+            ? "rounded-lg bg-[#0070F4] px-4 py-2 text-sm font-semibold text-white shadow-sm"
+            : "rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100"}
+        >{tab.label}</button>
+      ))}
     </nav>
-    {orders ? <CancellationHistory /> : <History />}
+    <p className="text-xs text-slate-500">Nhật ký chưa có lịch sử đổi PIN. Một số thao tác chưa có thông tin thiết bị.</p>
+    {source === "cancel" ? <CancellationHistory /> : <History key={source} prices={source === "prices"} auth={source === "auth"} pos={source === "pos"} />}
   </div>;
 }
 
-function History() {
-  const [filters, filter] = useState<Filters>({});
+function History({ prices, auth, pos }: { prices: boolean; auth: boolean; pos: boolean }) {
+  const [filters, filter] = useState<Filters>({ prices, auth, pos });
   const [page, turn] = useState(0);
   const action = useAction();
   const query = useQuery({
@@ -53,18 +57,20 @@ function History() {
   const busy = query.isFetching || action.busy;
   function navigate(next: number) {
     if (!data) return;
-    filter({ ...filters, to: filters.to ?? data.toExclusive });
+    filter({ ...filters, from: data.fromInclusive, to: data.toExclusive });
     turn(next);
   }
   return <section className="cp4-screen space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Nhật ký hoạt động</h1>
-        <p className="mt-1 text-sm text-slate-500">Chi nhánh hiện tại · 12 tháng gần nhất. Đã kết nối kiểm kê, cân bằng kho và xuất hủy.</p>
+        <p className="mt-1 text-sm text-slate-500">Chi nhánh hiện tại · 12 tháng gần nhất. {prices ? "Giá sản phẩm và biến thể. Khi đặt hoặc gỡ giá riêng, phía không có giá riêng dùng giá gốc." : auth ? "Nhân viên, quyền theo vai trò và thiết bị POS." : pos
+          ? "Mỗi khoản hoàn hiển thị riêng. Với phê duyệt, lọc theo người duyệt."
+          : "Đã kết nối kiểm kê, cân bằng kho và xuất hủy."}</p>
       </div>
       {data && (
         <button disabled={busy || !data.entries.length} onClick={() => void action.run(async signal => {
-          const count = await downloadActivity({ ...filters, to: data.toExclusive }, signal);
+          const count = await downloadActivity({ ...filters, from: data.fromInclusive, to: data.toExclusive }, signal);
           action.setMessage("Đã xuất " + count + " bản ghi.");
         })}>{action.busy ? "Đang xuất…" : "Xuất CSV theo bộ lọc đã áp dụng"}</button>
       )}
@@ -73,11 +79,11 @@ function History() {
       event.preventDefault();
       const form = new FormData(event.currentTarget);
       const get = (key: string) => String(form.get(key) ?? "").trim() || undefined;
-      const time = (key: string) => get(key) ? new Date(String(get(key))).toISOString() : undefined;
-      const from = time("from"), to = time("to");
+      const from = vietnamLocalTimeToIso(get("from"));
+      const to = vietnamLocalTimeToIso(get("to"));
       if (from && to && from >= to) { action.setMessage("Thời điểm kết thúc phải sau thời điểm bắt đầu."); return; }
       action.setMessage("");
-      const next = { actor: get("actor"), action: get("action"), from, to };
+      const next = { prices, auth, pos, actor: get("actor"), action: get("action"), from, to };
       if (!page && JSON.stringify(next) === JSON.stringify(filters)) void query.refetch();
       filter(next);
       turn(0);
@@ -85,10 +91,10 @@ function History() {
       <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 items-end border-0 p-0">
         <label>Mã nhân viên<input name="actor" placeholder="UUID nhân viên" pattern="[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}" /></label>
         <label>Thao tác<select name="action"><option value="">Tất cả</option>
-          {Object.entries(actions).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
+          {Object.entries(prices ? priceActions : auth ? authActions : pos ? posActions : actions).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
         </select></label>
-        <label>Từ lúc<input type="datetime-local" name="from" /></label>
-        <label>Đến trước<input type="datetime-local" name="to" /></label>
+        <label>Từ lúc (GMT+7)<input type="datetime-local" name="from" /></label>
+        <label>Đến trước (GMT+7)<input type="datetime-local" name="to" /></label>
         <button className="primary">Lọc nhật ký</button>
       </fieldset>
     </form>
@@ -99,15 +105,15 @@ function History() {
         {!data.entries.length && <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">Không có bản ghi phù hợp.</div>}
         <div className="space-y-2.5">
           {data.entries.map(row => <details className="break-all rounded-xl border border-slate-200 bg-white p-4 shadow-sm" key={row.eventKey}>
-            <summary className="cursor-pointer flex flex-wrap items-center gap-2 text-sm font-medium text-slate-800">
-              <span className="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700">{actions[row.action]}</span>
-              <span className="text-slate-500">{new Date(row.occurredAt).toLocaleString("vi-VN")}</span>
-              <span>· Nhân viên {row.actorId}</span>
+            <summary className="cursor-pointer text-sm font-medium text-slate-800">
+              {formatDateTime(row.occurredAt, true)} · {actionLabels[row.action]} · Nhân viên {row.actorId}
             </summary>
             <div className="mt-3 grid gap-2 border-t border-slate-100 pt-3 text-sm text-slate-700 sm:grid-cols-2">
               <p>Đối tượng {row.resourceId}</p>
               {row.detailId && <p>Dòng {row.detailId}</p>}
-              <p>Thiết bị · {unavailable}</p>
+              {row.requesterId && <p>Người yêu cầu · {row.requesterId}</p>}
+              {row.amount != null && <p>Số tiền hoàn · {row.amount.toLocaleString("vi-VN")} đ</p>}
+              <p>Thiết bị · {row.deviceId ?? unavailable}</p>
               <p className="sm:col-span-2 rounded-lg bg-slate-50 p-2.5">Trước · {display(row.beforeValue)}</p>
               <p className="sm:col-span-2 rounded-lg bg-emerald-50/60 p-2.5">Sau · {display(row.afterValue)}</p>
             </div>

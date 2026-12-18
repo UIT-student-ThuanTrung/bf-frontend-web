@@ -5,6 +5,7 @@ import { useLogout } from "@/shared/auth/useLogout";
 import { useSession } from "@/shared/auth/useSession";
 import { useActiveBranch } from "@/shared/auth/branch-context";
 import { ROLE_LABELS } from "@/shared/auth/roles";
+import { canRefund } from "@/features/pos/api/refund";
 import { canUseRegister } from "@/features/pos/api/register";
 
 export function PosLayout() {
@@ -28,6 +29,11 @@ export function PosLayout() {
         </div>
 
         <div className="flex items-center gap-3 text-xs">
+          {canRefund(role) && (
+            <Link to="/pos/refunds" className="inline-flex min-h-12 items-center rounded-md bg-white/15 px-2 text-base font-semibold">
+              Hoàn tiền
+            </Link>
+          )}
           {canUseRegister(role) && (
             <Link to="/pos/shift" className="rounded-md bg-white/15 px-2.5 py-1.5 font-semibold hover:bg-white/25">
               Ca làm việc

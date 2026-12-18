@@ -57,6 +57,7 @@ const NAV_GROUPS: NavGroup[] = [
     id: "finance-staff",
     label: "Tài chính & Nhân sự",
     children: [
+      { to: "/admin/sales", label: "Doanh thu", ownerOnly: true },
       { to: "/admin/cashflow", label: "Sổ quỹ" },
       { to: "/admin/employees", label: "Nhân viên & VietQR" },
       { to: "/admin/vietqr-reconciliation", label: "Đối soát VietQR" },

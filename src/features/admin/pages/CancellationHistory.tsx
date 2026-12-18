@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getSessionEpoch } from "@/shared/auth/session";
 import { useAction } from "@/shared/lib/use-action";
+import { formatDateTime, vietnamLocalTimeToIso } from "@/shared/lib/date-time";
 import { ReadError } from "@/shared/ui/ReadFeedback";
 import { reasonLabels } from "@/shared/lib/cancellation-reasons";
 import { unavailable } from "./activity";
@@ -19,7 +20,7 @@ export function CancellationHistory() {
   const busy = query.isFetching || action.busy;
   function navigate(next: number) {
     if (!data) return;
-    filter({ ...filters, to: data.toExclusive });
+    filter({ ...filters, from: data.fromInclusive, to: data.toExclusive });
     turn(next);
   }
   return <section className="cp4-screen space-y-4">
@@ -29,8 +30,8 @@ export function CancellationHistory() {
       event.preventDefault();
       const form = new FormData(event.currentTarget);
       const get = (key: string) => String(form.get(key) ?? "").trim() || undefined;
-      const time = (key: string) => get(key) ? new Date(String(get(key)) + "+07:00").toISOString() : undefined;
-      const from = time("from"), to = time("to");
+      const from = vietnamLocalTimeToIso(get("from"));
+      const to = vietnamLocalTimeToIso(get("to"));
       if (from && to && from >= to) { action.setMessage("Thời điểm kết thúc phải sau thời điểm bắt đầu."); return; }
       action.setMessage("");
       const next = { actor: get("actor"), reason: get("reason"), from, to };
@@ -53,13 +54,13 @@ export function CancellationHistory() {
       query.isPaused ? <p role="alert">Chưa kết nối để đọc nhật ký.</p> :
       !data ? <p role="status">Đang đọc nhật ký…</p> : <>
         <button disabled={busy || !data.entries.length} onClick={() => void action.run(async signal => {
-          const count = await downloadCancellations({ ...filters, to: data.toExclusive }, signal);
+          const count = await downloadCancellations({ ...filters, from: data.fromInclusive, to: data.toExclusive }, signal);
           action.setMessage("Đã xuất " + count + " bản ghi.");
         })}>{action.busy ? "Đang xuất…" : "Xuất CSV theo bộ lọc đã áp dụng"}</button>
         {!data.entries.length && <p>Không có bản ghi phù hợp.</p>}
         {data.entries.map(row => <details className="break-all rounded-lg border p-3" key={row.eventId}>
           <summary className="cursor-pointer">
-            {new Date(row.occurredAt).toLocaleString("vi-VN")} · {reasonText(row.reason)} · Nhân viên {row.actorId}
+            {formatDateTime(row.occurredAt, true)} · {reasonText(row.reason)} · Nhân viên {row.actorId}
           </summary>
           <p>Đơn {row.orderId}</p>
           <p>Dòng {row.itemId ?? unavailable}</p>

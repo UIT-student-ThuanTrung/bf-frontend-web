@@ -2,6 +2,8 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { Building2, KeyRound, Lock, LogOut, RefreshCw, ShieldCheck, UserCircle2, Users } from "lucide-react";
 import { enrollReceiptApprovalPin, switchTenant } from "@/features/auth/api/auth-api";
+import { OwnerMfaProfile } from "@/features/auth/components/OwnerMfaProfile";
+import { env } from "@/shared/config/env";
 import { ApiError, ensureSessionFresh } from "@/shared/api/client";
 import { useActiveBranch } from "@/shared/auth/branch-context";
 import { ROLE_LABELS } from "@/shared/auth/roles";
@@ -199,6 +201,8 @@ export function AccountProfilePage() {
           </div>
         </details>
       </div>
+
+      {claims.role === "OWNER" && env.VITE_OWNER_MFA_ENABLED === "true" && <OwnerMfaProfile />}
 
       {/* Receipt Approval PIN Enrollment (OWNER / MANAGER) */}
       {(claims.role === "OWNER" || claims.role === "MANAGER") && (

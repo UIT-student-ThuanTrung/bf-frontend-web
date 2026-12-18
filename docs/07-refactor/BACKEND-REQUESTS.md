@@ -39,3 +39,21 @@ Recipe owner display metadata is INTEGRATED_POST_MERGE_VERIFIED: Backend [PR83](
 B5-CORS01 is INTEGRATED_POST_MERGE_VERIFIED: Backend [PR84](https://github.com/UIT-student-ThuanTrung/bf-backend-core/pull/84), merge daac8a9703c9ed6e954f1aa04cd24fa77bb30bc6. Actual browser login/Inventory work while Catalog browser reads fail; Gateway regressions reproduce duplicated allow-origin headers for Catalog and Recipe. Minimal correction uses RETAIN_UNIQUE on those two public routes for allow-origin/credentials only. The allowlist, auth boundaries, payloads, statuses and conflicting-origin rejection remain unchanged. Local Gateway52/52, build and conventions PASS. Default existing hosted Gateway task executes the regression class; no new dedicated task. PR verification:4 workflows/7 jobs PASS,5 policy skips;168 required tests PASS/0 skipped with XML/manifests/digests/cleanup. Fresh push49053249370:60 required PASS/0 skipped; identity76/revocation22/reset10 NOT_RUN_PUSH_POLICY. Final local Frontend234 tests/type-check/lint/build PASS. Actual browser15 checks +43 service/HTTP assertions PASS, matching source/JAR digests and exact cleanup. The prerequisite gates are satisfied; Frontend publication/whole-story closure are separate steps.
 
 Recipe publication has no released idempotency API. Frontend keeps a same-session, actor/tenant/epoch/owner scoped uncertain outcome, blocks automatic replay, reads history, and requires explicit acknowledgment before another intentional create. Matching server content is not proof of the exact prior operation. No durable/offline replay or invented header/API is claimed. Approved Batch6/7 API, dependency and policy gates remain.
+
+
+## US-20 P2 · Hợp đồng OTP OWNER
+
+Thiết kế SCR-ADM-01/02 v1.1 đã được duyệt. Frontend cần Backend PR #123 và phần công bố hợp đồng Gateway cho các thao tác đăng nhập, xác minh, thiết lập và phục hồi OTP OWNER theo phạm vi đã duyệt. Cấp phiên đầy đủ sau xác minh yếu tố. Khôi phục thu hồi phiên cũ và yêu cầu đăng ký lại. Chỉ bật giao diện sau khi Auth/Gateway đã phát hành và schema được đồng bộ từ Docs. Giao diện mặc định tắt qua cấu hình bản build.
+
+
+## US-22 / US-30 · Giảm giá demo trong POS
+
+Cần hợp đồng Gateway đã công bố cho ba thao tác trong Backend #127: đọc quyền áp dụng theo đơn, áp dụng trong hạn mức, đọc người duyệt có quyền ở quầy gốc. Luồng vượt hạn mức sử dụng thao tác đã công bố `discount-approval` của Backend #126. Giao diện chỉ hiển thị khi máy chủ trả quyền áp dụng và không thay đổi thuế, phí hoặc quyền thu thay.
+
+## US-24 · Chi nhánh, giá và trạng thái món
+
+Catalog cần cung cấp danh sách và thao tác lưu/xóa ghi đè của chi nhánh lấy từ phiên OWNER. POS và Order dùng giá, trạng thái bán hiệu lực của Catalog. Scope ghi trong SCR-ADM-10 v1.2 và UC-05. Phụ thuộc triển khai tại [Backend #134](https://github.com/UIT-student-ThuanTrung/bf-backend-core/pull/134) và snapshot sinh từ runtime tại [Product Docs #72](https://github.com/UIT-student-ThuanTrung/bf-product-docs/pull/72).
+
+### US-36 · Ghi nhận hoàn VietQR thủ công
+
+POS dùng trường manualQrRefundReference của Order refund theo Docs #73. Trường bắt buộc cho đơn đã thu qua một giao dịch VietQR. Order lưu mã và gửi bút toán BANK OUT sang Cashflow.
