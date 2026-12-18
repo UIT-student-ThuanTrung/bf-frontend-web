@@ -10,6 +10,7 @@ import { Input } from "@/shared/ui/Input";
 import { ReadError } from "@/shared/ui/ReadFeedback";
 import { TakeawayDialog } from "./TakeawayDialog";
 import { BranchMenuDialog } from "./BranchMenuDialog";
+import { AddressAutocompleteInput } from "../components/AddressAutocompleteInput";
 import { createBranch } from "@/features/inventory/api/branch-api";
 import { useBranches } from "@/features/inventory/api/use-inventory";
 
@@ -108,33 +109,59 @@ function OwnerBranches() {
           </table>
         </div>
       )}
-      {open && <CreateBranchDialog onClose={() => setOpen(false)} onCreated={name => {
+      {open && <CreateBranchDialog onClose={() => setOpen(false)} onCreated={(name, code) => {
         setOpen(false);
-        setNotice(`Đã tạo chi nhánh ${name}.`);
+        setNotice(`Đã tạo chi nhánh ${name} (${code}).`);
         void query.refetch();
       }} />}
     </section>
   );
 }
 
-function CreateBranchDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (name: string) => void }) {
+const BRANCH_CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,29}$/;
+const BRANCH_PHONE_PATTERN = /^\+?[0-9]{7,14}$/;
+
+function CreateBranchDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (name: string, code: string) => void }) {
   const action = useAction();
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
   const [phone, setPhone] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{ code?: string; name?: string; phone?: string }>({});
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const trimmedCode = code.trim();
+    const trimmedName = name.trim();
+    const trimmedPhone = phone.trim();
+    const nextErrors: { code?: string; name?: string; phone?: string } = {};
+
+    if (!trimmedName) {
+      nextErrors.name = "Vui lòng nhập tên chi nhánh.";
+    }
+    if (trimmedCode && !BRANCH_CODE_PATTERN.test(trimmedCode)) {
+      nextErrors.code = "Mã chi nhánh chỉ gồm chữ, số, dấu '-' hoặc '_' (tối đa 30 ký tự).";
+    }
+    if (trimmedPhone && !BRANCH_PHONE_PATTERN.test(trimmedPhone)) {
+      nextErrors.phone = "Số điện thoại phải gồm 7–14 chữ số (có thể bắt đầu bằng +).";
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      action.setMessage("Vui lòng kiểm tra lại các thông tin bắt buộc trước khi lưu.");
+      return;
+    }
+
+    setFieldErrors({});
     void action.run(async signal => {
       try {
         const branch = await createBranch({
-          branchCode: code.trim(),
-          name: name.trim(),
+          branchCode: trimmedCode || undefined,
+          name: trimmedName,
           address: address.trim() || undefined,
-          phone: phone.trim() || undefined,
+          phone: trimmedPhone || undefined,
         }, signal);
-        onCreated(branch.name);
+        onCreated(branch.name, branch.branchCode);
       } catch (error) {
         if (error instanceof ApiError && error.status === 409) {
           if (error.code === "BRANCH_PLAN_LIMIT_REACHED") {
@@ -152,18 +179,65 @@ function CreateBranchDialog({ onClose, onCreated }: { onClose: () => void; onCre
   }
 
   return <Dialog title="Tạo chi nhánh" onClose={onClose} busy={action.busy}>
-    <form onSubmit={submit} className="space-y-4">
-      <Input id="branch-code" label="Mã chi nhánh" required maxLength={30}
-        pattern="[A-Za-z0-9][A-Za-z0-9_\x2D]{0,29}" value={code} onChange={event => setCode(event.target.value)}
-        disabled={action.busy} />
-      <Input id="branch-name" label="Tên chi nhánh" required maxLength={120} value={name}
-        onChange={event => setName(event.target.value)} disabled={action.busy} />
-      <Input id="branch-address" label="Địa chỉ" maxLength={255} value={address}
-        onChange={event => setAddress(event.target.value)} disabled={action.busy} />
-      <Input id="branch-phone" label="Số điện thoại" type="tel" maxLength={15} value={phone}
-        pattern="\+?[0-9]{7,14}" onChange={event => setPhone(event.target.value)} disabled={action.busy} />
+    <form onSubmit={submit} noValidate className="space-y-4">
+      <div>
+        <Input
+          id="branch-code"
+          label="Mã chi nhánh"
+          maxLength={30}
+          placeholder="Để trống để tự động sinh (VD: CN-002)"
+          value={code}
+          error={fieldErrors.code}
+          onChange={event => {
+            setCode(event.target.value);
+            if (fieldErrors.code) setFieldErrors(prev => ({ ...prev, code: undefined }));
+          }}
+          disabled={action.busy}
+        />
+        {!fieldErrors.code && (
+          <p className="mt-1 text-xs text-slate-500">
+            Hệ thống sẽ tự động sinh mã theo định dạng chuẩn (CN-001, CN-002…) nếu bạn để trống.
+          </p>
+        )}
+      </div>
+      <Input
+        id="branch-name"
+        label="Tên chi nhánh"
+        required
+        maxLength={120}
+        placeholder="VD: Chi nhánh Quận 1"
+        value={name}
+        error={fieldErrors.name}
+        onChange={event => {
+          setName(event.target.value);
+          if (fieldErrors.name) setFieldErrors(prev => ({ ...prev, name: undefined }));
+        }}
+        disabled={action.busy}
+      />
+      <AddressAutocompleteInput
+        id="branch-address"
+        label="Địa chỉ"
+        maxLength={255}
+        value={address}
+        onChange={setAddress}
+        disabled={action.busy}
+      />
+      <Input
+        id="branch-phone"
+        label="Số điện thoại"
+        type="tel"
+        maxLength={15}
+        placeholder="VD: 0935985407"
+        value={phone}
+        error={fieldErrors.phone}
+        onChange={event => {
+          setPhone(event.target.value);
+          if (fieldErrors.phone) setFieldErrors(prev => ({ ...prev, phone: undefined }));
+        }}
+        disabled={action.busy}
+      />
       {action.message && <p role="alert" className="text-sm text-red-700">{action.message}</p>}
-      <Button type="submit" disabled={action.busy || !code.trim() || !name.trim()}>
+      <Button type="submit" disabled={action.busy}>
         {action.busy ? "Đang tạo…" : "Lưu chi nhánh"}
       </Button>
     </form>
