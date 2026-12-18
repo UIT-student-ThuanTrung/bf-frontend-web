@@ -95,6 +95,29 @@ it("confirms cash and a single QR separately before sending one refund", async (
   expect(screen.queryByRole("button", { name: "Hoàn toàn bộ tiền mặt" })).toBeNull();
 });
 
+it.each(["Trà", "Cà phê"])("allocates mixed item refund for %s to remaining cash first", async name => {
+  mockInventory(async () => json({ ...paid, payments: [
+    { ...paid.payments[0], amount: 50000 },
+    { ...paid.payments[0], amount: 50000, paymentMethod: "VIETQR" },
+  ], items: [otherId, receiptId].map((orderItemId, index) => ({
+    orderItemId, quantity: 1, quote: { productName: index ? "Cà phê" : "Trà" },
+  })), totals: { groups: [{ lines: [
+    { orderItemId: otherId, gross: 30000 }, { orderItemId: receiptId, gross: 70000 },
+  ] }] } }));
+  visit("MANAGER");
+  findOrder();
+  fireEvent.click(await screen.findByRole("checkbox", { name: new RegExp(name) }));
+  fireEvent.click(screen.getByRole("button", { name: "Hoàn món đã chọn" }));
+  if (name === "Trà") {
+    expect(screen.queryByLabelText("Mã giao dịch hoàn tiền")).toBeNull();
+    screen.getByRole("button", { name: "Xác nhận hoàn tiền" });
+  } else {
+    screen.getByText(/Trả tiền mặt · 50/);
+    screen.getByText(/Đã chuyển trả qua VietQR · 20/);
+    screen.getByLabelText("Mã giao dịch hoàn tiền");
+  }
+});
+
 it.each(["CASH", "VIETQR"])("uses paid gross and locks returned lines for %s", async paymentMethod => {
   mockInventory(async () => json({ ...paid, status: "PARTIALLY_REFUNDED", refundedItemIds: [otherId],
     payments: [{ ...paid.payments[0], paymentMethod }],

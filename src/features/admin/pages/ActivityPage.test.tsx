@@ -72,7 +72,7 @@ it("discloses incomplete audit coverage when switching sources", () => {
   mockInventory(async () => json(response));
   inventoryView(<ActivityPage />);
   expect(screen.getByRole("button", { name: "Hoàn tiền và phê duyệt" })).toBeVisible();
-  const notice = "Sửa giá và đổi quyền chưa có trong nhật ký này.";
+  const notice = "Nhật ký chưa có lịch sử đổi PIN. Một số thao tác chưa có thông tin thiết bị.";
   expect(screen.getByText(notice)).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Hủy món" }));
   expect(screen.getByText(notice)).toBeVisible();
@@ -155,4 +155,32 @@ it.each([
     return params.get("from") === "2026-09-30T17:15:00.000Z" && params.get("to") === "2026-10-01T09:15:00.000Z";
   })).toBe(true));
   expect(await screen.findByText(/01\/10\/2026 16:00:00/)).toBeInTheDocument();
+});
+
+it("keeps owner identity history scoped and excludes unsolicited secrets", async () => {
+  login();
+  const change = { ...row, eventKey: "R-22", action: "ROLE_CHANGE", beforeValue: "MANAGER/EDIT_MENU/true",
+    afterValue: "MANAGER/EDIT_MENU/false", pinHash: "sensitive" };
+  mockInventory(async url => json(url.includes("/auth/owner-activity")
+    ? { ...response, entries: [change] } : response));
+  inventoryView(<ActivityPage />);
+  fireEvent.click(screen.getByText("Tài khoản và thiết bị"));
+  fireEvent.click(await screen.findByText(/Đổi quyền · Nhân viên/));
+  const result = await activity({ auth: true }, 0, new AbortController().signal);
+  expect(activityCsv(result.entries)).toContain("MANAGER/EDIT_MENU/false");
+  expect(activityCsv(result.entries)).not.toContain("sensitive");
+  await expect(activity({ auth: true, actor: branchB }, 0, new AbortController().signal))
+    .rejects.toThrow("Sai phạm vi");
+});
+
+it("keeps old and new variant prices in the owner export", async () => {
+  login();
+  const price = { ...row, eventKey: "P-8", action: "VARIANT_PRICE", beforeValue: "25000", afterValue: "27000" };
+  mockInventory(async url => json(url.includes("/products/owner-activity")
+    ? { ...response, entries: [price] } : response));
+  inventoryView(<ActivityPage />);
+  fireEvent.click(screen.getByText("Giá bán"));
+  fireEvent.click(await screen.findByText(/Sửa giá biến thể · Nhân viên/));
+  const result = await activity({ prices: true }, 0, new AbortController().signal);
+  expect(activityCsv(result.entries)).toContain('"25000","27000"');
 });

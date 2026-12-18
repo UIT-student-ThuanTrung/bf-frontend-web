@@ -13,7 +13,15 @@ export const posActions = {
   REFUND: "Hoàn tiền", REFUND_APPROVAL: "Duyệt hoàn tiền", DISCOUNT_APPROVAL: "Duyệt giảm giá",
   ITEM_APPROVAL: "Duyệt thay đổi món",
 };
-export const actionLabels = { ...actions, ...posActions };
+export const authActions = {
+  STAFF_CREATE: "Tạo nhân viên", STAFF_BRANCH: "Chuyển chi nhánh", STAFF_UNLOCK: "Mở khóa đăng nhập",
+  ROLE_CHANGE: "Đổi quyền", DEVICE_REGISTER: "Đăng ký thiết bị", DEVICE_BIND: "Gắn thiết bị",
+  DEVICE_REVOKE: "Thu hồi thiết bị",
+};
+export const priceActions = {
+  PRODUCT_PRICE: "Sửa giá sản phẩm", VARIANT_PRICE: "Sửa giá biến thể", BRANCH_PRICE: "Đổi giá chi nhánh",
+};
+export const actionLabels = { ...actions, ...posActions, ...authActions, ...priceActions };
 const id = z.string().uuid();
 const instant = z.string().datetime({ offset: true });
 const optional = z.string().regex(/^(?:OPEN|SUBMITTED|APPROVED|CANCELLED|UNCOUNTED|-?\d+(?:\.\d+)?)$/)
@@ -34,8 +42,22 @@ const posEntry = z.object({
   amount: z.number().int().positive().safe().nullish().transform(v => v ?? undefined),
 }) satisfies z.ZodType<Schema["Order_PosActivityEntry"]>;
 const posResult = result.extend({ entries: posEntry.array().max(50) });
-export type Filters = { pos?: boolean; actor?: string; action?: string; from?: string; to?: string };
-type Activity = (z.infer<typeof entry> | z.infer<typeof posEntry>) & {
+const value = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_/-]{0,100}$/).nullish().transform(v => v ?? undefined);
+const authEntry = entry.extend({
+  eventKey: z.string().regex(/^(?:[DR]-[0-9]+|S-[a-f0-9-]{36})$/),
+  action: z.enum(["STAFF_CREATE","STAFF_BRANCH","STAFF_UNLOCK","ROLE_CHANGE","DEVICE_REGISTER","DEVICE_BIND","DEVICE_REVOKE"]),
+  deviceId: id.nullish().transform(v => v ?? undefined), beforeValue: value, afterValue: value,
+}) satisfies z.ZodType<Schema["Auth_OwnerActivityEntry"]>;
+const authResult = result.extend({ entries: authEntry.array().max(50) }) satisfies z.ZodType<Schema["Auth_OwnerActivityPage"]>;
+const priceValue = z.string().regex(/^\d{1,14}(?:\.\d{1,2})?$/).nullish().transform(v => v ?? undefined);
+const priceEntry = entry.extend({
+  eventKey: z.string().regex(/^P-\d+$/),
+  action: z.enum(["PRODUCT_PRICE", "VARIANT_PRICE", "BRANCH_PRICE"]),
+  beforeValue: priceValue, afterValue: priceValue,
+}) satisfies z.ZodType<Schema["Catalog_PriceActivityEntry"]>;
+const priceResult = result.extend({ entries: priceEntry.array().max(50) }) satisfies z.ZodType<Schema["Catalog_PriceActivityPage"]>;
+export type Filters = { prices?: boolean; auth?: boolean; pos?: boolean; actor?: string; action?: string; from?: string; to?: string };
+type Activity = (z.infer<typeof priceEntry> | z.infer<typeof authEntry> | z.infer<typeof entry> | z.infer<typeof posEntry>) & {
   deviceId?: string; requesterId?: string; amount?: number; beforeValue?: string; afterValue?: string;
 };
 export const unavailable = "Chưa có dữ liệu";
@@ -47,9 +69,9 @@ export function display(value?: string) {
 export async function activity(filters: Filters, page: number, signal: AbortSignal) {
   const claims = getSessionSnapshot()?.claims;
   if (claims?.role !== "OWNER" || !claims.branchId) throw new ApiError("Yêu cầu chủ gian hàng và chi nhánh.", 403);
-  const { pos, ...params } = filters;
-  const path = pos ? "/api/v1/orders/owner-activity" : "/api/v1/inventory/owner-activity";
-  const data = (pos ? posResult : result).parse(await apiClient(path, { params: { ...params, page }, signal }));
+  const { prices, auth, pos, ...params } = filters;
+  const path = prices ? "/api/v1/products/owner-activity" : auth ? "/api/v1/auth/owner-activity" : pos ? "/api/v1/orders/owner-activity" : "/api/v1/inventory/owner-activity";
+  const data = (prices ? priceResult : auth ? authResult : pos ? posResult : result).parse(await apiClient(path, { params: { ...params, page }, signal }));
   if (data.tenantId !== claims.tenantId || data.branchId !== claims.branchId || data.entries.some(e =>
     (filters.actor && e.actorId !== filters.actor.toLowerCase()) || (filters.action && e.action !== filters.action)))
     throw new ApiError("Sai phạm vi nhật ký.", 403);
@@ -83,7 +105,7 @@ export async function downloadActivity(filters: Filters, signal: AbortSignal) {
   if (signal.aborted || epoch !== getSessionEpoch()) throw new DOMException("Đã đổi phiên", "AbortError");
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([activityCsv(rows)], { type: "text/csv;charset=utf-8" }));
-  link.download = filters.pos ? "nhat-ky-pos.csv" : "nhat-ky-kho.csv";
+  link.download = filters.prices ? "nhat-ky-gia.csv" : filters.auth ? "nhat-ky-tai-khoan.csv" : filters.pos ? "nhat-ky-pos.csv" : "nhat-ky-kho.csv";
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   return rows.length;

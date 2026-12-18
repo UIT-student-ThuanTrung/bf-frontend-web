@@ -8,6 +8,7 @@ import { Dialog } from "@/shared/ui/Dialog";
 import { ReadError } from "@/shared/ui/ReadFeedback";
 import { formatVnd } from "@/shared/lib/format";
 import { TakeawayContact } from "./TakeawayContact";
+import { SentLineChange } from "./SentLineChange";
 import { TableTransfer } from "./TableTransfer";
 import { DemoDiscount, hasUnresolvedDiscount } from "./DemoDiscount";
 import { Checkout } from "./VietQrCheckoutModal";
@@ -116,6 +117,14 @@ export function OrderModal({ table, reservationId, tables = [], onClose, onTable
                 <TableTransfer key={"transfer-" + order.version} tables={tables} order={order}
                   waiter={waiter} disabled={orderDisabled} submit={send} />}
               {!substitute && <Lines waiter={waiter} key={"lines-" + order.version} order={order} disabled={orderDisabled} submit={send} />}
+              {(cashier || role === "MANAGER") && order.status === "PENDING" && !activeQr(order.orderId)
+                && !order.payments.some(payment => payment.status !== "FAILED") &&
+                <SentLineChange key={"sent-" + order.orderId + "-" + order.version} order={order} disabled={orderDisabled}
+                  lock={setBusy} done={released => {
+                    onTableUpdate();
+                    if (released) onClose();
+                    else refresh();
+                  }} />}
               {cashier && !!order.items.length && !activeQr(order.orderId) &&
                 <DemoDiscount key={order.orderId + "-" + order.version} order={order} disabled={disabled} lock={setBusy} refresh={refresh} />}
               {!waiter && !!order.items.length && <Checkout substitute={substitute} key={order.version} order={order} disabled={orderDisabled} submit={send} refresh={refresh} />}

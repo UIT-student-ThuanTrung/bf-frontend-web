@@ -3110,6 +3110,120 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders/guest-tables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Order_openGuestTable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/guest-tables/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Order_acceptGuestTable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/guest-entry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Order_guestEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{orderId}/items/{orderItemId}/preparation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Order_preparation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{orderId}/items/{orderItemId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Order_cancelItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/owner-activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Owner activity for the authenticated tenant and branch, last 12 months */
+        get: operations["Auth_ownerAuthActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products/owner-activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Owner price history within the authenticated branch */
+        get: operations["Catalog_ownerPriceActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7980,6 +8094,210 @@ export interface components {
             code?: number;
             message?: string;
             data?: unknown;
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Order_GuestDish: {
+            /** Format: uuid */
+            variant: string;
+            name: string;
+            /** Format: int64 */
+            price?: number;
+            groups: components["schemas"]["Order_GuestGroup"][];
+        };
+        Order_GuestGroup: {
+            name: string;
+            /** Format: int32 */
+            minimum?: number;
+            /** Format: int32 */
+            maximum?: number;
+            options: components["schemas"]["Order_GuestOption"][];
+        };
+        Order_GuestMenu: {
+            /** Format: uuid */
+            tableId: string;
+            /** Format: uuid */
+            shiftId: string;
+            dishes: components["schemas"]["Order_GuestDish"][];
+        };
+        Order_GuestOption: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: int64 */
+            delta?: number;
+        };
+        Order_ApiResponseGuestInvitation: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Order_GuestInvitation"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Order_GuestInvitation: {
+            /** Format: uuid */
+            invite?: string;
+            /** Format: uuid */
+            orderId?: string;
+            /** Format: date-time */
+            deadline?: string;
+        };
+        Order_ApiResponseGuestView: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Order_GuestView"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Order_GuestView: {
+            table?: string;
+            dishes?: components["schemas"]["Order_GuestDish"][];
+            state?: string;
+            /** Format: int64 */
+            total?: number;
+            qr?: string;
+            /** Format: date-time */
+            deadline?: string;
+        };
+        Order_GuestLine: {
+            /** Format: uuid */
+            variant: string;
+            /** Format: int32 */
+            quantity?: number;
+            options: string[];
+        };
+        Order_GuestRequest: {
+            /** Format: uuid */
+            invite: string;
+            /** Format: uuid */
+            device: string;
+            lines?: components["schemas"]["Order_GuestLine"][];
+            requestQr?: boolean;
+        };
+        Order_Actual: {
+            /** Format: uuid */
+            partId?: string;
+            used?: components["schemas"]["Order_Usage"][];
+        };
+        Order_Fact: {
+            /** Format: uuid */
+            partId?: string;
+            /** @enum {string} */
+            state?: "QUEUED" | "IN_PROGRESS" | "DONE" | "SENT_WITHOUT_KDS" | "SERVED" | "CANCELLED";
+        };
+        Order_SentCancellation: {
+            reason: string;
+            /** Format: int32 */
+            quantity?: number;
+            note?: string;
+            /** Format: uuid */
+            approverId?: string;
+            pin?: string;
+            actuals?: components["schemas"]["Order_Actual"][];
+            expected?: components["schemas"]["Order_Fact"][];
+        };
+        Order_Usage: {
+            /** Format: uuid */
+            ingredientId?: string;
+            quantity?: number;
+        };
+        Order_ApiResponseListFact: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Order_Fact"][];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Auth_OwnerActivityEntry: {
+            eventKey?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+            /** Format: uuid */
+            actorId?: string;
+            /** @enum {string} */
+            action?: "STAFF_CREATE" | "STAFF_BRANCH" | "STAFF_UNLOCK" | "ROLE_CHANGE" | "DEVICE_REGISTER" | "DEVICE_BIND" | "DEVICE_REVOKE";
+            /** Format: uuid */
+            resourceId?: string;
+            /** Format: uuid */
+            deviceId?: string;
+            beforeValue?: string;
+            afterValue?: string;
+        };
+        Auth_OwnerActivityPage: {
+            /** Format: uuid */
+            tenantId?: string;
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: date-time */
+            fromInclusive?: string;
+            /** Format: date-time */
+            toExclusive?: string;
+            entries?: components["schemas"]["Auth_OwnerActivityEntry"][];
+            hasMore?: boolean;
+        };
+        Auth_ApiResponseOwnerActivityPage: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Auth_OwnerActivityPage"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Catalog_PriceActivityPage: {
+            /** Format: uuid */
+            tenantId?: string;
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: date-time */
+            fromInclusive?: string;
+            /** Format: date-time */
+            toExclusive?: string;
+            entries?: components["schemas"]["Catalog_PriceActivityEntry"][];
+            hasMore?: boolean;
+        };
+        Catalog_PriceActivityEntry: {
+            eventKey?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+            /** Format: uuid */
+            actorId?: string;
+            /** @enum {string} */
+            action?: "PRODUCT_PRICE" | "VARIANT_PRICE" | "BRANCH_PRICE";
+            /** Format: uuid */
+            resourceId?: string;
+            beforeValue?: string;
+            afterValue?: string;
+            /** Format: uuid */
+            detailId?: string;
+        };
+        Catalog_ApiResponsePriceActivityPage: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Catalog_PriceActivityPage"];
             errors?: {
                 [key: string]: string;
             };
@@ -16140,8 +16458,26 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description Reservation cancelled */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseBoolean"];
+                };
+            };
+            /** @description Reservation not visible */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseBoolean"];
+                };
+            };
+            /** @description Reservation not active */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -16865,6 +17201,238 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["Ai_ApiResponseVoid"];
                 };
+            };
+        };
+    };
+    Order_openGuestTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Order_GuestMenu"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseGuestInvitation"];
+                };
+            };
+        };
+    };
+    Order_acceptGuestTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseGuestView"];
+                };
+            };
+        };
+    };
+    Order_guestEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Order_GuestRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseGuestView"];
+                };
+            };
+        };
+    };
+    Order_preparation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+                orderItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseListFact"];
+                };
+            };
+        };
+    };
+    Order_cancelItem: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match"?: string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                orderId: string;
+                orderItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Order_SentCancellation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseResult"];
+                };
+            };
+        };
+    };
+    Auth_ownerAuthActivity: {
+        parameters: {
+            query?: {
+                actor?: string;
+                action?: "STAFF_CREATE" | "STAFF_BRANCH" | "STAFF_UNLOCK" | "ROLE_CHANGE" | "DEVICE_REGISTER" | "DEVICE_BIND" | "DEVICE_REVOKE";
+                from?: string;
+                to?: string;
+                page?: number;
+            };
+            header: {
+                Authorization: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponseOwnerActivityPage"];
+                };
+            };
+            /** @description Invalid activity filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Access credential, scope or status rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access authority unavailable or admission deadline exceeded */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+        };
+    };
+    Catalog_ownerPriceActivity: {
+        parameters: {
+            query?: {
+                actor?: string;
+                action?: "PRODUCT_PRICE" | "VARIANT_PRICE" | "BRANCH_PRICE";
+                from?: string;
+                to?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Catalog_ApiResponsePriceActivityPage"];
+                };
+            };
+            /** @description Invalid activity filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Owner access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

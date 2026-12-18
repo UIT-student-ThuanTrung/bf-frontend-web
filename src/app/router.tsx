@@ -78,7 +78,9 @@ function Loading() {
   return <div className="p-8 text-sm text-slate-500">Đang tải…</div>;
 }
 
+const GuestPage = lazy(() => import("@/features/pos/pages/GuestPage"));
 const router = createBrowserRouter([
+  { path: "/guest", element: <GuestPage /> },
   { path: "/", element: <LandingPage /> },
   { path: "/login", element: <OwnerLoginPage /> },
   { path: "/register", element: <RegisterPage /> },

@@ -40,6 +40,19 @@ function setup(mode = "cash") {
   const qr = { orderId: branchB, reference: "QA1", status: "PENDING", amount: 12500, expiresAt: new Date(Date.now() + 60000).toISOString(), qrCode: "test-only" };
   const fetcher = mockInventory(async (url, opts) => {
     const path = new URL(url).pathname;
+    if (mode === "sentChange") {
+      if (path.endsWith("/preparation")) return json([{ partId: ingredientId, state: "DONE" }]);
+      if (path.endsWith("/discount-approvers")) return json([{ approverId: receiptId, displayName: "Quản lý QA" }]);
+      if (path.endsWith("/items/" + otherId + "/cancel")) {
+        const headers = new Headers(opts?.headers);
+        writes.push({ body: bodyOf(opts), key: headers.get("Idempotency-Key"), version: headers.get("If-Match") });
+        return json({ operationId: otherId, order: ticket() });
+      }
+      if (path.endsWith("/operations/" + otherId)) return json({
+        operationId: otherId, orderId: branchB, status: "ATTENTION_REQUIRED",
+        deliveries: [{ errorCode: "PREPARATION_CHANGED" }],
+      });
+    }
     if (path.endsWith("/overview")) return json({ tenantId, branchId: mode === "branch" ? branchB : branchA, areas: [{ id: otherId, areaName: "Sảnh", branchId: branchA, tenantId, tables: mode === "transfer" ? [table, free, busy] : [table] }] });
     if (path.endsWith("/current")) return json({ tenantId, branchId: branchA, actorId: otherId, device: pos });
     if (path.endsWith("/pos-devices")) return json([pos, { ...pos, deviceId: branchB, status: mode === "managerActive" ? "ACTIVE" : "REVOKED" }]);
@@ -473,4 +486,26 @@ it("resubscribes only to the current branch and reloads the overview after a dis
   await waitFor(() => expect(calls()).toBeGreaterThan(initial));
   expect(screen.queryByText(/Mất kết nối cập nhật bàn/)).toBeNull();
   expect(writes).toHaveLength(0);
+});
+
+it("binds the POS edit to current kitchen parts and keeps the table when preparation changes", async () => {
+  const { writes } = setup("sentChange");
+  await open();
+  fireEvent.change(await screen.findByLabelText(/Dòng đã gửi/), { target: { value: otherId } });
+  await screen.findByText(/Phần 1 · Đã làm xong/);
+  fireEvent.change(screen.getByLabelText(/Thao tác$/), { target: { value: "edit" } });
+  fireEvent.change(screen.getByLabelText("Số lượng mới"), { target: { value: "2" } });
+  fireEvent.change(screen.getByLabelText(/Lý do thay đổi/), { target: { value: "INPUT_ERROR" } });
+  await screen.findByText("Quản lý QA");
+  fireEvent.change(screen.getByLabelText(/Người duyệt/), { target: { value: receiptId } });
+  fireEvent.change(screen.getByLabelText("PIN phê duyệt"), { target: { value: "1234" } });
+  await click("Xác nhận thay món");
+  await waitFor(() => expect(writes).toHaveLength(1));
+  await screen.findByText(/Bếp đã đổi trạng thái/);
+  expect(writes).toHaveLength(1);
+  expect(writes[0].version).toBe('"3"');
+  expect(writes[0].key).toBeTruthy();
+  expect(writes[0].body).toMatchObject({ expected: [{ partId: ingredientId, state: "DONE" }],
+    quantity: 2, approverId: receiptId, reason: "INPUT_ERROR" });
+  expect(screen.queryByText(/Bếp đã xác nhận hủy/)).toBeNull();
 });
