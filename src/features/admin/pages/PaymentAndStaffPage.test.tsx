@@ -35,8 +35,8 @@ it("saves the receiving account before verification and only then allows enablin
     }
     if (path.endsWith("/vietqr-verification")) {
       if (!providerReady) return failure("VietQR callback connection is not provisioned", 401);
-      return json({ reference: "T000000000001", amount: 1000,
-        qrCode: "https://vietqr.app/img?acc=00123456&bank=970422&amount=1000&des=SEVQR%20T000000000001",
+      return json({ reference: "T000000000001", amount: 2000,
+        qrCode: "https://vietqr.app/img?acc=00123456&bank=970422&amount=2000&des=SEVQR%20T000000000001",
         expiresAt: new Date(Date.now() + 600_000) });
     }
     if (path.endsWith("/staffs")) return json([]);
@@ -45,7 +45,7 @@ it("saves the receiving account before verification and only then allows enablin
   inventoryView(<PaymentAndStaffPage />);
   fireEvent.click(screen.getByRole("button", { name: "Cấu hình Thanh toán VietQR" }));
   const save = await screen.findByRole("button", { name: "Lưu cấu hình thanh toán" });
-  const verify = screen.getByRole("button", { name: "Tạo phiên xác minh 1.000đ" });
+  const verify = screen.getByRole("button", { name: "Tạo phiên xác minh" });
   const toggle = screen.getByRole("checkbox", { name: "VietQR" });
   await waitFor(() => expect(save).toBeEnabled());
   expect(toggle).toBeDisabled();
@@ -65,7 +65,8 @@ it("saves the receiving account before verification and only then allows enablin
   providerReady = true;
   fireEvent.click(verify);
   expect(await screen.findByText("SEVQR T000000000001")).toBeVisible();
-  expect(screen.getByRole("img", { name: "Mã VietQR xác minh" })).toHaveAttribute("src", expect.stringContaining("https://vietqr.app/img"));
+  expect(screen.getByText(/Chuyển thử 2\.000/)).toBeVisible();
+  expect(screen.getByRole("img", { name: "Mã VietQR xác minh" })).toHaveAttribute("src", expect.stringContaining("amount=2000"));
   const checkCredit = screen.getByRole("button", { name: "Kiểm tra báo có" });
   await waitFor(() => expect(checkCredit).toBeEnabled());
   settings = { ...settings, vietQrVerifiedAt: new Date().toISOString() };

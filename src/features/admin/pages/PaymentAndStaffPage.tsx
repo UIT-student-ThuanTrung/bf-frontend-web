@@ -549,7 +549,7 @@ export function PaymentAndStaffPage() {
 
           {!accountSaved && <p className="text-sm text-slate-600">Lưu thông tin tài khoản nhận tiền trước khi tạo phiên xác minh.</p>}
           {accountSaved && !verifiedAt && !verifySession && (
-            <p className="text-sm text-slate-600">Tạo phiên xác minh 1.000đ để mở tùy chọn bật VietQR.</p>
+            <p className="text-sm text-slate-600">Tạo phiên xác minh để mở tùy chọn bật VietQR.</p>
           )}
           {accountSaved && !verifiedAt && verifySession && (
             <div className="space-y-2 rounded-lg border border-slate-200 p-4 text-sm">
@@ -581,7 +581,7 @@ export function PaymentAndStaffPage() {
                 verifyMut.mutate();
               }}
             >
-              {verifyMut.isPending ? "Đang tạo..." : "Tạo phiên xác minh 1.000đ"}
+              {verifyMut.isPending ? "Đang tạo..." : "Tạo phiên xác minh"}
             </Button>
           </div>
         </form>
