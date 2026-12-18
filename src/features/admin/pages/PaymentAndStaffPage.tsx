@@ -76,6 +76,7 @@ export function PaymentAndStaffPage() {
   const [newRole, setNewRole] = useState<StaffRole>("CASHIER");
   const [newPin, setNewPin] = useState("");
   const [newStaffBranchId, setNewStaffBranchId] = useState(defaultBranchId);
+  const [staffFieldErrors, setStaffFieldErrors] = useState<{ fullName?: string; username?: string; pin?: string }>({});
   const [unlockingStaffId, setUnlockingStaffId] = useState<string | null>(null);
   const [staffNotice, setStaffNotice] = useState<{ type: "ok" | "info" | "err"; text: string } | null>(null);
 
@@ -191,10 +192,24 @@ export function PaymentAndStaffPage() {
   function handleCreateStaff(e: FormEvent) {
     e.preventDefault();
     setStaffNotice(null);
+    const errors: { fullName?: string; username?: string; pin?: string } = {};
+    if (!newFullName.trim()) {
+      errors.fullName = "Vui lòng nhập họ và tên nhân viên.";
+    }
+    const trimmedUser = newUsername.trim();
+    if (!trimmedUser) {
+      errors.username = "Vui lòng nhập tên đăng nhập.";
+    } else if (!/^[A-Za-z0-9_]{3,30}$/.test(trimmedUser)) {
+      errors.username = "Tên đăng nhập phải gồm 3–30 ký tự chữ, số hoặc dấu gạch dưới (_).";
+    }
     if (!/^\d{4}$/.test(newPin.trim())) {
-      setStaffNotice({ type: "err", text: "Mã PIN nhân viên phải gồm đúng 4 chữ số." });
+      errors.pin = "Mã PIN nhân viên phải gồm đúng 4 chữ số.";
+    }
+    if (Object.keys(errors).length > 0) {
+      setStaffFieldErrors(errors);
       return;
     }
+    setStaffFieldErrors({});
     createStaffMut.mutate();
   }
 
@@ -526,6 +541,7 @@ export function PaymentAndStaffPage() {
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
           <form
             onSubmit={handleCreateStaff}
+            noValidate
             className="w-full max-w-md bg-white rounded-[var(--radius-xl,16px)] p-6 space-y-4 shadow-xl"
           >
             <h3 className="text-lg font-semibold text-slate-900">Tạo tài khoản nhân viên mới</h3>
@@ -534,7 +550,11 @@ export function PaymentAndStaffPage() {
               label="Họ và tên nhân viên"
               placeholder="Nguyễn Văn Minh"
               value={newFullName}
-              onChange={(e) => setNewFullName(e.target.value)}
+              error={staffFieldErrors.fullName}
+              onChange={(e) => {
+                setNewFullName(e.target.value);
+                if (staffFieldErrors.fullName) setStaffFieldErrors((prev) => ({ ...prev, fullName: undefined }));
+              }}
               required
             />
             <Input
@@ -542,7 +562,11 @@ export function PaymentAndStaffPage() {
               label="Tên đăng nhập (3–30 ký tự chữ, số hoặc _)"
               placeholder="minh_tn"
               value={newUsername}
-              onChange={(e) => setNewUsername(e.target.value)}
+              error={staffFieldErrors.username}
+              onChange={(e) => {
+                setNewUsername(e.target.value);
+                if (staffFieldErrors.username) setStaffFieldErrors((prev) => ({ ...prev, username: undefined }));
+              }}
               required
             />
             <div className="space-y-1.5">
@@ -569,7 +593,11 @@ export function PaymentAndStaffPage() {
               maxLength={4}
               placeholder="1234"
               value={newPin}
-              onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ""))}
+              error={staffFieldErrors.pin}
+              onChange={(e) => {
+                setNewPin(e.target.value.replace(/\D/g, ""));
+                if (staffFieldErrors.pin) setStaffFieldErrors((prev) => ({ ...prev, pin: undefined }));
+              }}
               required
             />
             {branchOptions.length > 0 && (
@@ -592,7 +620,13 @@ export function PaymentAndStaffPage() {
               </div>
             )}
             <div className="flex justify-end gap-2 pt-2">
-              <Button variant="secondary" onClick={() => setShowCreateModal(false)}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setStaffFieldErrors({});
+                  setShowCreateModal(false);
+                }}
+              >
                 Hủy
               </Button>
               <Button type="submit" disabled={createStaffMut.isPending}>

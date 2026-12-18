@@ -49,7 +49,14 @@ export function MenuCatalogPage() {
   const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
 
   const [newCatName, setNewCatName] = useState("");
+  const [catError, setCatError] = useState<string | undefined>();
   const [pageError, setPageError] = useState<string | null>(null);
+  const [productFieldErrors, setProductFieldErrors] = useState<{
+    name?: string;
+    categoryId?: string;
+    price?: string;
+    unit?: string;
+  }>({});
 
   // Product modal state
   const [editingProduct, setEditingProduct] = useState<ProductResponse | null>(null);
@@ -221,7 +228,11 @@ export function MenuCatalogPage() {
 
   function handleAddCategory(e: FormEvent) {
     e.preventDefault();
-    if (!newCatName.trim()) return;
+    if (!newCatName.trim()) {
+      setCatError("Vui lòng nhập tên danh mục mới.");
+      return;
+    }
+    setCatError(undefined);
     createCategoryMut.mutate({
       categoryName: newCatName.trim(),
       displayOrder: categories.length + 1,
@@ -230,7 +241,25 @@ export function MenuCatalogPage() {
 
   function handleSaveProduct(e: FormEvent) {
     e.preventDefault();
-    if (!formName.trim() || !formCatId) return;
+    const errors: { name?: string; categoryId?: string; price?: string; unit?: string } = {};
+    if (!formName.trim()) {
+      errors.name = "Vui lòng nhập tên món ăn.";
+    }
+    if (!formCatId) {
+      errors.categoryId = "Vui lòng chọn danh mục (tạo danh mục trước nếu chưa có).";
+    }
+    const parsedPrice = Number(formPrice);
+    if (formPrice.trim() === "" || Number.isNaN(parsedPrice) || parsedPrice < 0) {
+      errors.price = "Giá bán phải là số không âm.";
+    }
+    if (!formUnit.trim()) {
+      errors.unit = "Vui lòng nhập hoặc chọn đơn vị tính.";
+    }
+    if (Object.keys(errors).length > 0) {
+      setProductFieldErrors(errors);
+      return;
+    }
+    setProductFieldErrors({});
     saveProductMut.mutate();
   }
 
@@ -249,16 +278,29 @@ export function MenuCatalogPage() {
             <h2 className="text-base font-semibold text-slate-900">Danh mục Thực đơn</h2>
             <p className="text-xs text-slate-500">Phân nhóm món ăn và đồ uống để hiển thị trên màn hình bán hàng POS</p>
           </div>
-          <form onSubmit={handleAddCategory} className="flex items-center gap-2">
-            <input
-              placeholder="Tên danh mục mới..."
-              value={newCatName}
-              onChange={(e) => setNewCatName(e.target.value)}
-              className="px-3 py-1.5 text-sm border border-slate-300 rounded-lg outline-none focus:border-[var(--color-bg-primary,#0070f4)]"
-            />
-            <Button size="sm" type="submit" disabled={createCategoryMut.isPending}>
-              {createCategoryMut.isPending ? "Đang tạo..." : "+ Thêm danh mục"}
-            </Button>
+          <form onSubmit={handleAddCategory} noValidate className="flex flex-col items-end gap-1">
+            <div className="flex items-center gap-2">
+              <input
+                placeholder="Tên danh mục mới..."
+                value={newCatName}
+                onChange={(e) => {
+                  setNewCatName(e.target.value);
+                  if (catError) setCatError(undefined);
+                }}
+                aria-invalid={Boolean(catError)}
+                className={`px-3 py-1.5 text-sm border rounded-lg outline-none focus:border-[var(--color-bg-primary,#0070f4)] ${
+                  catError ? "border-red-500" : "border-slate-300"
+                }`}
+              />
+              <Button size="sm" type="submit" disabled={createCategoryMut.isPending}>
+                {createCategoryMut.isPending ? "Đang tạo..." : "+ Thêm danh mục"}
+              </Button>
+            </div>
+            {catError && (
+              <p role="alert" className="text-xs text-red-600">
+                {catError}
+              </p>
+            )}
           </form>
         </div>
 
@@ -413,6 +455,7 @@ export function MenuCatalogPage() {
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 overflow-y-auto">
           <form
             onSubmit={handleSaveProduct}
+            noValidate
             className="w-full max-w-2xl bg-white rounded-[var(--radius-xl,16px)] p-6 space-y-4 shadow-2xl"
           >
             <div className="flex items-center justify-between">
@@ -435,7 +478,11 @@ export function MenuCatalogPage() {
                 label="Tên món ăn"
                 placeholder="Ví dụ: Phở bò tái nạm"
                 value={formName}
-                onChange={(e) => setFormName(e.target.value)}
+                error={productFieldErrors.name}
+                onChange={(e) => {
+                  setFormName(e.target.value);
+                  if (productFieldErrors.name) setProductFieldErrors((prev) => ({ ...prev, name: undefined }));
+                }}
                 required
               />
             </div>
@@ -448,8 +495,16 @@ export function MenuCatalogPage() {
                 <select
                   id="prod-cat"
                   value={formCatId}
-                  onChange={(e) => setFormCatId(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg bg-white"
+                  onChange={(e) => {
+                    setFormCatId(e.target.value);
+                    if (productFieldErrors.categoryId) {
+                      setProductFieldErrors((prev) => ({ ...prev, categoryId: undefined }));
+                    }
+                  }}
+                  aria-invalid={Boolean(productFieldErrors.categoryId)}
+                  className={`w-full px-3.5 py-2.5 text-sm border rounded-lg bg-white ${
+                    productFieldErrors.categoryId ? "border-red-500" : "border-slate-300"
+                  }`}
                   required
                 >
                   {categories.map((c) => (
@@ -458,6 +513,11 @@ export function MenuCatalogPage() {
                     </option>
                   ))}
                 </select>
+                {productFieldErrors.categoryId && (
+                  <p role="alert" className="text-xs text-red-600">
+                    {productFieldErrors.categoryId}
+                  </p>
+                )}
               </div>
               <Input
                 id="prod-price"
@@ -465,7 +525,11 @@ export function MenuCatalogPage() {
                 type="number"
                 min={0}
                 value={formPrice}
-                onChange={(e) => setFormPrice(e.target.value)}
+                error={productFieldErrors.price}
+                onChange={(e) => {
+                  setFormPrice(e.target.value);
+                  if (productFieldErrors.price) setProductFieldErrors((prev) => ({ ...prev, price: undefined }));
+                }}
                 required
               />
               <div className="space-y-1.5">
@@ -477,10 +541,21 @@ export function MenuCatalogPage() {
                   list="fnb-unit-options"
                   placeholder="Chọn hoặc nhập ĐVT..."
                   value={formUnit}
-                  onChange={(e) => setFormUnit(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-sm bg-white rounded-lg border border-slate-300 focus:border-[var(--color-bg-primary,#0070f4)] outline-none"
+                  onChange={(e) => {
+                    setFormUnit(e.target.value);
+                    if (productFieldErrors.unit) setProductFieldErrors((prev) => ({ ...prev, unit: undefined }));
+                  }}
+                  aria-invalid={Boolean(productFieldErrors.unit)}
+                  className={`w-full px-3.5 py-2.5 text-sm bg-white rounded-lg border focus:border-[var(--color-bg-primary,#0070f4)] outline-none ${
+                    productFieldErrors.unit ? "border-red-500" : "border-slate-300"
+                  }`}
                   required
                 />
+                {productFieldErrors.unit && (
+                  <p role="alert" className="text-xs text-red-600">
+                    {productFieldErrors.unit}
+                  </p>
+                )}
                 <datalist id="fnb-unit-options">
                   {FNB_UNIT_SUGGESTIONS.map((u) => (
                     <option key={u} value={u} />
@@ -572,7 +647,13 @@ export function MenuCatalogPage() {
             </div>
 
             <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-              <Button variant="secondary" onClick={() => setIsProductModalOpen(false)}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setProductFieldErrors({});
+                  setIsProductModalOpen(false);
+                }}
+              >
                 Hủy bỏ
               </Button>
               <Button type="submit" disabled={saveProductMut.isPending}>

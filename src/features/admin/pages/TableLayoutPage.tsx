@@ -58,12 +58,14 @@ export function TableLayoutPage() {
   const [showAreaModal, setShowAreaModal] = useState(false);
   const [newAreaCode, setNewAreaCode] = useState("");
   const [newAreaName, setNewAreaName] = useState("");
+  const [areaNameError, setAreaNameError] = useState<string | undefined>();
 
   const [showTableModal, setShowTableModal] = useState(false);
   const [newTableCode, setNewTableCode] = useState("");
   const [newTableName, setNewTableName] = useState("");
   const [newTableCapacity, setNewTableCapacity] = useState("4");
   const [newTableShape, setNewTableShape] = useState<TableShape>("SQUARE");
+  const [tableFieldErrors, setTableFieldErrors] = useState<{ name?: string; capacity?: string }>({});
 
   const overviewQuery = useQuery({
     queryKey: ["tables", "overview", branch?.branchId],
@@ -425,11 +427,15 @@ export function TableLayoutPage() {
   function handleAddArea(e: FormEvent) {
     e.preventDefault();
     const trimmed = newAreaName.trim();
-    if (!trimmed) return;
-    if (areas.some((a) => a.areaName.trim().toLowerCase() === trimmed.toLowerCase())) {
-      setPageError(`Khu vực "${trimmed}" đã tồn tại trong chi nhánh này.`);
+    if (!trimmed) {
+      setAreaNameError("Vui lòng nhập tên khu vực.");
       return;
     }
+    if (areas.some((a) => a.areaName.trim().toLowerCase() === trimmed.toLowerCase())) {
+      setAreaNameError(`Khu vực "${trimmed}" đã tồn tại trong chi nhánh này.`);
+      return;
+    }
+    setAreaNameError(undefined);
     createAreaMut.mutate();
   }
 
@@ -447,7 +453,20 @@ export function TableLayoutPage() {
 
   function handleAddTable(e: FormEvent) {
     e.preventDefault();
-    if (!newTableName.trim() || !activeArea) return;
+    if (!activeArea) return;
+    const errors: { name?: string; capacity?: string } = {};
+    if (!newTableName.trim()) {
+      errors.name = "Vui lòng nhập tên bàn.";
+    }
+    const cap = Number(newTableCapacity);
+    if (!Number.isInteger(cap) || cap < 1 || cap > 24) {
+      errors.capacity = "Số chỗ ngồi phải là số nguyên từ 1 đến 24.";
+    }
+    if (Object.keys(errors).length > 0) {
+      setTableFieldErrors(errors);
+      return;
+    }
+    setTableFieldErrors({});
     createTableMut.mutate();
   }
 
@@ -807,14 +826,18 @@ export function TableLayoutPage() {
       {/* Add Area Modal */}
       {showAreaModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-          <form onSubmit={handleAddArea} className="w-full max-w-sm bg-white rounded-2xl p-6 space-y-4 shadow-xl">
+          <form onSubmit={handleAddArea} noValidate className="w-full max-w-sm bg-white rounded-2xl p-6 space-y-4 shadow-xl">
             <h3 className="text-base font-semibold text-slate-900">Thêm khu vực mới</h3>
             <Input
               id="area-name"
               label="Tên khu vực"
               placeholder="Ví dụ: Tầng 1"
               value={newAreaName}
-              onChange={(e) => setNewAreaName(e.target.value)}
+              error={areaNameError}
+              onChange={(e) => {
+                setNewAreaName(e.target.value);
+                if (areaNameError) setAreaNameError(undefined);
+              }}
               required
             />
             <Input
@@ -826,7 +849,13 @@ export function TableLayoutPage() {
               className="bg-slate-100 text-slate-500 cursor-not-allowed"
             />
             <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setShowAreaModal(false)}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setAreaNameError(undefined);
+                  setShowAreaModal(false);
+                }}
+              >
                 Hủy
               </Button>
               <Button type="submit" disabled={createAreaMut.isPending}>
@@ -840,14 +869,18 @@ export function TableLayoutPage() {
       {/* Add Table Modal */}
       {showTableModal && activeArea && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-          <form onSubmit={handleAddTable} className="w-full max-w-sm bg-white rounded-2xl p-6 space-y-4 shadow-xl">
+          <form onSubmit={handleAddTable} noValidate className="w-full max-w-sm bg-white rounded-2xl p-6 space-y-4 shadow-xl">
             <h3 className="text-base font-semibold text-slate-900">Thêm bàn vào {activeArea.areaName}</h3>
             <Input
               id="tb-name"
               label="Tên bàn"
               placeholder="Ví dụ: Bàn 01"
               value={newTableName}
-              onChange={(e) => setNewTableName(e.target.value)}
+              error={tableFieldErrors.name}
+              onChange={(e) => {
+                setNewTableName(e.target.value);
+                if (tableFieldErrors.name) setTableFieldErrors((prev) => ({ ...prev, name: undefined }));
+              }}
               required
             />
             <Input
@@ -865,7 +898,11 @@ export function TableLayoutPage() {
               min={1}
               max={24}
               value={newTableCapacity}
-              onChange={(e) => setNewTableCapacity(e.target.value)}
+              error={tableFieldErrors.capacity}
+              onChange={(e) => {
+                setNewTableCapacity(e.target.value);
+                if (tableFieldErrors.capacity) setTableFieldErrors((prev) => ({ ...prev, capacity: undefined }));
+              }}
               required
             />
             <div className="space-y-1.5">
@@ -888,7 +925,13 @@ export function TableLayoutPage() {
               </div>
             </div>
             <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setShowTableModal(false)}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setTableFieldErrors({});
+                  setShowTableModal(false);
+                }}
+              >
                 Hủy
               </Button>
               <Button type="submit" disabled={createTableMut.isPending}>
