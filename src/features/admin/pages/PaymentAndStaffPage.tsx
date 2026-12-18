@@ -76,7 +76,8 @@ export function PaymentAndStaffPage() {
   const [newRole, setNewRole] = useState<StaffRole>("CASHIER");
   const [newPin, setNewPin] = useState("");
   const [newStaffBranchId, setNewStaffBranchId] = useState(defaultBranchId);
-  const [staffNotice, setStaffNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [unlockingStaffId, setUnlockingStaffId] = useState<string | null>(null);
+  const [staffNotice, setStaffNotice] = useState<{ type: "ok" | "info" | "err"; text: string } | null>(null);
 
   useEffect(() => {
     if (!targetBranchId && defaultBranchId) setTargetBranchId(defaultBranchId);
@@ -207,12 +208,32 @@ export function PaymentAndStaffPage() {
     }
   }
 
+  function formatLockUntil(iso?: string | null): string {
+    if (!iso) return "";
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return "";
+    return date.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+  }
+
   async function handleUnlockStaff(staffId: string) {
+    setUnlockingStaffId(staffId);
     try {
-      await unlockStaffLogin(staffId);
-      setStaffNotice({ type: "ok", text: "Đã mở khóa đăng nhập PIN cho nhân viên." });
+      const result = await unlockStaffLogin(staffId);
+      await staffsQuery.refetch();
+      const target = staffs.find((s) => s.userId === staffId);
+      const label = target ? `"${target.fullName}" (${target.username})` : "nhân viên";
+      if (result?.wasLocked) {
+        setStaffNotice({ type: "ok", text: `Đã mở khóa đăng nhập PIN cho ${label}.` });
+      } else {
+        setStaffNotice({
+          type: "info",
+          text: `Tài khoản ${label} hiện không bị khóa PIN (đã đặt lại bộ đếm sai PIN về 0).`,
+        });
+      }
     } catch (err) {
       setStaffNotice({ type: "err", text: err instanceof ApiError ? err.message : "Không thể mở khóa PIN." });
+    } finally {
+      setUnlockingStaffId(null);
     }
   }
 
@@ -265,7 +286,11 @@ export function PaymentAndStaffPage() {
           {staffNotice && (
             <p
               className={`text-xs px-3 py-2 rounded-lg ${
-                staffNotice.type === "ok" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-600"
+                staffNotice.type === "ok"
+                  ? "bg-emerald-50 text-emerald-700"
+                  : staffNotice.type === "info"
+                    ? "bg-amber-50 text-amber-800"
+                    : "bg-red-50 text-red-600"
               }`}
             >
               {staffNotice.text}
@@ -327,11 +352,30 @@ export function PaymentAndStaffPage() {
                         )}
                       </td>
                       <td className="py-3 px-3">
-                        <Badge status={s.status === "ACTIVE" ? "success" : "neutral"}>{s.status}</Badge>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge status={s.status === "ACTIVE" ? "success" : "neutral"}>{s.status}</Badge>
+                          {s.pinLocked ? (
+                            <Badge status="warning">
+                              Đang khóa PIN{s.pinLockedUntil ? ` (đến ${formatLockUntil(s.pinLockedUntil)})` : ""}
+                            </Badge>
+                          ) : (
+                            <Badge status="neutral">PIN bình thường</Badge>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3 px-3 text-right">
-                        <Button size="sm" variant="ghost" onClick={() => void handleUnlockStaff(s.userId)}>
-                          Mở khóa PIN
+                        <Button
+                          size="sm"
+                          variant={s.pinLocked ? "primary" : "ghost"}
+                          disabled={!s.pinLocked || unlockingStaffId === s.userId}
+                          title={s.pinLocked ? "Gỡ khóa đăng nhập PIN ngay lập tức" : "Tài khoản hiện không bị khóa PIN"}
+                          onClick={() => void handleUnlockStaff(s.userId)}
+                        >
+                          {unlockingStaffId === s.userId
+                            ? "Đang mở khóa..."
+                            : s.pinLocked
+                              ? "Mở khóa PIN"
+                              : "PIN không bị khóa"}
                         </Button>
                       </td>
                     </tr>

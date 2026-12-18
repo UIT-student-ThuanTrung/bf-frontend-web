@@ -151,6 +151,13 @@ export interface StaffResponse {
   status: string;
   createdAt?: string;
   branchId?: string | null;
+  pinLocked?: boolean;
+  pinLockedUntil?: string | null;
+}
+
+export interface StaffUnlockResponse {
+  userId: string;
+  wasLocked: boolean;
 }
 
 export interface CreateStaffRequest {
@@ -342,8 +349,8 @@ export function assignStaffBranch(staffId: string, branchId?: string): Promise<S
   });
 }
 
-export function unlockStaffLogin(staffId: string): Promise<void> {
-  return apiClient<void>(`/api/v1/auth/staffs/${staffId}/unlock-login`, { method: "POST" });
+export function unlockStaffLogin(staffId: string): Promise<StaffUnlockResponse> {
+  return apiClient<StaffUnlockResponse>(`/api/v1/auth/staffs/${staffId}/unlock-login`, { method: "POST" });
 }
 
 export function getBranchPaymentSettings(branchId: string): Promise<PaymentSettingsResponse> {
