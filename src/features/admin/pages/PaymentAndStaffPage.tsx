@@ -6,10 +6,10 @@ import {
   assignStaffBranch,
   createStaff,
   getBranchPaymentSettings,
+  listStaffs,
   startVietQrVerification,
   unlockStaffLogin,
   updateBranchPaymentSettings,
-  type StaffResponse,
   type StaffRole,
   type VietQrVerificationResponse,
 } from "@/features/auth/api/auth-api";
@@ -70,7 +70,6 @@ export function PaymentAndStaffPage() {
   const [configNotice, setConfigNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [verifySession, setVerifySession] = useState<VietQrVerificationResponse | null>(null);
 
-  const [staffs, setStaffs] = useState<StaffResponse[]>([]);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newFullName, setNewFullName] = useState("");
   const [newUsername, setNewUsername] = useState("");
@@ -83,6 +82,13 @@ export function PaymentAndStaffPage() {
     if (!targetBranchId && defaultBranchId) setTargetBranchId(defaultBranchId);
     if (!newStaffBranchId && defaultBranchId) setNewStaffBranchId(defaultBranchId);
   }, [defaultBranchId, targetBranchId, newStaffBranchId]);
+
+  const staffsQuery = useQuery({
+    queryKey: ["auth", "staffs", session?.claims.tenantId],
+    queryFn: ({ signal }) => listStaffs(signal),
+    enabled: Boolean(session?.claims.tenantId),
+  });
+  const staffs = staffsQuery.data ?? [];
 
   const settingsQuery = useQuery({
     queryKey: ["auth", "payment-settings", targetBranchId],
@@ -152,7 +158,7 @@ export function PaymentAndStaffPage() {
         branchId: newStaffBranchId.trim() || null,
       }),
     onSuccess: (created) => {
-      setStaffs((prev) => [created, ...prev]);
+      void staffsQuery.refetch();
       setShowCreateModal(false);
       setNewFullName("");
       setNewUsername("");
@@ -194,7 +200,7 @@ export function PaymentAndStaffPage() {
   async function handleAssignBranchChange(staffId: string, branchId: string) {
     try {
       const updated = await assignStaffBranch(staffId, branchId || undefined);
-      setStaffs((prev) => prev.map((s) => (s.userId === staffId ? updated : s)));
+      void staffsQuery.refetch();
       setStaffNotice({ type: "ok", text: `Đã cập nhật chi nhánh cho nhân viên "${updated.fullName}".` });
     } catch (err) {
       setStaffNotice({ type: "err", text: err instanceof ApiError ? err.message : "Không thể cập nhật chi nhánh." });
@@ -266,9 +272,20 @@ export function PaymentAndStaffPage() {
             </p>
           )}
 
-          {staffs.length === 0 ? (
+          {staffsQuery.isLoading ? (
             <div className="py-10 text-center border border-dashed border-slate-200 rounded-xl text-xs text-slate-500">
-              Chưa có nhân viên nào được tạo trong phiên này. Bấm &ldquo;+ Tạo nhân viên mới&rdquo; để thêm nhân viên cho quán.
+              Đang tải danh sách nhân viên…
+            </div>
+          ) : staffsQuery.isError ? (
+            <div className="py-6 px-4 text-center border border-red-200 bg-red-50 rounded-xl text-xs text-red-600 space-y-2">
+              <p>{staffsQuery.error instanceof ApiError ? staffsQuery.error.message : "Không thể tải danh sách nhân viên."}</p>
+              <Button size="sm" variant="secondary" onClick={() => void staffsQuery.refetch()}>
+                Thử lại
+              </Button>
+            </div>
+          ) : staffs.length === 0 ? (
+            <div className="py-10 text-center border border-dashed border-slate-200 rounded-xl text-xs text-slate-500">
+              Chưa có nhân viên nào trong gian hàng. Bấm &ldquo;+ Tạo nhân viên mới&rdquo; để thêm nhân viên cho quán.
             </div>
           ) : (
             <div className="overflow-x-auto">

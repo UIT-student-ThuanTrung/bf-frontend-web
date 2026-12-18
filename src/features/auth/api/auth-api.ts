@@ -327,6 +327,10 @@ export async function switchTenant(tenantId: string, signal?: AbortSignal) {
   return z.object({ accessToken: z.string().min(1), currentTenant: tenantSummarySchema }).parse(data);
 }
 
+export function listStaffs(signal?: AbortSignal): Promise<StaffResponse[]> {
+  return apiClient<StaffResponse[]>("/api/v1/auth/staffs", { signal });
+}
+
 export function createStaff(body: CreateStaffRequest): Promise<StaffResponse> {
   return apiClient<StaffResponse>("/api/v1/auth/staffs", { method: "POST", body });
 }
