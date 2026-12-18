@@ -1,8 +1,9 @@
 import { z } from "zod";
 import type { components } from "@/shared/api/generated/schema";
+import { uuidString } from "@/shared/lib/uuid-schema";
 
 type Schema = components["schemas"];
-const id = z.string().uuid();
+const id = uuidString();
 const number = z.number().finite();
 // Metadata tùy chọn của DTO được chuẩn hóa thành thiếu giá trị để hiển thị dấu —.
 const metadata = z.string().nullish().transform(value => value ?? undefined);

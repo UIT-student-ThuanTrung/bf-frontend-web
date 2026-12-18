@@ -18,8 +18,43 @@ export function StockBalances({ initialIngredientId = "" }: { initialIngredientI
   const filters: BalanceFilters = { q, isActive: activeFilter(active), belowMin: below ? true : undefined };
   const query = useBalances(filters, page, size, context.ready);
   if (!context.ready) return <section><h1>Tồn kho</h1><MissingBranch /></section>;
+  const rows = query.data?.content ?? [];
+  const totalValueOnPage = rows.reduce((sum, row) => sum + (row.stockValue ?? 0), 0);
+  const belowMinCount = rows.filter(row => row.belowMin).length;
+  const negativeCount = rows.filter(row => Number(row.quantity) < 0).length;
   return <section aria-label="Tồn kho hiện tại">
-    <h1>Tồn kho</h1><p>Chi nhánh: <strong>{context.branch?.name}</strong>. Chỉ đọc dữ liệu máy chủ; không tạo giao dịch khi xem.</p>
+    <div className="inventory-title">
+      <div><h1>Tồn kho</h1><p className="inventory-meta">Chi nhánh: <strong>{context.branch?.name}</strong> · Chỉ đọc dữ liệu máy chủ; xuất toàn bộ dữ liệu khớp bộ lọc đã áp dụng.</p></div>
+      <button disabled={context.busy || !context.online} onClick={() => void action.run(async signal => {
+        setNotice(""); setLimit(false);
+        try { const file = await exportBalances(filters, signal); saveWorkbook(file); setNotice(`Đã chuẩn bị tệp ${file.filename} theo toàn bộ bộ lọc đã áp dụng.`); }
+        catch (error) { setLimit(error instanceof ApiError && error.status === 400); throw error; }
+      })}>{action.busy ? "Đang xuất tồn kho…" : "Tồn kho Excel"}</button>
+    </div>
+    {query.data && (
+      <div className="inventory-kpi-grid" aria-label="Tổng quan tồn kho">
+        <div className="inventory-kpi-card is-primary">
+          <span className="inventory-kpi-label">Tổng mã nguyên liệu</span>
+          <strong className="inventory-kpi-value">{query.data.totalElements}</strong>
+          <span className="inventory-kpi-sub">Khớp bộ lọc hiện tại</span>
+        </div>
+        <div className="inventory-kpi-card">
+          <span className="inventory-kpi-label">Giá trị tồn (trang này)</span>
+          <strong className="inventory-kpi-value">{formatVnd(totalValueOnPage)}</strong>
+          <span className="inventory-kpi-sub">{rows.length} dòng đang hiển thị</span>
+        </div>
+        <div className={belowMinCount > 0 ? "inventory-kpi-card is-warning" : "inventory-kpi-card"}>
+          <span className="inventory-kpi-label">Dưới tồn tối thiểu</span>
+          <strong className="inventory-kpi-value">{belowMinCount}</strong>
+          <span className="inventory-kpi-sub">Cần lên kế hoạch nhập hàng</span>
+        </div>
+        <div className={negativeCount > 0 ? "inventory-kpi-card is-danger" : "inventory-kpi-card"}>
+          <span className="inventory-kpi-label">Tồn âm (QĐ-04)</span>
+          <strong className="inventory-kpi-value">{negativeCount}</strong>
+          <span className="inventory-kpi-sub">Cần đối soát kiểm kê ngay</span>
+        </div>
+      </div>
+    )}
     <StockAlerts />
     <form className="inventory-filters" aria-label="Lọc tồn kho" onSubmit={event => { event.preventDefault(); setQ(search.trim()); setPage(0); setSelected(""); }}>
       <label>Tìm tồn theo tên hoặc mã<input maxLength={120} value={search} onChange={event => setSearch(event.target.value)} /></label>
@@ -28,18 +63,11 @@ export function StockBalances({ initialIngredientId = "" }: { initialIngredientI
       <PageSize value={size} change={value => { setSize(value); setPage(0); }} /><button className="primary">Áp dụng tồn kho</button>
       <button type="button" onClick={() => { setQ(""); setSearch(""); setActive(""); setBelow(false); setPage(0); setSelected(""); }}>Xóa bộ lọc tồn kho</button>
     </form>
-    <p className="inventory-meta">Xuất toàn bộ dữ liệu khớp bộ lọc đã áp dụng, không chỉ trang hiện tại. Ngưỡng 0 vẫn là 0; nhãn dưới tồn tối thiểu do máy chủ xác định.</p>
-    <button disabled={context.busy || !context.online} onClick={() => void action.run(async signal => {
-      setNotice(""); setLimit(false);
-      try { const file = await exportBalances(filters, signal); saveWorkbook(file); setNotice(`Đã chuẩn bị tệp ${file.filename} theo toàn bộ bộ lọc đã áp dụng.`); }
-      catch (error) { setLimit(error instanceof ApiError && error.status === 400); throw error; }
-    })}>{action.busy ? "Đang xuất tồn kho…" : "Tồn kho Excel"}</button>
     {notice && <p role="status" className="cp4-success">{notice}</p>}{action.message && <p role="alert" className="cp4-error">{action.message}</p>}{limit && <p>Hãy thu hẹp bộ lọc nếu vượt giới hạn. Không tải bản xuất bị cắt ngầm.</p>}
     {query.isPending ? <p role="status">Đang tải tồn kho…</p> : query.isError ? <ReadError error={query.error} busy={query.isFetching} retry={() => void query.refetch()} /> : <>
-      {!query.data.content.length ? <p role="status">Không có tồn kho khớp bộ lọc. Hãy xóa bộ lọc hoặc chọn chi nhánh khác nếu có quyền.</p> : <table className="inventory-summary" aria-label="Danh sách tồn kho"><thead><tr><th>Tên / Mã</th><th>Số lượng</th><th>Tồn tối thiểu</th><th>Giá vốn bình quân</th><th>Giá trị tồn</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{query.data.content.map(row => <tr key={row.ingredientId}>
-        <td data-label="Tên / Mã"><strong>{row.name}</strong><br /><code>{row.ingredientCode}</code></td><td data-label="Số lượng" className="inventory-number">{formatQuantity(row.quantity)} {row.baseUnit}</td><td data-label="Tồn tối thiểu" className="inventory-number">{formatQuantity(row.minStock)} {row.baseUnit}</td><td data-label="Giá vốn bình quân" className="inventory-number">{formatCost(row.avgCost)}</td><td data-label="Giá trị tồn" className="inventory-number">{row.stockValue === null ? "Đang đối soát giá vốn" : formatVnd(row.stockValue)}</td><td data-label="Trạng thái">{row.isActive ? "Đang hiện" : "Đã ẩn"}{row.belowMin && <p className="inventory-warning">! Dưới tồn tối thiểu</p>}</td><td data-label="Thao tác"><button onClick={() => setSelected(row.ingredientId)}>Thẻ kho {row.ingredientCode}</button></td>
-      </tr>)}</tbody></table>}
-      <InventoryPagination data={query.data} busy={query.isFetching || context.busy} change={setPage} />
+      {!query.data.content.length ? <p role="status">Không có tồn kho khớp bộ lọc. Hãy xóa bộ lọc hoặc chọn chi nhánh khác nếu có quyền.</p> : <div className="inventory-card-shell"><table className="inventory-summary" aria-label="Danh sách tồn kho"><thead><tr><th>Tên / Mã</th><th>Số lượng</th><th>Tồn tối thiểu</th><th>Giá vốn bình quân</th><th>Giá trị tồn</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{query.data.content.map(row => <tr key={row.ingredientId} className={row.belowMin ? "inventory-row-alert" : undefined}>
+        <td data-label="Tên / Mã"><strong>{row.name}</strong><div style={{ marginTop: 4 }}><code className="inventory-code-chip">{row.ingredientCode}</code></div></td><td data-label="Số lượng" className="inventory-number">{formatQuantity(row.quantity)} {row.baseUnit}</td><td data-label="Tồn tối thiểu" className="inventory-number">{formatQuantity(row.minStock)} {row.baseUnit}</td><td data-label="Giá vốn bình quân" className="inventory-number">{formatCost(row.avgCost)}</td><td data-label="Giá trị tồn" className="inventory-number">{row.stockValue === null ? "Đang đối soát giá vốn" : formatVnd(row.stockValue)}</td><td data-label="Trạng thái"><div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}><span className={row.isActive ? "inventory-pill is-active" : "inventory-pill is-inactive"}>{row.isActive ? "Đang hiện" : "Đã ẩn"}</span>{row.belowMin && <span className="inventory-pill is-warning">! Dưới tồn tối thiểu</span>}</div></td><td data-label="Thao tác"><button onClick={() => setSelected(row.ingredientId)}>Thẻ kho {row.ingredientCode}</button></td>
+      </tr>)}</tbody></table><InventoryPagination data={query.data} busy={query.isFetching || context.busy} change={setPage} /></div>}
     </>}
     {selected && <StockCard key={selected} id={selected} close={() => setSelected("")} />}
   </section>;

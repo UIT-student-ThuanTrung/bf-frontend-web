@@ -151,6 +151,13 @@ export interface StaffResponse {
   status: string;
   createdAt?: string;
   branchId?: string | null;
+  pinLocked?: boolean;
+  pinLockedUntil?: string | null;
+}
+
+export interface StaffUnlockResponse {
+  userId: string;
+  wasLocked: boolean;
 }
 
 export interface CreateStaffRequest {
@@ -189,12 +196,10 @@ export interface UpdatePaymentSettingsRequest {
 }
 
 export interface VietQrVerificationResponse {
-  verificationId?: string;
-  referenceCode?: string;
-  amount?: number;
-  qrPayload?: string;
-  qrUrl?: string;
-  expiresAt?: string;
+  reference: string;
+  amount: number;
+  qrCode: string;
+  expiresAt: string;
 }
 
 const tenantSummarySchema = z.object({
@@ -327,6 +332,10 @@ export async function switchTenant(tenantId: string, signal?: AbortSignal) {
   return z.object({ accessToken: z.string().min(1), currentTenant: tenantSummarySchema }).parse(data);
 }
 
+export function listStaffs(signal?: AbortSignal): Promise<StaffResponse[]> {
+  return apiClient<StaffResponse[]>("/api/v1/auth/staffs", { signal });
+}
+
 export function createStaff(body: CreateStaffRequest): Promise<StaffResponse> {
   return apiClient<StaffResponse>("/api/v1/auth/staffs", { method: "POST", body });
 }
@@ -338,8 +347,8 @@ export function assignStaffBranch(staffId: string, branchId?: string): Promise<S
   });
 }
 
-export function unlockStaffLogin(staffId: string): Promise<void> {
-  return apiClient<void>(`/api/v1/auth/staffs/${staffId}/unlock-login`, { method: "POST" });
+export function unlockStaffLogin(staffId: string): Promise<StaffUnlockResponse> {
+  return apiClient<StaffUnlockResponse>(`/api/v1/auth/staffs/${staffId}/unlock-login`, { method: "POST" });
 }
 
 export function getBranchPaymentSettings(branchId: string): Promise<PaymentSettingsResponse> {
@@ -359,6 +368,6 @@ export function updateBranchPaymentSettings(
 export function startVietQrVerification(branchId: string): Promise<VietQrVerificationResponse> {
   return apiClient<VietQrVerificationResponse>(
     `/api/v1/auth/branches/${branchId}/payment-settings/vietqr-verification`,
-    { method: "POST" },
+    { method: "POST", noRefresh: true },
   );
 }

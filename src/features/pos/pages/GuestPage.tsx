@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import QRCode from "qrcode";
 import { env } from "@/shared/config/env";
 import { formatVnd } from "@/shared/lib/format";
+import { paymentQrImage } from "@/shared/lib/payment-qr";
 import type { components } from "@/shared/api/generated/schema";
 import "../components/ticket.css";
 
@@ -54,9 +54,10 @@ export default function GuestPage() {
   }, [view?.deadline]);
   useEffect(() => {
     let live = true;
-    if (view?.qr) void QRCode.toDataURL(view.qr, { width: 288 }).then(url => {
+    image("");
+    if (view?.qr) void paymentQrImage(view.qr, 288).then(url => {
       if (live) image(url);
-    }).catch(() => warn("Vui lòng thanh toán tại quầy."));
+    }).catch(() => { if (live) warn("Vui lòng thanh toán tại quầy."); });
     return () => { live = false; };
   }, [view?.qr]);
   async function submit(qr: boolean) {
@@ -111,7 +112,7 @@ export default function GuestPage() {
               view.state === "PAID" ? "Đã thanh toán" : "Vui lòng kiểm tra đơn với thu ngân"}</h2>
             {view.state === "SENT" && <>
               <p>Tổng tiền {formatVnd(view.total ?? 0)}</p>
-              {view.qr && payment ? <img src={payment} alt="VietQR thanh toán" /> :
+              {view.qr && payment ? <img src={payment} referrerPolicy="no-referrer" alt="VietQR thanh toán" /> :
                 <button disabled={busy} onClick={() => void submit(true)}>Thanh toán VietQR</button>}
             </>}
           </section>}

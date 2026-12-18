@@ -39,6 +39,11 @@ export function PrintersPage() {
   const [port, setPort] = useState("9100");
   const [cashDrawerEnabled, setCashDrawerEnabled] = useState(false);
   const [autoFailover, setAutoFailover] = useState(true);
+  const [printerFieldErrors, setPrinterFieldErrors] = useState<{
+    name?: string;
+    ipAddress?: string;
+    port?: string;
+  }>({});
 
   // Cash drawer manual open
   const [drawerPrinterId, setDrawerPrinterId] = useState("");
@@ -119,7 +124,24 @@ export function PrintersPage() {
 
   function handleAddPrinter(e: FormEvent) {
     e.preventDefault();
-    if (!name.trim()) return;
+    const errors: { name?: string; ipAddress?: string; port?: string } = {};
+    if (!name.trim()) {
+      errors.name = "Vui lòng nhập tên máy in.";
+    }
+    if (connectionType === "LAN") {
+      if (!ipAddress.trim()) {
+        errors.ipAddress = "Máy in kết nối LAN bắt buộc nhập địa chỉ IP.";
+      }
+      const parsedPort = Number(port);
+      if (!Number.isInteger(parsedPort) || parsedPort < 1 || parsedPort > 65535) {
+        errors.port = "Cổng phải là số nguyên từ 1 đến 65535.";
+      }
+    }
+    if (Object.keys(errors).length > 0) {
+      setPrinterFieldErrors(errors);
+      return;
+    }
+    setPrinterFieldErrors({});
     createPrinterMut.mutate();
   }
 
@@ -225,6 +247,7 @@ export function PrintersPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <form
           onSubmit={handleManualOpenDrawer}
+          noValidate
           className="bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-6 space-y-4"
         >
           <div className="flex items-center justify-between">
@@ -295,14 +318,18 @@ export function PrintersPage() {
       {/* Add Printer Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-          <form onSubmit={handleAddPrinter} className="w-full max-w-md bg-white rounded-2xl p-6 space-y-4 shadow-xl">
+          <form onSubmit={handleAddPrinter} noValidate className="w-full max-w-md bg-white rounded-2xl p-6 space-y-4 shadow-xl">
             <h3 className="text-base font-semibold text-slate-900">Thêm máy in mới (US-31)</h3>
             <Input
               id="pr-name"
               label="Tên máy in"
               placeholder="Epson TM-T82 Bếp Nóng"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              error={printerFieldErrors.name}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (printerFieldErrors.name) setPrinterFieldErrors((prev) => ({ ...prev, name: undefined }));
+              }}
               required
             />
             <div className="grid grid-cols-2 gap-3">
@@ -379,10 +406,28 @@ export function PrintersPage() {
                     id="pr-ip"
                     label="Địa chỉ IP"
                     value={ipAddress}
-                    onChange={(e) => setIpAddress(e.target.value)}
+                    error={printerFieldErrors.ipAddress}
+                    onChange={(e) => {
+                      setIpAddress(e.target.value);
+                      if (printerFieldErrors.ipAddress) {
+                        setPrinterFieldErrors((prev) => ({ ...prev, ipAddress: undefined }));
+                      }
+                    }}
                   />
                 </div>
-                <Input id="pr-port" label="Cổng" type="number" value={port} onChange={(e) => setPort(e.target.value)} />
+                <Input
+                  id="pr-port"
+                  label="Cổng"
+                  type="number"
+                  value={port}
+                  error={printerFieldErrors.port}
+                  onChange={(e) => {
+                    setPort(e.target.value);
+                    if (printerFieldErrors.port) {
+                      setPrinterFieldErrors((prev) => ({ ...prev, port: undefined }));
+                    }
+                  }}
+                />
               </div>
             )}
             <div className="space-y-2 text-sm text-slate-700">
@@ -400,7 +445,13 @@ export function PrintersPage() {
               </label>
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <Button variant="secondary" onClick={() => setShowModal(false)}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setPrinterFieldErrors({});
+                  setShowModal(false);
+                }}
+              >
                 Hủy
               </Button>
               <Button type="submit" disabled={createPrinterMut.isPending}>

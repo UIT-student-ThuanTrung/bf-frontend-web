@@ -26,7 +26,7 @@ export async function selectBranch(branchId: string, signal: AbortSignal) {
 
 
 export interface CreateBranchInput {
-  branchCode: string;
+  branchCode?: string;
   name: string;
   address?: string;
   phone?: string;
@@ -38,6 +38,13 @@ export async function createBranch(body: CreateBranchInput, signal: AbortSignal)
     throw new ApiError("Chỉ chủ gian hàng được tạo chi nhánh.", 403);
   }
   if (!body.name.trim()) throw new ApiError("Vui lòng nhập tên chi nhánh.", 400);
-  const data = await apiClient("/api/v1/auth/branches", { method: "POST", body, signal });
+  const trimmedCode = body.branchCode?.trim();
+  const payload = {
+    ...(trimmedCode ? { branchCode: trimmedCode } : {}),
+    name: body.name.trim(),
+    ...(body.address?.trim() ? { address: body.address.trim() } : {}),
+    ...(body.phone?.trim() ? { phone: body.phone.trim() } : {}),
+  };
+  const data = await apiClient("/api/v1/auth/branches", { method: "POST", body: payload, signal });
   return branchSchema.parse(data);
 }

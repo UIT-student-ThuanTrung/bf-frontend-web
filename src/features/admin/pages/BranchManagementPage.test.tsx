@@ -50,6 +50,36 @@ describe("Owner branch management", () => {
     expect(fetcher.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
   });
 
+  it("allows creating a branch without branchCode so backend auto-generates it, and shows validation when name is missing", async () => {
+    const main = { branchId: branchA, branchCode: "CN_MAIN", name: "Chi nhánh chính", timezone: "Asia/Ho_Chi_Minh" };
+    const created = { ...main, branchId: branchB, branchCode: "CN-002", name: "Chi nhánh Quận 1" };
+    let added = false;
+    const fetcher = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        expect(JSON.parse(String(init.body))).toEqual({ name: "Chi nhánh Quận 1" });
+        added = true;
+        return json(created, 201);
+      }
+      return json({ tenantId, currentBranchId: branchA, canSwitch: true, branches: added ? [main, created] : [main] });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    renderPage("OWNER");
+
+    expect(await screen.findByText("Chi nhánh chính")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Tạo chi nhánh" }));
+
+    // Nhấn Lưu khi chưa nhập tên chi nhánh phải hiện cảnh báo rõ ràng
+    fireEvent.click(screen.getByRole("button", { name: "Lưu chi nhánh" }));
+    expect(await screen.findByText("Vui lòng nhập tên chi nhánh.")).toBeInTheDocument();
+    expect(fetcher.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+
+    // Chỉ nhập tên chi nhánh (để trống mã chi nhánh) vẫn tạo được
+    fireEvent.change(screen.getByLabelText("Tên chi nhánh"), { target: { value: "Chi nhánh Quận 1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu chi nhánh" }));
+    expect(await screen.findByText("Chi nhánh Quận 1")).toBeInTheDocument();
+    expect(await screen.findByText("Đã tạo chi nhánh Chi nhánh Quận 1 (CN-002).")).toBeInTheDocument();
+  });
+
   it.each([
     ["BRANCH_PLAN_LIMIT_REACHED", "Gian hàng đã đạt giới hạn chi nhánh đang hoạt động theo gói."],
     ["BRANCH_CODE_ALREADY_EXISTS", "Mã chi nhánh đã được sử dụng trong gian hàng này."],

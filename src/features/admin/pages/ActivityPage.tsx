@@ -19,17 +19,30 @@ export function ActivityPage() {
 
 function Sources() {
   const [source, select] = useState("inventory");
-  return <>
-    <nav aria-label="Nguồn nhật ký" className="cp4-actions">
-      <button aria-pressed={source === "inventory"} onClick={() => select("inventory")}>Kho</button>
-      <button aria-pressed={source === "cancel"} onClick={() => select("cancel")}>Hủy món</button>
-      <button aria-pressed={source === "pos"} onClick={() => select("pos")}>Hoàn tiền và phê duyệt</button>
-      <button aria-pressed={source === "prices"} onClick={() => select("prices")}>Giá bán</button>
-      <button aria-pressed={source === "auth"} onClick={() => select("auth")}>Tài khoản và thiết bị</button>
+  const tabs = [
+    { id: "inventory", label: "Kho" },
+    { id: "cancel", label: "Hủy món" },
+    { id: "pos", label: "Hoàn tiền và phê duyệt" },
+    { id: "prices", label: "Giá bán" },
+    { id: "auth", label: "Tài khoản và thiết bị" },
+  ] as const;
+  return <div className="space-y-4">
+    <nav aria-label="Nguồn nhật ký" className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-white p-1 shadow-sm gap-1">
+      {tabs.map(tab => (
+        <button
+          key={tab.id}
+          type="button"
+          aria-pressed={source === tab.id}
+          onClick={() => select(tab.id)}
+          className={source === tab.id
+            ? "rounded-lg bg-[#0070F4] px-4 py-2 text-sm font-semibold text-white shadow-sm"
+            : "rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100"}
+        >{tab.label}</button>
+      ))}
     </nav>
-    <p>Nhật ký chưa có lịch sử đổi PIN. Một số thao tác chưa có thông tin thiết bị.</p>
+    <p className="text-xs text-slate-500">Nhật ký chưa có lịch sử đổi PIN. Một số thao tác chưa có thông tin thiết bị.</p>
     {source === "cancel" ? <CancellationHistory /> : <History key={source} prices={source === "prices"} auth={source === "auth"} pos={source === "pos"} />}
-  </>;
+  </div>;
 }
 
 function History({ prices, auth, pos }: { prices: boolean; auth: boolean; pos: boolean }) {
@@ -47,12 +60,22 @@ function History({ prices, auth, pos }: { prices: boolean; auth: boolean; pos: b
     filter({ ...filters, from: data.fromInclusive, to: data.toExclusive });
     turn(next);
   }
-  return <section className="cp4-screen space-y-4">
-    <h1 className="text-2xl font-bold">Nhật ký hoạt động</h1>
-    <p>Chi nhánh hiện tại · 12 tháng gần nhất. {prices ? "Giá sản phẩm và biến thể. Khi đặt hoặc gỡ giá riêng, phía không có giá riêng dùng giá gốc." : auth ? "Nhân viên, quyền theo vai trò và thiết bị POS." : pos
-      ? "Mỗi khoản hoàn hiển thị riêng. Với phê duyệt, lọc theo người duyệt."
-      : "Đã kết nối kiểm kê, cân bằng kho và xuất hủy."}</p>
-    <form onSubmit={event => {
+  return <section className="cp4-screen space-y-5">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">Nhật ký hoạt động</h1>
+        <p className="mt-1 text-sm text-slate-500">Chi nhánh hiện tại · 12 tháng gần nhất. {prices ? "Giá sản phẩm và biến thể. Khi đặt hoặc gỡ giá riêng, phía không có giá riêng dùng giá gốc." : auth ? "Nhân viên, quyền theo vai trò và thiết bị POS." : pos
+          ? "Mỗi khoản hoàn hiển thị riêng. Với phê duyệt, lọc theo người duyệt."
+          : "Đã kết nối kiểm kê, cân bằng kho và xuất hủy."}</p>
+      </div>
+      {data && (
+        <button disabled={busy || !data.entries.length} onClick={() => void action.run(async signal => {
+          const count = await downloadActivity({ ...filters, from: data.fromInclusive, to: data.toExclusive }, signal);
+          action.setMessage("Đã xuất " + count + " bản ghi.");
+        })}>{action.busy ? "Đang xuất…" : "Xuất CSV theo bộ lọc đã áp dụng"}</button>
+      )}
+    </div>
+    <form className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" onSubmit={event => {
       event.preventDefault();
       const form = new FormData(event.currentTarget);
       const get = (key: string) => String(form.get(key) ?? "").trim() || undefined;
@@ -65,7 +88,7 @@ function History({ prices, auth, pos }: { prices: boolean; auth: boolean; pos: b
       filter(next);
       turn(0);
     }}>
-      <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">
+      <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 items-end border-0 p-0">
         <label>Mã nhân viên<input name="actor" placeholder="UUID nhân viên" pattern="[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}" /></label>
         <label>Thao tác<select name="action"><option value="">Tất cả</option>
           {Object.entries(prices ? priceActions : auth ? authActions : pos ? posActions : actions).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
@@ -75,30 +98,30 @@ function History({ prices, auth, pos }: { prices: boolean; auth: boolean; pos: b
         <button className="primary">Lọc nhật ký</button>
       </fieldset>
     </form>
-    {action.message && <p role="status">{action.message}</p>}
+    {action.message && <p role="status" className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-medium text-blue-800">{action.message}</p>}
     {query.isError ? <ReadError error={query.error} retry={() => void query.refetch()} /> :
-      query.isPaused ? <p role="alert">Chưa kết nối để đọc nhật ký.</p> :
-      !data ? <p role="status">Đang đọc nhật ký…</p> : <>
-        <button disabled={busy || !data.entries.length} onClick={() => void action.run(async signal => {
-          const count = await downloadActivity({ ...filters, from: data.fromInclusive, to: data.toExclusive }, signal);
-          action.setMessage("Đã xuất " + count + " bản ghi.");
-        })}>{action.busy ? "Đang xuất…" : "Xuất CSV theo bộ lọc đã áp dụng"}</button>
-        {!data.entries.length && <p>Không có bản ghi phù hợp.</p>}
-        {data.entries.map(row => <details className="break-all rounded-lg border p-3" key={row.eventKey}>
-          <summary className="cursor-pointer">
-            {formatDateTime(row.occurredAt, true)} · {actionLabels[row.action]} · Nhân viên {row.actorId}
-          </summary>
-          <p>Đối tượng {row.resourceId}</p>
-          {row.detailId && <p>Dòng {row.detailId}</p>}
-          {row.requesterId && <p>Người yêu cầu · {row.requesterId}</p>}
-          {row.amount != null && <p>Số tiền hoàn · {row.amount.toLocaleString("vi-VN")} đ</p>}
-          <p>Thiết bị · {row.deviceId ?? unavailable}</p>
-          <p>Trước · {display(row.beforeValue)}</p>
-          <p>Sau · {display(row.afterValue)}</p>
-        </details>)}
+      query.isPaused ? <p role="alert" className="cp4-error">Chưa kết nối để đọc nhật ký.</p> :
+      !data ? <p role="status" className="text-sm text-slate-500">Đang đọc nhật ký…</p> : <>
+        {!data.entries.length && <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">Không có bản ghi phù hợp.</div>}
+        <div className="space-y-2.5">
+          {data.entries.map(row => <details className="break-all rounded-xl border border-slate-200 bg-white p-4 shadow-sm" key={row.eventKey}>
+            <summary className="cursor-pointer text-sm font-medium text-slate-800">
+              {formatDateTime(row.occurredAt, true)} · {actionLabels[row.action]} · Nhân viên {row.actorId}
+            </summary>
+            <div className="mt-3 grid gap-2 border-t border-slate-100 pt-3 text-sm text-slate-700 sm:grid-cols-2">
+              <p>Đối tượng {row.resourceId}</p>
+              {row.detailId && <p>Dòng {row.detailId}</p>}
+              {row.requesterId && <p>Người yêu cầu · {row.requesterId}</p>}
+              {row.amount != null && <p>Số tiền hoàn · {row.amount.toLocaleString("vi-VN")} đ</p>}
+              <p>Thiết bị · {row.deviceId ?? unavailable}</p>
+              <p className="sm:col-span-2 rounded-lg bg-slate-50 p-2.5">Trước · {display(row.beforeValue)}</p>
+              <p className="sm:col-span-2 rounded-lg bg-emerald-50/60 p-2.5">Sau · {display(row.afterValue)}</p>
+            </div>
+          </details>)}
+        </div>
         <div className="cp4-actions">
           <button disabled={busy || !page} onClick={() => navigate(page - 1)}>Trang trước</button>
-          <span>Trang {page + 1}</span>
+          <span className="text-sm font-medium text-slate-600">Trang {page + 1}</span>
           <button disabled={busy || !data.hasMore} onClick={() => navigate(page + 1)}>Trang sau</button>
         </div>
       </>}

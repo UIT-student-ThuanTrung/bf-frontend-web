@@ -85,24 +85,37 @@ export function BranchShifts({ disabled }: { disabled: boolean }) {
       lock.current = false; setBusy(false);
     }
   }
+  const openCount = query.data?.filter(row => row.status === "OPEN").length ?? 0;
+  const lockedCount = query.data?.filter(row => row.status === "LOCKED").length ?? 0;
   return <section className="cp4-panel">
-    <h3>Ca tại chi nhánh</h3>
-    <button disabled={busy || query.isFetching} onClick={() => void query.refetch()}>Tải lại danh sách ca</button>
-    {message && <p role="status">{message}</p>}
+    <div className="shift-panel-head">
+      <h3>Ca tại chi nhánh</h3>
+      <button disabled={busy || query.isFetching} onClick={() => void query.refetch()}>Tải lại danh sách ca</button>
+    </div>
+    {message && <p role="status" className="cp4-success">{message}</p>}
     {query.isError ? <ReadError error={query.error} retry={() => void query.refetch()} /> : !query.data ? <p>Đang tải ca…</p> : <>
-      {!!pending && <p role="alert">{pending} ca cần duyệt chênh lệch</p>}
-      {!query.data.length && <p>Chưa có ca tại chi nhánh.</p>}
-      {query.data.map(row => <article key={row.shiftId}>
-        <strong>{row.label} · {statusName(row.status)}</strong>
-        <p>{time(row.openedAt)} · Ca {row.shiftId} · Người mở {row.openedBy}</p>
+      <div className="shift-kpi-grid" aria-label="Tổng quan ca chi nhánh">
+        <div className="shift-kpi-card is-primary"><span className="shift-kpi-label">Tổng số ca</span><strong className="shift-kpi-value">{query.data.length}</strong></div>
+        <div className="shift-kpi-card"><span className="shift-kpi-label">Đang mở</span><strong className="shift-kpi-value">{openCount}</strong></div>
+        <div className={pending ? "shift-kpi-card is-warning" : "shift-kpi-card"}><span className="shift-kpi-label">Chờ duyệt lệch</span><strong className="shift-kpi-value">{pending ?? 0}</strong></div>
+        <div className="shift-kpi-card"><span className="shift-kpi-label">Đã khóa sổ</span><strong className="shift-kpi-value">{lockedCount}</strong></div>
+      </div>
+      {!!pending && <p role="alert" className="cp4-error">{pending} ca cần duyệt chênh lệch</p>}
+      {!query.data.length && <p style={{ color: "#64748b" }}>Chưa có ca tại chi nhánh.</p>}
+      {query.data.map(row => <article key={row.shiftId} className="shift-item-card">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+          <strong>{row.label} · {statusName(row.status)}</strong>
+          <span className={row.status === "OPEN" ? "shift-pill is-open" : row.status === "VARIANCE_REVIEW" ? "shift-pill is-warning" : "shift-pill is-locked"}>{statusName(row.status)}</span>
+        </div>
+        <p style={{ margin: 0, color: "#64748b", fontSize: 13 }}>{time(row.openedAt)} · Ca {row.shiftId} · Người mở {row.openedBy}</p>
         {row.statement && <ShiftReport data={row.statement} status={row.status} />}
-        {row.approvedBy && <p>Đã duyệt bởi {row.approvedBy} · {row.approvalReason}</p>}
+        {row.approvedBy && <p style={{ margin: 0, fontSize: 13 }}>Đã duyệt bởi {row.approvedBy} · {row.approvalReason}</p>}
         {((row.status === "OPEN" && row.openedBy !== actor) ||
           (row.status === "VARIANCE_REVIEW" && row.statement && row.statement.closedBy !== actor) ||
           (row.status === "CLOSED" && (row.approvedBy ?? row.statement?.closedBy) === actor)) &&
-          <button disabled={blocked} onClick={() => { select(row); warn(""); notify(""); }}>
+          <div><button className="primary" disabled={blocked} onClick={() => { select(row); warn(""); notify(""); }}>
             {row.status === "OPEN" ? "Chốt thay" : row.status === "CLOSED" ? "Tiếp tục khóa ca" : "Duyệt chênh lệch"}
-          </button>}
+          </button></div>}
       </article>)}
     </>}
     {selected && <Dialog title={(approve ? "Duyệt chênh lệch · " : "Chốt thay · ") + selected.label} busy={busy} onClose={() => select(undefined)}>

@@ -56,18 +56,24 @@ function OverrideForm({ product, disabled, save, reset }: {
   reset: () => void;
 }) {
   const [price, setPrice] = useState(product.priceOverride?.toString() ?? "");
+  const [priceError, setPriceError] = useState<string | undefined>();
   const [availability, setAvailability] = useState(product.availabilityOverride === null
     ? "" : product.availabilityOverride ? "sell" : "pause");
   const configured = product.priceOverride !== null || product.availabilityOverride !== null;
-  const validPrice = price === "" || (/^[0-9]{1,12}$/.test(price) && Number.isSafeInteger(Number(price)));
+  const trimmedPrice = price.trim();
+  const validPrice = trimmedPrice === "" || (/^[0-9]{1,12}$/.test(trimmedPrice) && Number.isSafeInteger(Number(trimmedPrice)));
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!disabled && validPrice) {
-      save({ priceOverride: price === "" ? null : Number(price), available: availability === "" ? null : availability === "sell" });
+    if (disabled) return;
+    if (!validPrice) {
+      setPriceError("Giá ghi đè phải là số nguyên không âm (tối đa 12 chữ số).");
+      return;
     }
+    setPriceError(undefined);
+    save({ priceOverride: trimmedPrice === "" ? null : Number(trimmedPrice), available: availability === "" ? null : availability === "sell" });
   }
 
-  return <form className="space-y-3" onSubmit={submit}>
+  return <form className="space-y-3" noValidate onSubmit={submit}>
     <p>Trạng thái hiện tại · {product.available ? "Đang bán" : "Đang ngưng bán"}</p>
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm" aria-label="Giá theo cỡ món">
@@ -79,8 +85,12 @@ function OverrideForm({ product, disabled, save, reset }: {
         </tr>)}</tbody>
       </table>
     </div>
-    <Input id="branch-menu-price" label="Giá ghi đè (₫)" inputMode="numeric" pattern="[0-9]{1,12}"
-      value={price} disabled={disabled} onChange={event => setPrice(event.target.value)} />
+    <Input id="branch-menu-price" label="Giá ghi đè (₫)" inputMode="numeric"
+      value={price} error={priceError} disabled={disabled}
+      onChange={event => {
+        setPrice(event.target.value);
+        if (priceError) setPriceError(undefined);
+      }} />
     <p className="text-sm">Để trống để dùng giá mặc định của từng cỡ món. Giá ghi đè áp dụng cho mọi cỡ.</p>
     <label className="block">Trạng thái bán tại chi nhánh
       <select className="block w-full rounded border p-2" disabled={disabled}
@@ -91,7 +101,7 @@ function OverrideForm({ product, disabled, save, reset }: {
       </select>
     </label>
     <div className="flex flex-wrap gap-2">
-      <Button type="submit" disabled={disabled || !validPrice}>Lưu cấu hình món</Button>
+      <Button type="submit" disabled={disabled}>Lưu cấu hình món</Button>
       {configured && <Button type="button" variant="secondary" disabled={disabled} onClick={reset}>Xóa ghi đè</Button>}
     </div>
   </form>;

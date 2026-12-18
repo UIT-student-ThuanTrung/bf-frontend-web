@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import QRCode from "qrcode";
 import { EqualBills } from "./EqualBills";
 import { formatVnd } from "@/shared/lib/format";
+import { paymentQrImage } from "@/shared/lib/payment-qr";
 import { errorMessage } from "@/shared/api/client";
 import { getSessionEpoch, getSessionSignal, registerSessionCleanup } from "@/shared/auth/session";
 import { ReadError } from "@/shared/ui/ReadFeedback";
@@ -94,7 +94,8 @@ function BankSession({ qr, disabled, refresh }: { qr: QrSession; disabled: boole
   const code = latest.data?.status === "PENDING" ? latest.data.qrCode : undefined;
   useEffect(() => {
     let current = true;
-    if (code) void QRCode.toDataURL(code, { width: 288 }).then(value => { if (current) image(value); }).catch(() => { if (current) warn("Không thể hiển thị mã."); });
+    image("");
+    if (code) void paymentQrImage(code, 288).then(value => { if (current) image(value); }).catch(() => { if (current) warn("Không thể hiển thị mã."); });
     return () => { current = false; };
   }, [code]);
   useEffect(() => { if (latest.data?.status === "PAID") refresh(); }, [latest.data?.status, refresh]);
@@ -110,7 +111,7 @@ function BankSession({ qr, disabled, refresh }: { qr: QrSession; disabled: boole
     <p>VietQR · {formatVnd(qr.amount)} · {qr.reference}</p>
     {latest.isError ? <ReadError error={latest.error} retry={() => void latest.refetch()} /> : state && <>
       <p role="status">{{ PENDING: "Đang chờ báo có", PAID: "Đang đối chiếu lại đơn", CANCELED: "Mã đã hủy", EXPIRED: "Mã đã hết hạn", REVIEW: "Giao dịch cần quản lý đối soát" }[state]}</p>
-      {code && url && !disabled && Date.parse(qr.expiresAt) > Date.now() && <img src={url} alt="Mã VietQR cho số dư còn lại" />}
+      {code && url && !disabled && Date.parse(qr.expiresAt) > Date.now() && <img src={url} referrerPolicy="no-referrer" alt="Mã VietQR cho số dư còn lại" />}
       {state !== "REVIEW" && state !== "PAID" && <button disabled={disabled || busy} onClick={() => void cancel()}>{state === "PENDING" ? "Hủy mã VietQR" : "Chọn lại phương thức"}</button>}
     </>}
     {state === "PENDING" && <button disabled={busy || latest.isFetching} onClick={() => void latest.refetch()}>Kiểm tra báo có</button>}

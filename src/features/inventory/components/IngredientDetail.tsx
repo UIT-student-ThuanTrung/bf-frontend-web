@@ -13,16 +13,35 @@ export function IngredientDetail({ id, close, done, opening }: { id: string; clo
   const query = useIngredient(id); const context = useInventoryContext(); const [revision, setRevision] = useState(0);
   return <Dialog title="Chi tiết nguyên liệu" onClose={close} busy={context.busy}>
     {query.isPending ? <p role="status">Đang tải chi tiết…</p> : query.isError ? <ReadError error={query.error} retry={() => void query.refetch()} busy={query.isFetching} /> : <>
-      <dl className="inventory-details"><div><dt>Mã</dt><dd>{query.data.ingredient.ingredientCode}</dd></div><div><dt>Đơn vị gốc</dt><dd>{query.data.ingredient.baseUnit}</dd></div><div><dt>Loại</dt><dd>{query.data.ingredient.kind}</dd></div><div><dt>Nhóm</dt><dd>{query.data.ingredient.groupName ?? "—"}</dd></div><div><dt>Nhà cung cấp mặc định</dt><dd>{query.data.ingredient.defaultSupplierId ?? "—"}</dd></div><div><dt>Giá vốn bình quân</dt><dd>{formatCost(query.data.ingredient.avgCost)}</dd></div></dl>
-      <h3>Đơn vị quy đổi</h3>{query.data.ingredient.units.length ? <ul>{query.data.ingredient.units.map(unit => <li key={unit.unitName}>1 {unit.unitName} = {formatFactor(unit.factorToBase)} {query.data.ingredient.baseUnit}</li>)}</ul> : <p>Chưa khai báo đơn vị quy đổi.</p>}
-      <p>Mã, đơn vị gốc, đơn vị quy đổi, nhóm và nhà cung cấp chỉ đọc sau khi tạo.</p>
-      <button type="button" disabled={context.busy || query.isFetching} onClick={() => void query.refetch().then(result => { if (result.isSuccess) setRevision(value => value + 1); })}>{query.isFetching ? "Đang tải lại…" : "Tải lại phiên bản (nhập lại thay đổi)"}</button>
+      <div className="inventory-detail-section">
+        <div className="inventory-title" style={{ marginBottom: 10 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <code className="inventory-code-chip">{query.data.ingredient.ingredientCode}</code>
+            <span className="inventory-pill is-info">{query.data.ingredient.kind}</span>
+            <span className={query.data.ingredient.isActive ? "inventory-pill is-active" : "inventory-pill is-inactive"}>{query.data.ingredient.isActive ? "Đang hiện" : "Đã ẩn"}</span>
+          </div>
+          <button type="button" disabled={context.busy || query.isFetching} onClick={() => void query.refetch().then(result => { if (result.isSuccess) setRevision(value => value + 1); })}>{query.isFetching ? "Đang tải lại…" : "Tải lại phiên bản (nhập lại thay đổi)"}</button>
+        </div>
+        <dl className="inventory-details"><div><dt>Mã</dt><dd>{query.data.ingredient.ingredientCode}</dd></div><div><dt>Đơn vị gốc</dt><dd>{query.data.ingredient.baseUnit}</dd></div><div><dt>Loại</dt><dd>{query.data.ingredient.kind}</dd></div><div><dt>Nhóm</dt><dd>{query.data.ingredient.groupName ?? "—"}</dd></div><div><dt>Nhà cung cấp mặc định</dt><dd>{query.data.ingredient.defaultSupplierId ?? "—"}</dd></div><div><dt>Giá vốn bình quân</dt><dd className="inventory-number">{formatCost(query.data.ingredient.avgCost)}</dd></div></dl>
+        <p className="inventory-meta" style={{ marginTop: 10 }}>Mã, đơn vị gốc, đơn vị quy đổi, nhóm và nhà cung cấp chỉ đọc sau khi tạo.</p>
+      </div>
+      <div className="inventory-detail-section">
+        <h3>Đơn vị quy đổi</h3>
+        {query.data.ingredient.units.length ? <ul className="inventory-unit-chips">{query.data.ingredient.units.map(unit => <li key={unit.unitName}>1 {unit.unitName} = {formatFactor(unit.factorToBase)} {query.data.ingredient.baseUnit}</li>)}</ul> : <p className="inventory-meta">Chưa khai báo đơn vị quy đổi.</p>}
+      </div>
       {context.canWrite && query.data.ingredient.kind === "RAW" ? <>
-        <h3>Sửa tên, tồn tối thiểu hoặc ẩn/hiện</h3>
-        <IngredientForm key={revision} initial={query.data} done={done} />
-        <BarcodeForm id={id} done={done} />
-        <button type="button" disabled={!context.ready || context.busy || !context.online} onClick={() => opening(query.data.ingredient)}>Nhập tồn đầu kỳ</button>
-      </> : <p>Chế độ chỉ đọc. Không có thao tác xóa nguyên liệu hoặc sửa lịch sử.</p>}
+        <div className="inventory-detail-section">
+          <h3>Sửa tên, tồn tối thiểu hoặc ẩn/hiện</h3>
+          <IngredientForm key={revision} initial={query.data} done={done} />
+        </div>
+        <div className="inventory-detail-section">
+          <BarcodeForm id={id} done={done} />
+        </div>
+        <div className="inventory-detail-section" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
+          <div><h3 style={{ margin: 0 }}>Tồn đầu kỳ chi nhánh</h3><p className="inventory-meta" style={{ margin: "4px 0 0" }}>Ghi nhận số lượng và giá vốn ban đầu cho chi nhánh đang chọn.</p></div>
+          <button type="button" className="primary" disabled={!context.ready || context.busy || !context.online} onClick={() => opening(query.data.ingredient)}>Nhập tồn đầu kỳ</button>
+        </div>
+      </> : <p className="inventory-meta">Chế độ chỉ đọc. Không có thao tác xóa nguyên liệu hoặc sửa lịch sử.</p>}
     </>}
   </Dialog>;
 }

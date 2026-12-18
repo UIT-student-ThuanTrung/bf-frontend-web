@@ -3,11 +3,12 @@ import { z } from "zod";
 import { apiClient, ApiError } from "@/shared/api/client";
 import type { components } from "@/shared/api/generated/schema";
 import { getSessionSnapshot, registerSessionCleanup } from "@/shared/auth/session";
+import { uuidString } from "@/shared/lib/uuid-schema";
 import { branchShifts, counter } from "./shift";
 import { registers } from "./register";
 
 type Schema = components["schemas"];
-const uuid = z.string().uuid();
+const uuid = uuidString();
 const optional = z.string().nullish().transform(s => s ?? undefined);
 const money = z.number().int().nonnegative();
 const payment = z.object({
