@@ -202,6 +202,27 @@ export interface VietQrVerificationResponse {
   expiresAt: string;
 }
 
+export interface BankHubAccount {
+  id: string;
+  bankBin: string;
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+  selected: boolean;
+}
+
+export function startBankHubLink(branchId: string): Promise<{ url: string }> {
+  return apiClient(`/api/v1/auth/branches/${branchId}/bank-hub/link`, { method: "POST" });
+}
+
+export function getBankHubAccounts(branchId: string, signal: AbortSignal): Promise<BankHubAccount[]> {
+  return apiClient(`/api/v1/auth/branches/${branchId}/bank-hub/accounts`, { signal });
+}
+
+export function chooseBankHubAccount(branchId: string, accountId: string): Promise<PaymentSettingsResponse> {
+  return apiClient(`/api/v1/auth/branches/${branchId}/bank-hub/account`, { method: "PUT", body: { accountId } });
+}
+
 const tenantSummarySchema = z.object({
   id: z.string().min(1), tenantCode: z.string(), tenantName: z.string(), status: z.string(),
 });
