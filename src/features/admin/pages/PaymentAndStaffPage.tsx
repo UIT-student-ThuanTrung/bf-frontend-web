@@ -1,6 +1,5 @@
 import { RoleMatrix } from "./RoleMatrix";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import QRCode from "qrcode";
 import { StaffSessionSettings } from "@/features/auth/StaffSessionSettings";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -18,6 +17,7 @@ import { ApiError } from "@/shared/api/client";
 import { useActiveBranch } from "@/shared/auth/branch-context";
 import { useSession } from "@/shared/auth/useSession";
 import { formatVnd } from "@/shared/lib/format";
+import { paymentQrImage } from "@/shared/lib/payment-qr";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Input } from "@/shared/ui/Input";
@@ -28,6 +28,14 @@ const BANKS = [
   { bin: "970407", name: "Techcombank (970407)" },
   { bin: "970415", name: "VietinBank (970415)" },
   { bin: "970418", name: "BIDV (970418)" },
+  { bin: "970416", name: "ACB (970416)" },
+  { bin: "970432", name: "VPBank (970432)" },
+  { bin: "970423", name: "TPBank (970423)" },
+  { bin: "970403", name: "Sacombank (970403)" },
+  { bin: "970448", name: "OCB (970448)" },
+  { bin: "970426", name: "MSB (970426)" },
+  { bin: "970452", name: "KienlongBank (970452)" },
+  { bin: "970424", name: "Shinhan Bank (970424)" },
 ];
 
 const STAFF_ROLES: { value: StaffRole; label: string }[] = [
@@ -154,11 +162,12 @@ export function PaymentAndStaffPage() {
   const verifyMut = useMutation({
     mutationFn: async () => {
       const result = await startVietQrVerification(targetBranchId.trim());
-      const imageUrl = await QRCode.toDataURL(result.qrCode, { width: 224 }).catch(() => null);
+      const imageUrl = await paymentQrImage(result.qrCode, 224).catch(() => null);
       return { ...result, imageUrl };
     },
-    onSuccess: (result) => {
+    onSuccess: async (result) => {
       setVerifySession(result);
+      if (result.reference.startsWith("T")) await settingsQuery.refetch();
     },
     onError: (err) => {
       if (err instanceof ApiError && err.status === 401) {
@@ -544,8 +553,11 @@ export function PaymentAndStaffPage() {
           )}
           {accountSaved && !verifiedAt && verifySession && (
             <div className="space-y-2 rounded-lg border border-slate-200 p-4 text-sm">
-              {verifySession.imageUrl && <img src={verifySession.imageUrl} width={224} height={224} alt="Mã VietQR xác minh" />}
-              <p>Chuyển thử {formatVnd(verifySession.amount)} với nội dung <code>{verifySession.reference}</code>.</p>
+              {verifySession.imageUrl && <img src={verifySession.imageUrl} width={224} height={224}
+                referrerPolicy="no-referrer" alt="Mã VietQR xác minh" />}
+              <p>Chuyển thử {formatVnd(verifySession.amount)} với nội dung{" "}
+                <code>{verifySession.reference.startsWith("T") ? `SEVQR ${verifySession.reference}` : verifySession.reference}</code>.
+              </p>
               <Button variant="secondary" disabled={settingsQuery.isFetching} onClick={async () => {
                 const result = await settingsQuery.refetch();
                 setConfigNotice(result.isError
@@ -563,7 +575,7 @@ export function PaymentAndStaffPage() {
             </Button>
             <Button
               variant="secondary"
-              disabled={paymentActionPending || !accountSaved || Boolean(verifiedAt) || Boolean(verifySession)}
+              disabled={paymentActionPending || !accountSaved || (!verifiedAt && Boolean(verifySession))}
               onClick={() => {
                 setConfigNotice(null);
                 verifyMut.mutate();

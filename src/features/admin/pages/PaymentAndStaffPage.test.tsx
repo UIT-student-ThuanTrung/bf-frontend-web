@@ -35,7 +35,9 @@ it("saves the receiving account before verification and only then allows enablin
     }
     if (path.endsWith("/vietqr-verification")) {
       if (!providerReady) return failure("VietQR callback connection is not provisioned", 401);
-      return json({ reference: "V000000000001", amount: 1000, qrCode: "test-qr", expiresAt: new Date(Date.now() + 600_000) });
+      return json({ reference: "T000000000001", amount: 1000,
+        qrCode: "https://vietqr.app/img?acc=00123456&bank=970422&amount=1000&des=SEVQR%20T000000000001",
+        expiresAt: new Date(Date.now() + 600_000) });
     }
     if (path.endsWith("/staffs")) return json([]);
     return defaultInventoryResponse(url, options);
@@ -62,10 +64,12 @@ it("saves the receiving account before verification and only then allows enablin
 
   providerReady = true;
   fireEvent.click(verify);
-  expect(await screen.findByText("V000000000001")).toBeVisible();
-  expect(screen.getByRole("img", { name: "Mã VietQR xác minh" })).toBeVisible();
+  expect(await screen.findByText("SEVQR T000000000001")).toBeVisible();
+  expect(screen.getByRole("img", { name: "Mã VietQR xác minh" })).toHaveAttribute("src", expect.stringContaining("https://vietqr.app/img"));
+  const checkCredit = screen.getByRole("button", { name: "Kiểm tra báo có" });
+  await waitFor(() => expect(checkCredit).toBeEnabled());
   settings = { ...settings, vietQrVerifiedAt: new Date().toISOString() };
-  fireEvent.click(screen.getByRole("button", { name: "Kiểm tra báo có" }));
+  fireEvent.click(checkCredit);
   await waitFor(() => expect(toggle).toBeEnabled());
   fireEvent.click(toggle);
   fireEvent.click(save);
