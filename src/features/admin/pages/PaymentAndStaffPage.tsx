@@ -1,5 +1,4 @@
 import { RoleMatrix } from "./RoleMatrix";
-import { BankHubSetup } from "../components/BankHubSetup";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { StaffSessionSettings } from "@/features/auth/StaffSessionSettings";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -168,7 +167,7 @@ export function PaymentAndStaffPage() {
     },
     onSuccess: async (result) => {
       setVerifySession(result);
-      if (/^[TWK]/.test(result.reference)) await settingsQuery.refetch();
+      if (result.reference.startsWith("T")) await settingsQuery.refetch();
     },
     onError: (err) => {
       if (err instanceof ApiError && err.status === 401) {
@@ -452,14 +451,6 @@ export function PaymentAndStaffPage() {
             </Badge>
           </div>
 
-          {session?.claims.role === "OWNER" && targetBranchId && <BankHubSetup key={targetBranchId} branchId={targetBranchId}
-            onSelected={(settings) => {
-              if (settings.branchId !== targetBranchId) return;
-              queryClient.setQueryData(settingsKey, settings);
-              setVerifySession(null);
-              setConfigNotice({ type: "ok", text: "Đã chọn tài khoản nhận tiền. Hãy tạo phiên xác minh cho chi nhánh." });
-            }} />}
-
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="space-y-1.5">
               <label htmlFor="pay-branch" className="block text-sm font-medium text-slate-900">
@@ -494,7 +485,6 @@ export function PaymentAndStaffPage() {
                 onChange={(e) => setBankBin(e.target.value)}
                 className="w-full px-3.5 py-2.5 text-sm bg-white rounded-lg border border-slate-300"
               >
-                {bankBin && !BANKS.some(b => b.bin === bankBin) && <option value={bankBin}>{bankBin}</option>}
                 {BANKS.map((b) => (
                   <option key={b.bin} value={b.bin}>
                     {b.name}
@@ -565,9 +555,8 @@ export function PaymentAndStaffPage() {
             <div className="space-y-2 rounded-lg border border-slate-200 p-4 text-sm">
               {verifySession.imageUrl && <img src={verifySession.imageUrl} width={224} height={224}
                 referrerPolicy="no-referrer" alt="Mã VietQR xác minh" />}
-              <p>{verifySession.reference.startsWith("K") ? "Trong SePay Test mode, mô phỏng khoản tiền vào" : "Chuyển thử"}{" "}
-                {formatVnd(verifySession.amount)} với nội dung{" "}
-                <code>{/^[TWK]/.test(verifySession.reference) ? `SEVQR ${verifySession.reference}` : verifySession.reference}</code>.
+              <p>Chuyển thử {formatVnd(verifySession.amount)} với nội dung{" "}
+                <code>{verifySession.reference.startsWith("T") ? `SEVQR ${verifySession.reference}` : verifySession.reference}</code>.
               </p>
               <Button variant="secondary" disabled={settingsQuery.isFetching} onClick={async () => {
                 const result = await settingsQuery.refetch();
