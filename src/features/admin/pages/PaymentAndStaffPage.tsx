@@ -66,7 +66,6 @@ export function PaymentAndStaffPage() {
   const [bankBin, setBankBin] = useState("970422");
   const [accountNumber, setAccountNumber] = useState("");
   const [accountName, setAccountName] = useState("");
-  const [webhookSecret, setWebhookSecret] = useState("");
   const [configNotice, setConfigNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [verifySession, setVerifySession] = useState<VietQrVerificationResponse | null>(null);
 
@@ -123,10 +122,8 @@ export function PaymentAndStaffPage() {
         bankBin: accountNumber.trim() ? bankBin : null,
         accountNumber: accountNumber.trim() || null,
         accountName: accountName.trim() || null,
-        webhookSecret: webhookSecret.trim() || undefined,
       }),
     onSuccess: () => {
-      setWebhookSecret("");
       setConfigNotice({ type: "ok", text: "Đã lưu cấu hình thanh toán thành công." });
       void settingsQuery.refetch();
     },
@@ -147,7 +144,7 @@ export function PaymentAndStaffPage() {
       if (err instanceof ApiError && err.status === 401) {
         setConfigNotice({
           type: "err",
-          text: "Chưa thể tạo phiên xác minh VietQR: chi nhánh này chưa được cấp cấu hình kết nối VietQR callback trên máy chủ (hoặc chưa lưu thông tin ngân hàng & Mã bảo mật Webhook).",
+          text: "Chưa thể tạo phiên xác minh VietQR. Hãy kiểm tra phiên đăng nhập và cấu hình kết nối VietQR của chi nhánh trên máy chủ.",
         });
         return;
       }
@@ -477,7 +474,7 @@ export function PaymentAndStaffPage() {
             />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
             <Input
               id="pay-vat"
               label="Thuế VAT mặc định (%)"
@@ -486,14 +483,6 @@ export function PaymentAndStaffPage() {
               max={100}
               value={vatRate}
               onChange={(e) => setVatRate(e.target.value)}
-            />
-            <Input
-              id="pay-webhook-secret"
-              label="Mã bảo mật Webhook (tùy chọn)"
-              type="password"
-              placeholder={settingsQuery.data?.webhookSecretConfigured ? "Đã cấu hình (nhập mới để đổi)" : "Nhập mã bảo mật..."}
-              value={webhookSecret}
-              onChange={(e) => setWebhookSecret(e.target.value)}
             />
             <div className="flex flex-wrap gap-3 text-xs font-medium text-slate-700 pb-2">
               <label className="inline-flex items-center gap-1.5">
