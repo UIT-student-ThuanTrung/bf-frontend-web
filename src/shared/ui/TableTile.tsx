@@ -1,7 +1,7 @@
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/Badge";
 
-export type TableTileState = "AVAILABLE" | "OCCUPIED" | "LOCKED" | "RESERVED";
+export type TableTileState = "AVAILABLE" | "OCCUPIED" | "BILLING" | "LOCKED" | "RESERVED" | "CLEANING" | "INACTIVE";
 
 export interface TableTileProps {
   name: string;
@@ -28,6 +28,24 @@ const STATE_CONFIG: Record<
     badgeStatus: "success",
     badgeLabel: "Đang dùng",
     amountColor: "text-[var(--color-bg-primary,#0070f4)]",
+  },
+  BILLING: {
+    container: "bg-orange-50 border-2 border-orange-400",
+    badgeStatus: "warning",
+    badgeLabel: "Đang thanh toán",
+    amountColor: "text-orange-800",
+  },
+  CLEANING: {
+    container: "bg-amber-50 border border-amber-300",
+    badgeStatus: "warning",
+    badgeLabel: "Đang dọn",
+    amountColor: "text-slate-600",
+  },
+  INACTIVE: {
+    container: "bg-slate-100 border border-slate-300",
+    badgeStatus: "neutral",
+    badgeLabel: "Ngừng sử dụng",
+    amountColor: "text-slate-600",
   },
   LOCKED: {
     container: "bg-[var(--color-bg-warning-soft,#fffbeb)] border-2 border-[var(--color-status-warning,#f59e0b)]",

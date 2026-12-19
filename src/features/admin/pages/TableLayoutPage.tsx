@@ -16,6 +16,7 @@ import {
 } from "@/features/tables/api/table-api";
 import { FloorPlanCanvas } from "@/features/tables/floor-plan/FloorPlanCanvas";
 import { FloorPlanToolbar } from "@/features/tables/floor-plan/FloorPlanToolbar";
+import { tableStatusLabel } from "@/features/tables/table-status";
 import {
   autoArrangeDraftMap,
   buildInitialDraftMap,
@@ -70,6 +71,7 @@ export function TableLayoutPage() {
   const overviewQuery = useQuery({
     queryKey: ["tables", "overview", branch?.branchId],
     queryFn: () => getTableOverview(branch?.branchId),
+    refetchInterval: isEditMode ? false : 15_000,
   });
 
   const areas = overviewQuery.data?.areas ?? [];
@@ -570,6 +572,8 @@ export function TableLayoutPage() {
 
           {overviewQuery.isLoading ? (
             <p className="text-sm text-slate-500 py-8 text-center">Đang tải sơ đồ khu vực &amp; bàn...</p>
+          ) : overviewQuery.isError && !overviewQuery.data ? (
+            <p role="alert" className="text-sm text-red-700 py-8 text-center">Không tải được trạng thái bàn.</p>
           ) : areaTables.length === 0 ? (
             <div className="py-12 text-center border border-dashed border-slate-200 rounded-xl space-y-1">
               <p className="text-sm font-medium text-slate-700">
@@ -644,7 +648,7 @@ export function TableLayoutPage() {
                                 : "neutral"
                         }
                       >
-                        {tb.isLocked ? "Đang khóa" : tb.status}
+                        {tableStatusLabel(tb)}
                       </Badge>
                     </div>
                     <p className="text-xs text-slate-600">

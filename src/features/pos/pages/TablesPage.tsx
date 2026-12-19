@@ -21,10 +21,7 @@ import { TableTile, type TableTileState } from "@/shared/ui/TableTile";
 import { Button } from "@/shared/ui/Button";
 
 function toTileState(tb: DiningTableResponse): TableTileState {
-  if (tb.isLocked) return "LOCKED";
-  if (tb.status === "OCCUPIED" || tb.status === "BILLING") return "OCCUPIED";
-  if (tb.status === "RESERVED") return "RESERVED";
-  return "AVAILABLE";
+  return tb.isLocked ? "LOCKED" : tb.status;
 }
 
 function toPosTable(tb: DiningTableResponse): PosTable {
@@ -239,7 +236,8 @@ function Tables() {
         <div className="flex-1 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 content-start">
           {filteredTables.map((tb) => {
             const held = holds.data?.some(r => r.holding && r.tableId === tb.id);
-            const tileState = held && tb.status === "AVAILABLE" ? "RESERVED" : toTileState(tb);
+            const state = toTileState(tb);
+            const tileState = held && state === "AVAILABLE" ? "RESERVED" : state;
             const subtitle = tb.isLocked
               ? `Đang khóa bởi ${tb.lockedBy ?? "nhân viên"}`
               : tb.status === "OCCUPIED"
