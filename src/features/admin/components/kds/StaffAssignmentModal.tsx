@@ -1,19 +1,16 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { useMutation } from "@tanstack/react-query";
-import { Search, Users } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { Users } from "lucide-react";
+import { listStaffs } from "@/features/auth/api/auth-api";
 import {
   assignStaffToPrepAreas,
   getStaffAssignments,
   type PrepAreaResponse,
 } from "@/features/kds/api/kds-api";
 import { ApiError } from "@/shared/api/client";
+import { useSession } from "@/shared/auth/useSession";
 import { Button } from "@/shared/ui/Button";
 import { Input } from "@/shared/ui/Input";
-
-interface RecentStaffEntry {
-  userId: string;
-  label: string;
-}
 
 export interface StaffAssignmentModalProps {
   stations: PrepAreaResponse[];
@@ -22,108 +19,62 @@ export interface StaffAssignmentModalProps {
   onNotice: (msg: string) => void;
 }
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function getStorageKey(branchId?: string) {
-  return `bf.kds.recent_staff.${branchId ?? "default"}`;
-}
-
-function loadRecentStaff(branchId?: string): RecentStaffEntry[] {
-  try {
-    const raw = window.localStorage.getItem(getStorageKey(branchId));
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as RecentStaffEntry[];
-    return Array.isArray(parsed) ? parsed.slice(0, 8) : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveRecentStaff(branchId: string | undefined, entry: RecentStaffEntry): RecentStaffEntry[] {
-  const existing = loadRecentStaff(branchId).filter((e) => e.userId !== entry.userId);
-  const next = [entry, ...existing].slice(0, 8);
-  try {
-    window.localStorage.setItem(getStorageKey(branchId), JSON.stringify(next));
-  } catch {
-    // ignore storage quota errors
-  }
-  return next;
+function searchable(text: string) {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/đ/g, "d").trim();
 }
 
 export function StaffAssignmentModal({ stations, branchId, onClose, onNotice }: StaffAssignmentModalProps) {
-  const [userIdInput, setUserIdInput] = useState("");
-  const [staffLabel, setStaffLabel] = useState("");
+  const tenantId = useSession()?.claims.tenantId;
+  const [search, setSearch] = useState("");
+  const [userId, setUserId] = useState("");
   const [selectedStationIds, setSelectedStationIds] = useState<string[]>([]);
-  const [recentStaff, setRecentStaff] = useState<RecentStaffEntry[]>(() => loadRecentStaff(branchId));
-  const [lookupDone, setLookupDone] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  useEffect(() => {
-    setRecentStaff(loadRecentStaff(branchId));
-  }, [branchId]);
+  const staffQuery = useQuery({
+    queryKey: ["auth", "staffs", tenantId],
+    queryFn: ({ signal }) => listStaffs(signal),
+    enabled: Boolean(tenantId),
+  });
+  const staff = (staffQuery.data ?? []).filter((member) => member.roleCode === "KITCHEN" && member.status === "ACTIVE");
+  const selectedStaff = staff.find((member) => member.userId === userId);
+  const searchTerm = searchable(search);
+  const matches = staff.filter((member) =>
+    member.userId === userId || searchable(member.fullName + " " + member.username).includes(searchTerm),
+  );
 
   const lookupMut = useMutation({
-    mutationFn: (uid: string) => getStaffAssignments(uid, branchId),
-    onSuccess: (rows) => {
-      setSelectedStationIds(rows.map((r) => r.prepAreaId));
-      setLookupDone(true);
-      setErrorMsg(null);
-    },
-    onError: (err) => {
-      setErrorMsg(err instanceof ApiError ? err.message : "Không thể tra cứu phân công nhân viên.");
-    },
+    mutationFn: (id: string) => getStaffAssignments(id, branchId),
+    onSuccess: (rows) => setSelectedStationIds(rows.map((row) => row.prepAreaId)),
+    onError: (error) => setErrorMsg(error instanceof ApiError ? error.message : "Không thể tải phân công hiện tại."),
   });
 
   const assignMut = useMutation({
-    mutationFn: () =>
-      assignStaffToPrepAreas(
-        {
-          userId: userIdInput.trim(),
-          prepAreaIds: selectedStationIds,
-        },
-        branchId,
-      ),
+    mutationFn: () => assignStaffToPrepAreas({ userId, prepAreaIds: selectedStationIds }, branchId),
     onSuccess: () => {
-      const uid = userIdInput.trim();
-      const updatedRecent = saveRecentStaff(branchId, {
-        userId: uid,
-        label: staffLabel.trim() || uid.slice(0, 8),
-      });
-      setRecentStaff(updatedRecent);
-      setErrorMsg(null);
-      onNotice(`Đã lưu phân công ${selectedStationIds.length} trạm KDS cho nhân viên.`);
+      onNotice(`Đã lưu phân công trạm KDS cho ${selectedStaff?.fullName ?? "nhân viên"}.`);
       onClose();
     },
-    onError: (err) => {
-      setErrorMsg(err instanceof ApiError ? err.message : "Không thể lưu phân công nhân viên.");
-    },
+    onError: (error) => setErrorMsg(error instanceof ApiError ? error.message : "Không thể lưu phân công nhân viên."),
   });
+  const lookupDone = lookupMut.isSuccess;
+  const canSave = Boolean(selectedStaff && lookupDone && selectedStationIds.length && !assignMut.isPending);
 
-  function handleLookup(uid = userIdInput.trim()) {
-    if (!UUID_REGEX.test(uid)) {
-      setErrorMsg("User ID nhân viên phải đúng định dạng UUID (lấy từ trang Nhân viên & VietQR).");
-      return;
-    }
-    setUserIdInput(uid);
+  function selectStaff(id: string) {
+    setUserId(id);
     setErrorMsg(null);
-    lookupMut.mutate(uid);
+    setSelectedStationIds([]);
+    lookupMut.reset();
+    if (id) lookupMut.mutate(id);
   }
 
   function toggleStation(id: string) {
-    setSelectedStationIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+    setSelectedStationIds((previous) =>
+      previous.includes(id) ? previous.filter((item) => item !== id) : [...previous, id],
+    );
   }
 
-  function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (!UUID_REGEX.test(userIdInput.trim())) {
-      setErrorMsg("User ID nhân viên phải đúng định dạng UUID.");
-      return;
-    }
-    if (selectedStationIds.length === 0) {
-      setErrorMsg("Hãy chọn ít nhất 1 trạm chế biến để phân công.");
-      return;
-    }
-    assignMut.mutate();
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (canSave) assignMut.mutate();
   }
 
   return (
@@ -134,68 +85,33 @@ export function StaffAssignmentModal({ stations, branchId, onClose, onNotice }: 
       >
         <div className="flex items-center gap-2">
           <Users className="w-5 h-5 text-blue-600" />
-          <h3 className="text-base font-semibold text-slate-900">Phân công Nhân viên Bếp/Bar vào Trạm KDS (QĐ-11)</h3>
+          <h3 className="text-base font-semibold text-slate-900">Phân công nhân viên Bếp/Bar vào trạm KDS</h3>
         </div>
 
-        <p className="text-xs text-slate-500">
-          Nhập User ID (UUID) của nhân viên có vai trò <strong>KITCHEN</strong> để xem và cập nhật các trạm bếp/bar được phép truy cập.
-        </p>
-
-        {errorMsg && (
-          <div className="bg-red-50 border border-red-200 text-red-700 text-xs font-medium px-3 py-2 rounded-lg">
-            {errorMsg}
-          </div>
-        )}
-
-        {recentStaff.length > 0 && (
-          <div className="space-y-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-              Nhân viên đã phân công gần đây
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {recentStaff.map((entry) => (
-                <button
-                  key={entry.userId}
-                  type="button"
-                  onClick={() => {
-                    setStaffLabel(entry.label);
-                    handleLookup(entry.userId);
-                  }}
-                  className="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-xs font-medium text-slate-700 transition-colors"
-                >
-                  {entry.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div className="flex items-end gap-2">
-          <div className="flex-1">
-            <Input
-              id="kds-staff-uid"
-              label="User ID nhân viên Bếp (UUID)"
-              placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-              value={userIdInput}
-              onChange={(e) => {
-                setUserIdInput(e.target.value);
-                setLookupDone(false);
-              }}
-              required
-            />
-          </div>
-          <Button type="button" variant="secondary" disabled={lookupMut.isPending} onClick={() => handleLookup()}>
-            <Search className="w-3.5 h-3.5" /> {lookupMut.isPending ? "Đang tra..." : "Tra cứu"}
-          </Button>
-        </div>
+        {errorMsg && <p role="alert" className="text-sm text-red-700">{errorMsg}</p>}
+        {staffQuery.isError && <p role="alert" className="text-sm text-red-700">Không tải được danh sách nhân viên.</p>}
 
         <Input
-          id="kds-staff-label"
-          label="Tên gợi nhớ (tùy chọn — lưu nhanh trên trình duyệt)"
-          placeholder="VD: Anh Nam - Bếp Phở"
-          value={staffLabel}
-          onChange={(e) => setStaffLabel(e.target.value)}
+          id="kds-staff-search"
+          label="Tìm nhân viên bếp"
+          placeholder="Nhập họ tên hoặc tên đăng nhập"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
         />
+        <label htmlFor="kds-staff" className="block text-sm font-medium text-slate-700">Nhân viên</label>
+        <select
+          id="kds-staff"
+          value={userId}
+          onChange={(event) => selectStaff(event.target.value)}
+          disabled={staffQuery.isPending || staffQuery.isError || lookupMut.isPending || assignMut.isPending}
+          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+        >
+          <option value="">{staffQuery.isPending ? "Đang tải nhân viên…" : "Chọn nhân viên"}</option>
+          {matches.map((member) => <option key={member.userId} value={member.userId}>{member.fullName} ({member.username})</option>)}
+        </select>
+        {staffQuery.isSuccess && matches.length === 0 && <p className="text-sm text-slate-500">Không tìm thấy nhân viên bếp đang hoạt động.</p>}
+        {lookupMut.isPending && <p role="status" className="text-sm text-slate-500">Đang tải phân công hiện tại…</p>}
+        {lookupMut.isError && selectedStaff && <Button type="button" variant="secondary" onClick={() => selectStaff(userId)}>Tải lại phân công</Button>}
 
         <div className="space-y-2">
           <span className="block text-xs font-semibold text-slate-700">
@@ -215,7 +131,7 @@ export function StaffAssignmentModal({ stations, branchId, onClose, onNotice }: 
                     <input
                       type="checkbox"
                       checked={checked}
-                      onChange={() => toggleStation(st.id)}
+                      onChange={() => toggleStation(st.id)} disabled={!lookupMut.isSuccess || assignMut.isPending}
                       className="rounded border-slate-300"
                     />
                     <div>
@@ -234,7 +150,7 @@ export function StaffAssignmentModal({ stations, branchId, onClose, onNotice }: 
           <Button type="button" variant="secondary" onClick={onClose} disabled={assignMut.isPending}>
             Hủy
           </Button>
-          <Button type="submit" disabled={assignMut.isPending || selectedStationIds.length === 0}>
+          <Button type="submit" disabled={!canSave}>
             {assignMut.isPending ? "Đang lưu..." : "Lưu phân công"}
           </Button>
         </div>
