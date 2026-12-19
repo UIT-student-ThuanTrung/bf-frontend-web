@@ -5,8 +5,6 @@ const labels: Record<BackendTableStatus, string> = {
   OCCUPIED: "Có khách",
   BILLING: "Đang thanh toán",
   RESERVED: "Đã đặt",
-  CLEANING: "Đang dọn",
-  INACTIVE: "Ngừng sử dụng",
 };
 
 export function tableStatusLabel(table: DiningTableResponse) {
