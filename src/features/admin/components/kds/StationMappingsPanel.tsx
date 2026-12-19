@@ -115,10 +115,10 @@ export function StationMappingsPanel({ station, branchId, onError, onNotice }: S
   return (
     <div className="space-y-5">
       {/* Existing mappings */}
-      <div className="space-y-2.5">
+      <section aria-labelledby="station-current-mappings" className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-slate-900">
-            Danh sách đang định tuyến vào {station.areaName} ({mappings.length})
+          <h3 id="station-current-mappings" className="text-sm font-semibold text-slate-900">
+            Đã gán vào trạm ({mappings.length})
           </h3>
         </div>
 
@@ -161,10 +161,11 @@ export function StationMappingsPanel({ station, branchId, onError, onNotice }: S
             })}
           </div>
         )}
-      </div>
+      </section>
 
       {/* Add new mappings */}
-      <div className="border border-slate-200 rounded-xl p-4 bg-slate-50/70 space-y-3">
+      <section aria-labelledby="station-add-mappings" className="border border-blue-100 rounded-xl p-4 bg-blue-50/40 space-y-3">
+        <h3 id="station-add-mappings" className="text-sm font-semibold text-slate-900">Gán thêm món hoặc nhóm món</h3>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
             <button
@@ -257,7 +258,7 @@ export function StationMappingsPanel({ station, branchId, onError, onNotice }: S
             <Plus className="w-3.5 h-3.5" /> {assignMut.isPending ? "Đang gán..." : "Gán vào trạm"}
           </Button>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
