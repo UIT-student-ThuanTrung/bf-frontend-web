@@ -124,6 +124,7 @@ const router = createBrowserRouter([
       { path: "purchase-receipts", element: <AdminReceiptsPage /> },
       { path: "stocktakes", element: <AdminStocktakesPage /> },
       { path: "cashflow", element: <CashbookPage /> },
+      { path: "shifts", element: <ShiftPage inAdmin /> },
       { path: "ai-reports", element: <AiReportsPage /> },
       // Các chức năng trong phạm vi BE 3.1–3.7 -> UI khớp Figma
       { path: "menu", element: <MenuCatalogPage /> },

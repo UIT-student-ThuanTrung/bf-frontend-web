@@ -1,11 +1,13 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { Route, Routes } from "react-router";
+import { AdminLayout } from "@/features/admin/AdminLayout";
 import { ShiftPage } from "@/features/pos/pages/ShiftPage";
 import { endSession, startSession } from "@/shared/auth/session";
-import { bodyOf, branchA, branchB, failure, inventoryView, json, mockInventory, otherId, receiptId, tenantId, token } from "@/test/inventory-fixtures";
+import { bodyOf, branchA, branchB, defaultInventoryResponse, failure, inventoryView, json, mockInventory, otherId, receiptId, tenantId, token } from "@/test/inventory-fixtures";
 
 // MOCK: Auth POS devices and Cashflow shift policy on a verified branch.
-function setup(role: string, conflict = false, foreign = false) {
+function setup(role: string, conflict = false, foreign = false, inAdmin = false) {
   startSession(token({ sub: otherId, branch_id: branchA, role }));
   const pos = { deviceId: receiptId, deviceType: "POS", label: "Quầy A", tenantId, branchId: foreign ? branchB : branchA, status: "ACTIVE" };
   let bound = false;
@@ -13,6 +15,7 @@ function setup(role: string, conflict = false, foreign = false) {
   const writes: Record<string, unknown>[] = [];
   const fetcher = mockInventory(async (url, options) => {
     const path = new URL(url, "https://test.invalid").pathname;
+    if (path === "/api/v1/auth/branches") return defaultInventoryResponse(url, options);
     if (path.endsWith("/current")) return json({ tenantId, actorId: otherId, branchId: branchA, device: bound ? pos : null });
     if (options?.method === "POST") {
       const body = bodyOf(options); writes.push(body);
@@ -27,10 +30,18 @@ function setup(role: string, conflict = false, foreign = false) {
     if (path.endsWith("/shift-policy")) return json(revision ? [{ revision, threshold: "2000", blind: true }] : []);
     return json([pos]);
   });
-  inventoryView(<ShiftPage />);
+  inventoryView(inAdmin
+    ? <Routes><Route element={<AdminLayout />}><Route index element={<ShiftPage inAdmin />} /></Route></Routes>
+    : <ShiftPage />);
   return { fetcher, writes };
 }
 afterEach(() => { cleanup(); endSession(); vi.unstubAllGlobals(); });
+it("keeps the Admin frame and its table link for the management route", async () => {
+  setup("OWNER", false, false, true);
+  expect(screen.getByRole("navigation", { name: "Điều hướng quản trị" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Sơ đồ bàn" })).toHaveAttribute("href", "/admin/tables");
+  expect(await screen.findByText("Chi nhánh Kho A")).toBeInTheDocument();
+});
 it("cashier binds only once without reading the management policy", async () => {
   const { fetcher } = setup("CASHIER");
   fireEvent.click(await screen.findByText("Gắn quầy Quầy A"));

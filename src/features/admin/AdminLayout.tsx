@@ -40,7 +40,6 @@ const NAV_GROUPS: NavGroup[] = [
       { to: "/admin/printers", label: "Máy in & Két tiền" },
       { to: "/admin/kitchen-stations", label: "Trạm KDS Bếp/Bar" },
       { to: "/admin/orders", label: "Đơn hàng & Hoàn đơn" },
-      { to: "/pos/shift", label: "Ca làm việc POS" },
     ],
   },
   {
@@ -60,6 +59,7 @@ const NAV_GROUPS: NavGroup[] = [
     children: [
       { to: "/admin/sales", label: "Doanh thu", ownerOnly: true },
       { to: "/admin/cashflow", label: "Sổ quỹ" },
+      { to: "/admin/shifts", label: "Ca làm việc" },
       { to: "/admin/employees", label: "Nhân viên & VietQR" },
       { to: "/admin/vietqr-reconciliation", label: "Đối soát VietQR" },
     ],

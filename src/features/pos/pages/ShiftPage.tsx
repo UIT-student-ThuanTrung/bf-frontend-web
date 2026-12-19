@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { canUseRegister, change, currentPolicy, registers, type Action, type Device, type Revision } from "@/features/pos/api/register";
 import { useSession } from "@/shared/auth/useSession";
+import { useActiveBranch } from "@/shared/auth/branch-context";
 import { canAccessArea } from "@/shared/auth/roles";
 import { endSession, getSessionEpoch, getSessionSignal } from "@/shared/auth/session";
 import { ApiError, errorMessage } from "@/shared/api/client";
@@ -12,14 +13,16 @@ import { BranchShifts } from "./ShiftReports";
 import { CounterWorkspace } from "./CounterWorkspace";
 import "@/features/pos/pages/shift.css";
 
-export function ShiftPage() {
+export function ShiftPage({ inAdmin = false }: { inAdmin?: boolean }) {
   const user = useSession()?.claims;
   if (!user || !canUseRegister(user.role)) return <p role="alert">Không có quyền sử dụng quầy.</p>;
+  if (!user.branchId && inAdmin) return <section><h1 className="mb-2 text-2xl font-bold">Ca làm việc</h1><p role="status">Chọn chi nhánh trên thanh điều hướng để xem ca làm việc.</p></section>;
   if (!user.branchId) return <p role="alert">Cần chọn chi nhánh trước. <Link to="/admin/cashflow">Chọn chi nhánh</Link></p>;
-  return <Registers key={getSessionEpoch()} branch={user.branchId} manager={canAccessArea(user.role, "admin")} />;
+  return <Registers key={getSessionEpoch()} branch={user.branchId} manager={canAccessArea(user.role, "admin")} inAdmin={inAdmin} />;
 }
 
-function Registers({ branch, manager }: { branch: string; manager: boolean }) {
+function Registers({ branch, manager, inAdmin }: { branch: string; manager: boolean; inAdmin: boolean }) {
+  const { branch: activeBranch } = useActiveBranch();
   const [online, setOnline] = useState(navigator.onLine);
   const [notice, setNotice] = useState("");
   const [problem, setProblem] = useState("");
@@ -64,20 +67,20 @@ function Registers({ branch, manager }: { branch: string; manager: boolean }) {
     {problem && <p role="alert" className="cp4-error">{problem}</p>}
     {retry && <button disabled={!online || busy} onClick={() => void send(retry)}>Gửi lại đúng yêu cầu</button>}
   </>;
-  return <div className="cp4-screen shift-workspace">
+  return <div className={inAdmin ? "cp4-screen shift-workspace is-admin" : "cp4-screen shift-workspace"}>
     <div className="shift-header">
       <div>
-        <h2>Ca làm việc</h2>
-        <p style={{ margin: "4px 0 0", color: "#64748b", fontSize: 13 }}>Chi nhánh đã xác thực · {branch}</p>
+        <h1>Ca làm việc</h1>
+        {activeBranch && <p className="shift-branch-name">Chi nhánh {activeBranch.branchName}</p>}
       </div>
       <div className="shift-nav-links">
         {manager && <Link to="/admin/cashflow">Về sổ quỹ</Link>}
-        <Link to="/pos/tables">Sơ đồ bàn</Link>
+        <Link to={inAdmin ? "/admin/tables" : "/pos/tables"}>Sơ đồ bàn</Link>
       </div>
     </div>
-    {!online && <p role="alert" className="cp4-error" style={{ maxWidth: 1200, margin: "0 auto 12px" }}>Mất kết nối. Không tự gửi lại thao tác.</p>}
-    {notice && <p role="status" className="cp4-success" style={{ maxWidth: 1200, margin: "0 auto 12px" }}>{notice}</p>}
-    {!revoking && <div style={{ maxWidth: 1200, margin: "0 auto" }}>{feedback}</div>}
+    {!online && <p role="alert" className="cp4-error shift-feedback">Mất kết nối. Không tự gửi lại thao tác.</p>}
+    {notice && <p role="status" className="cp4-success shift-feedback">{notice}</p>}
+    {!revoking && (problem || retry) && <div className="shift-feedback">{feedback}</div>}
     {devices.isError ? <ReadError error={devices.error} busy={devices.isFetching} retry={() => void devices.refetch()} /> : !devices.data ? <p role="status">Đang xác minh quầy…</p> :
       <section className="cp4-panel">
         <div className="shift-panel-head">
