@@ -9,13 +9,3 @@ export const dashboardStats = {
   kitchenOnShift: 2,
   lowStockItems: ["Sữa tươi", "Trà đen"],
 } as const;
-
-export const ownerDashboardPreview = {
-  revenue: 12300000,
-  orders: 84,
-  tables: 12,
-  pending: true,
-  alerts: "Đã hủy từ 5 món hôm nay · Chênh lệch két từ 500.000 đồng",
-};
-
-export const ownerDigestPreview = { daily: true, alerts: true, time: "21:30" };

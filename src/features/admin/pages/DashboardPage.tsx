@@ -1,10 +1,9 @@
 import { TrendingUp, Users, DollarSign, Utensils } from "lucide-react";
 import { formatVnd } from "@/shared/lib/format";
-import { dashboardStats, ownerDashboardPreview, ownerDigestPreview } from "@/mocks/dashboard";
+import { dashboardStats } from "@/mocks/dashboard";
 
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "react-router";
 import { z } from "zod";
 import { apiClient, ApiError } from "@/shared/api/client";
 import type { components } from "@/shared/api/generated/schema";
@@ -20,24 +19,22 @@ const schedule = z.object({ daily: z.boolean(), alerts: z.boolean(), time: z.str
 
 export function DashboardPage() {
   const claims = useSession()?.claims;
-  const [searchParams] = useSearchParams();
-  const preview = import.meta.env.DEV && searchParams.get("demo") === "1";
   if (claims?.role !== "OWNER") return <IllustrativeDashboard />;
-  if (!claims.branchId && !preview) return <p>Chọn chi nhánh để xem tổng quan.</p>;
-  return <Today key={`${getSessionEpoch()}:${preview}`} tenant={claims.tenantId} branch={claims.branchId ?? ""} preview={preview} />;
+  if (!claims.branchId) return <p>Chọn chi nhánh để xem tổng quan.</p>;
+  return <Today key={getSessionEpoch()} tenant={claims.tenantId} branch={claims.branchId} />;
 }
 
-function Today({ tenant, branch, preview }: { tenant: string; branch: string; preview: boolean }) {
+function Today({ tenant, branch }: { tenant: string; branch: string }) {
   const epoch = getSessionEpoch();
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const notified = useRef("");
   const settings = useQuery({
-    queryKey: ["owner-digest", epoch, tenant, branch], enabled: !preview, retry: false, gcTime: 0,
+    queryKey: ["owner-digest", epoch, tenant, branch], retry: false, gcTime: 0,
     queryFn: async ({signal}) => schedule.parse(await apiClient(digest, { signal, cache: "no-store" })),
   });
   const query = useQuery({
-    queryKey: ["owner-today", epoch, tenant, branch], enabled: !preview, retry: false, gcTime: 0,
+    queryKey: ["owner-today", epoch, tenant, branch], retry: false, gcTime: 0,
     refetchInterval: 30000, refetchIntervalInBackground: true,
     queryFn: async ({signal}) => {
       const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
@@ -56,19 +53,18 @@ function Today({ tenant, branch, preview }: { tenant: string; branch: string; pr
         pending: shifts.some(s => ["OPEN","VARIANCE_REVIEW"].includes(s.status)) };
     },
   });
-  const data = preview ? { ...ownerDashboardPreview, today: "" } : query.data;
-  const config = preview ? ownerDigestPreview : settings.data;
+  const data = query.data;
+  const config = settings.data;
   useEffect(() => {
-    if (preview || !config?.alerts || !data?.alerts || query.isError || epoch !== getSessionEpoch()) return;
+    if (!config?.alerts || !data?.alerts || query.isError || epoch !== getSessionEpoch()) return;
     const key = data.today + data.alerts;
     if (notified.current === key || !("Notification" in window) || Notification.permission !== "granted") return;
     try {
       new Notification("Cảnh báo tại chi nhánh", {body: data.alerts});
       notified.current = key;
     } catch { /* The same warning remains visible in the dashboard. */ }
-  }, [config, data, epoch, preview, query.isError]);
+  }, [config, data, epoch, query.isError]);
   async function save(form: FormData) {
-    if (preview) return;
     setSaving(true);
     setMessage("");
     try {
@@ -85,15 +81,14 @@ function Today({ tenant, branch, preview }: { tenant: string; branch: string; pr
   }
   return <section className="cp4-screen space-y-5">
     <h1 className="text-2xl font-bold">Tổng quan hôm nay</h1>
-    {preview && <p className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900">Dữ liệu mẫu để xem giao diện.</p>}
-    {!preview && query.isError ? <ReadError error={query.error} retry={() => void query.refetch()} /> :
+    {query.isError ? <ReadError error={query.error} retry={() => void query.refetch()} /> :
       !data ? <p role="status">Đang tải tổng quan…</p> : <>
         <div className="grid gap-4 sm:grid-cols-3">
           {[["Doanh thu sau hoàn",formatVnd(data.revenue)],["Đơn đã thanh toán",data.orders],["Bàn đang mở",data.tables]]
             .map(([title,value]) => <div className="rounded-xl border bg-white p-5" key={title}>
               {title}<strong className="block text-2xl">{value}</strong></div>)}
         </div>
-        <p>{data.pending ? "Chưa chốt hết ca" : "Không có ca đang mở"}{!preview && " · Cập nhật mỗi 30 giây"}</p>
+        <p>{data.pending ? "Chưa chốt hết ca" : "Không có ca đang mở"} · Cập nhật mỗi 30 giây</p>
         {config?.alerts && data.alerts && <p role="alert">{data.alerts}</p>}
       </>}
     {config ? <form key={JSON.stringify(config)} onSubmit={e => {
@@ -103,7 +98,7 @@ function Today({ tenant, branch, preview }: { tenant: string; branch: string; pr
       <h2 className="text-lg font-semibold">Báo cáo cuối ngày</h2>
       <p>Thư thử nghiệm theo giờ Việt Nam. Lịch có hiệu lực đến khi dịch vụ khởi động lại.</p>
       <p>Cảnh báo hủy món qua trình duyệt khi trang này mở. Cảnh báo lệch két và báo cáo qua hộp thư thử nghiệm.</p>
-      <fieldset className="cp4-actions" disabled={preview || saving}>
+      <fieldset className="cp4-actions" disabled={saving}>
         <label><input name="daily" type="checkbox" defaultChecked={config.daily} /> Nhận báo cáo</label>
         <label>Giờ gửi<input name="time" type="time" required defaultValue={config.time} /></label>
         <label><input name="alerts" type="checkbox" defaultChecked={config.alerts} /> Nhận cảnh báo</label>
