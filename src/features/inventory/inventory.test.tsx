@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { onlineManager } from "@tanstack/react-query";
+import { Route, Routes } from "react-router";
+import { AdminLayout } from "@/features/admin/AdminLayout";
 import { endSession, getSessionSnapshot, startSession } from "@/shared/auth/session";
 import { AdminIngredientsPage, AdminStockPage, WarehousePage } from "@/features/inventory/pages/InventoryPages";
 import { balanceRow, bodyOf, branchA, branchB, defaultInventoryResponse, failure, ingredient, ingredientId, inventoryView, json, mockInventory, page, receiptId, tenantId, token } from "@/test/inventory-fixtures";
@@ -46,8 +48,10 @@ describe("Inventory screens theo approved scope", () => {
       if (new URL(url).pathname === "/api/v1/stock-balances" && getSessionSnapshot()?.claims.branchId === branchA) { oldSignal = options?.signal; return new Promise(resolve => { finish = resolve; }); }
       return defaultInventoryResponse(url, options);
     });
-    inventoryView(<AdminStockPage />); await waitFor(() => expect(finish).toBeTypeOf("function"));
-    fireEvent.change(screen.getByLabelText("Chi nhánh làm việc"), { target: { value: branchB } }); fireEvent.click(screen.getByRole("button", { name: "Sử dụng chi nhánh" }));
+    inventoryView(<Routes><Route element={<AdminLayout />}><Route index element={<AdminStockPage />} /></Route></Routes>);
+    await waitFor(() => expect(finish).toBeTypeOf("function"));
+    expect(screen.queryByRole("button", { name: "Sử dụng chi nhánh" })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Chọn chi nhánh làm việc"), { target: { value: branchB } });
     await waitFor(() => expect(getSessionSnapshot()?.claims.branchId).toBe(branchB)); expect(await screen.findByRole("table", { name: "Danh sách tồn kho" })).toBeInTheDocument();
     await act(async () => { finish?.(json(page([{ ...balanceRow, name: "DỮ LIỆU BRANCH A CŨ" }]))); });
     expect(oldSignal?.aborted).toBe(true); expect(screen.queryByText("DỮ LIỆU BRANCH A CŨ")).not.toBeInTheDocument(); expect(screen.getAllByText(/Kho B/).length).toBeGreaterThan(0);

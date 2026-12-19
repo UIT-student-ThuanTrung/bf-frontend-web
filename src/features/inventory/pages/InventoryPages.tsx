@@ -15,7 +15,7 @@ function InventoryScreen({ children }: { children: ReactNode }) {
   const scope = useInventoryScope();
   // Epoch đổi sẽ unmount toàn bộ state/requests của view cũ, kể cả dữ liệu đến muộn.
   return <div className="cp4-screen inventory-screen">
-    <InventoryProvider key={scope.epoch}>{children}</InventoryProvider>
+    <InventoryProvider key={scope.epoch} branchInHeader>{children}</InventoryProvider>
   </div>;
 }
 

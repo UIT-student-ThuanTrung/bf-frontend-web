@@ -244,6 +244,7 @@ export function AdminLayout() {
       </header>
 
       <main className="flex-1 w-full max-w-[1440px] mx-auto p-6">
+        {branchAction.message && <p role="alert" className="mb-4 text-sm text-red-700">{branchAction.message}</p>}
         <Outlet />
       </main>
     </div>

@@ -17,7 +17,7 @@ export function CashbookPage() {
   const scope = useInventoryScope();
   return <div className="cp4-screen inventory-screen">
     <h1>Sổ quỹ</h1>
-    <InventoryProvider key={scope.epoch} compact><Workspace /></InventoryProvider>
+    <InventoryProvider key={scope.epoch} compact branchInHeader><Workspace /></InventoryProvider>
   </div>;
 }
 
