@@ -12,6 +12,7 @@ import { useSession } from "@/shared/auth/useSession";
 import { ReadError } from "@/shared/ui/ReadFeedback";
 import { branchShifts } from "@/features/pos/api/shift";
 import { getTableOverview } from "@/features/tables/api/table-api";
+import { DashboardCharts } from "../components/DashboardCharts";
 import { sales, sum } from "./sales";
 
 const digest = "/api/v1/cashbook/owner-digest";
@@ -50,6 +51,12 @@ function Today({ tenant, branch }: { tenant: string; branch: string }) {
         .filter(Boolean).join(" · ");
       return { today, revenue: sum(rows,"DAY") - sum(rows,"REFUND"), orders: count("DAY"),
         tables: tables.occupiedCount + tables.billingCount, alerts,
+        rows, tableCounts: {
+          availableCount: tables.availableCount,
+          occupiedCount: tables.occupiedCount,
+          billingCount: tables.billingCount,
+          reservedCount: tables.reservedCount,
+        },
         pending: shifts.some(s => ["OPEN","VARIANCE_REVIEW"].includes(s.status)) };
     },
   });
@@ -83,15 +90,29 @@ function Today({ tenant, branch }: { tenant: string; branch: string }) {
     <h1 className="text-2xl font-bold">Tổng quan hôm nay</h1>
     {query.isError ? <ReadError error={query.error} retry={() => void query.refetch()} /> :
       !data ? <p role="status">Đang tải tổng quan…</p> : <>
-        <div className="grid gap-4 sm:grid-cols-3">
-          {[["Doanh thu sau hoàn",formatVnd(data.revenue)],["Đơn đã thanh toán",data.orders],["Bàn đang mở",data.tables]]
-            .map(([title,value]) => <div className="rounded-xl border bg-white p-5" key={title}>
-              {title}<strong className="block text-2xl">{value}</strong></div>)}
+        <dl className="grid gap-4 sm:grid-cols-3">
+          {[
+            { title: "Doanh thu sau hoàn", value: formatVnd(data.revenue), Icon: TrendingUp, color: "bg-blue-50 text-blue-700" },
+            { title: "Đơn đã thanh toán", value: data.orders, Icon: DollarSign, color: "bg-emerald-50 text-emerald-700" },
+            { title: "Bàn đang mở", value: data.tables, Icon: Utensils, color: "bg-violet-50 text-violet-700" },
+          ].map(({ title, value, Icon, color }) => (
+            <div className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm" key={title}>
+              <div>
+                <dt className="text-sm font-medium text-slate-600">{title}</dt>
+                <dd className="mt-1 text-2xl font-bold text-slate-900 tabular-nums">{value}</dd>
+              </div>
+              <span aria-hidden="true" className={`rounded-lg p-2.5 ${color}`}><Icon className="h-5 w-5" /></span>
+            </div>
+          ))}
+        </dl>
+        <DashboardCharts rows={data.rows} counts={data.tableCounts} />
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm">
+          <span className="font-medium text-slate-800">{data.pending ? "Chưa chốt hết ca" : "Không có ca đang mở"}</span>
+          <span className="text-slate-600">Cập nhật mỗi 30 giây</span>
         </div>
-        <p>{data.pending ? "Chưa chốt hết ca" : "Không có ca đang mở"} · Cập nhật mỗi 30 giây</p>
-        {config?.alerts && data.alerts && <p role="alert">{data.alerts}</p>}
+        {config?.alerts && data.alerts && <p role="alert" className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">{data.alerts}</p>}
       </>}
-    {config ? <form key={JSON.stringify(config)} onSubmit={e => {
+    {config ? <form className="rounded-xl border border-slate-200 bg-white p-5" key={JSON.stringify(config)} onSubmit={e => {
       e.preventDefault();
       void save(new FormData(e.currentTarget));
     }}>
@@ -105,7 +126,7 @@ function Today({ tenant, branch }: { tenant: string; branch: string }) {
         <button>Lưu lịch</button>
       </fieldset>
       <p role="status">{message}</p>
-    </form> : settings.isError && <p>Chưa kết nối hộp thư thử nghiệm.</p>}
+    </form> : settings.isError && <p className="text-sm text-slate-600">Chưa kết nối hộp thư thử nghiệm.</p>}
   </section>;
 }
 
