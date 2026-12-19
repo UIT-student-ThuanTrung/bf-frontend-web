@@ -5,6 +5,7 @@ import { ApiError, errorMessage } from "@/shared/api/client";
 import { useLogout } from "@/shared/auth/useLogout";
 import { getSessionEpoch, getSessionSignal, getSessionSnapshot } from "@/shared/auth/session";
 import { ReadError } from "@/shared/ui/ReadFeedback";
+import { RequiredMark } from "@/shared/ui/RequiredMark";
 import { CountField, dong, ShiftReport, statusName } from "./ShiftReports";
 
 export function CounterWorkspace({ device, disabled }: { device: string; disabled: boolean }) {
@@ -71,8 +72,8 @@ export function CounterWorkspace({ device, disabled }: { device: string; disable
         {row.status === "IDLE" && (row.configured ? <>
           <p>{row.suggestedCash == null ? "Chưa có số đếm ca trước." : "Ca trước còn " + dong(row.suggestedCash)}</p>
           <form className="cp4-actions" onSubmit={enter}>
-            <label>Tiền đầu ca (₫)<input required value={amount} onChange={e => setAmount(e.target.value)} inputMode="numeric" pattern="0|[1-9][0-9]{0,13}" maxLength={14} disabled={blocked} /></label>
-            <label>Ghi chú đầu ca{discrepancy && " (bắt buộc)"}<input name="note" required={discrepancy} maxLength={1000} disabled={blocked} /></label>
+            <label><span>Tiền đầu ca (₫)<RequiredMark /></span><input required value={amount} onChange={e => setAmount(e.target.value)} inputMode="numeric" pattern="0|[1-9][0-9]{0,13}" maxLength={14} disabled={blocked} /></label>
+            <label><span>Ghi chú đầu ca{discrepancy && <RequiredMark />}</span><input name="note" required={discrepancy} maxLength={1000} disabled={blocked} /></label>
             <button className="primary" disabled={blocked}>Mở ca</button>
           </form>
           <p>Để bàn giao sau khi khóa ca, đăng xuất để người nhận đăng nhập và mở ca mới.</p>

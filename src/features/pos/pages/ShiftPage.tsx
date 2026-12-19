@@ -9,6 +9,7 @@ import { endSession, getSessionEpoch, getSessionSignal } from "@/shared/auth/ses
 import { ApiError, errorMessage } from "@/shared/api/client";
 import { Dialog } from "@/shared/ui/Dialog";
 import { ReadError } from "@/shared/ui/ReadFeedback";
+import { RequiredMark } from "@/shared/ui/RequiredMark";
 import { BranchShifts } from "./ShiftReports";
 import { CounterWorkspace } from "./CounterWorkspace";
 import "@/features/pos/pages/shift.css";
@@ -107,7 +108,7 @@ function Registers({ branch, manager, inAdmin }: { branch: string; manager: bool
           e.preventDefault();
           if (label.trim() && !blocked) void send({ kind: "register", body: { operationId: crypto.randomUUID(), label: label.trim() } });
         }}>
-          <label>Tên quầy<input required maxLength={80} placeholder="VD: Quầy thu ngân 01" value={label} disabled={blocked} onChange={e => setLabel(e.target.value)} /></label>
+          <label><span>Tên quầy<RequiredMark /></span><input required maxLength={80} placeholder="VD: Quầy thu ngân 01" value={label} disabled={blocked} onChange={e => setLabel(e.target.value)} /></label>
           <button className="primary" disabled={blocked || !label.trim()}>Đăng ký quầy</button>
         </form>}
       </section>}
@@ -135,10 +136,10 @@ function Settings({ value, disabled, submit }: { value: Revision | null; disable
     {!value && <p>Chưa cấu hình. Cần thiết lập trước khi mở ca đầu tiên.</p>}
     <p>Thay đổi chỉ áp dụng từ ca mới. Khi chốt mù, thu ngân đếm tiền trước khi xem số hệ thống.</p>
     <form className="cp4-actions" onSubmit={save}>
-      <label>Chốt mù<select name="blind" required disabled={disabled} defaultValue={!value ? "" : value.blind ? "yes" : "no"}>
+      <label><span>Chốt mù<RequiredMark /></span><select name="blind" required disabled={disabled} defaultValue={!value ? "" : value.blind ? "yes" : "no"}>
         <option value="">Chọn chế độ</option><option value="yes">Bật</option><option value="no">Tắt</option>
       </select></label>
-      <label>Ngưỡng chênh lệch (₫)<input name="threshold" required inputMode="numeric" pattern="0|[1-9][0-9]*" disabled={disabled} defaultValue={value?.threshold} /></label>
+      <label><span>Ngưỡng chênh lệch (₫)<RequiredMark /></span><input name="threshold" required inputMode="numeric" pattern="0|[1-9][0-9]*" disabled={disabled} defaultValue={value?.threshold} /></label>
       <button className="primary" disabled={disabled}>Lưu cấu hình</button>
     </form>
   </section>;

@@ -48,7 +48,10 @@ export function StationFormModal({
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const trimmedName = areaName.trim();
-    if (!trimmedName) return;
+    if (!trimmedName) {
+      setFormError("Nhập tên khu vực chế biến.");
+      return;
+    }
 
     const trimmedDevice = kdsDeviceId.trim();
     if (trimmedDevice && !UUID_REGEX.test(trimmedDevice)) {
@@ -78,7 +81,7 @@ export function StationFormModal({
     } else {
       onSubmitCreate({
         areaName: trimmedName,
-      printerId,
+        printerId,
         kdsDeviceId: trimmedDevice || undefined,
         isDefault,
         sortOrder: parsedSort,
@@ -90,7 +93,6 @@ export function StationFormModal({
     <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
       <form
         onSubmit={handleSubmit}
-        noValidate
         className="w-full max-w-md bg-white rounded-2xl p-6 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto"
       >
         <h3 className="text-base font-semibold text-slate-900">
@@ -98,7 +100,7 @@ export function StationFormModal({
         </h3>
 
         {formError && (
-          <div className="bg-red-50 border border-red-200 text-red-700 text-xs font-medium px-3 py-2 rounded-lg">
+          <div role="alert" className="bg-red-50 border border-red-200 text-red-700 text-xs font-medium px-3 py-2 rounded-lg">
             {formError}
           </div>
         )}

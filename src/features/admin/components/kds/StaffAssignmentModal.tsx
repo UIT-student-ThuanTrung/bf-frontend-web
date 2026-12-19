@@ -11,6 +11,7 @@ import { ApiError } from "@/shared/api/client";
 import { useSession } from "@/shared/auth/useSession";
 import { Button } from "@/shared/ui/Button";
 import { Input } from "@/shared/ui/Input";
+import { RequiredMark } from "@/shared/ui/RequiredMark";
 
 export interface StaffAssignmentModalProps {
   stations: PrepAreaResponse[];
@@ -98,9 +99,10 @@ export function StaffAssignmentModal({ stations, branchId, onClose, onNotice }: 
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
-        <label htmlFor="kds-staff" className="block text-sm font-medium text-slate-700">Nhân viên</label>
+        <label htmlFor="kds-staff" className="block text-sm font-medium text-slate-700">Nhân viên<RequiredMark /></label>
         <select
           id="kds-staff"
+          required
           value={userId}
           onChange={(event) => selectStaff(event.target.value)}
           disabled={staffQuery.isPending || staffQuery.isError || lookupMut.isPending || assignMut.isPending}
@@ -113,10 +115,11 @@ export function StaffAssignmentModal({ stations, branchId, onClose, onNotice }: 
         {lookupMut.isPending && <p role="status" className="text-sm text-slate-500">Đang tải phân công hiện tại…</p>}
         {lookupMut.isError && selectedStaff && <Button type="button" variant="secondary" onClick={() => selectStaff(userId)}>Tải lại phân công</Button>}
 
-        <div className="space-y-2">
-          <span className="block text-xs font-semibold text-slate-700">
-            Chọn các trạm KDS được phép truy cập {lookupDone ? "(đã tải phân công hiện tại)" : ""}
-          </span>
+        <fieldset className="space-y-2">
+          <legend className="text-xs font-semibold text-slate-700">
+            Chọn ít nhất một trạm KDS<RequiredMark />
+          </legend>
+          {lookupDone && <p className="text-xs text-slate-600">Đã tải phân công hiện tại.</p>}
           <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl bg-slate-50/50">
             {stations.map((st) => {
               const checked = selectedStationIds.includes(st.id);
@@ -144,7 +147,7 @@ export function StaffAssignmentModal({ stations, branchId, onClose, onNotice }: 
               );
             })}
           </div>
-        </div>
+        </fieldset>
 
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="secondary" onClick={onClose} disabled={assignMut.isPending}>

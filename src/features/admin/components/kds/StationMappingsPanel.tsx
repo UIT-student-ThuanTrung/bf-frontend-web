@@ -12,6 +12,7 @@ import {
 import { ApiError } from "@/shared/api/client";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
+import { RequiredMark } from "@/shared/ui/RequiredMark";
 
 export interface StationMappingsPanelProps {
   station: PrepAreaResponse;
@@ -221,7 +222,8 @@ export function StationMappingsPanel({ station, branchId, onError, onNotice }: S
           />
         </div>
 
-        <div className="max-h-48 overflow-y-auto rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
+        <p id="station-mapping-choices" className="text-xs font-medium text-slate-700">Chọn ít nhất một {targetType === "CATEGORY" ? "nhóm món" : "món lẻ"}<RequiredMark /></p>
+        <div role="group" aria-labelledby="station-mapping-choices" className="max-h-48 overflow-y-auto rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
           {categoriesQuery.isLoading || productsQuery.isLoading ? (
             <p className="text-xs text-slate-500 py-4 text-center">Đang tải danh mục thực đơn...</p>
           ) : candidateOptions.length === 0 ? (
