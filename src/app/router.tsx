@@ -60,7 +60,9 @@ const ShiftPage = lazy(() => import("@/features/pos/pages/ShiftPage").then(m => 
 const CashbookPage = lazy(() => import("@/features/inventory/cashbook/CashbookPage").then(m => ({ default: m.CashbookPage })));
 const RecipePage = lazy(() => import("@/features/recipes/pages/RecipePage").then(m => ({ default: m.RecipePage })));
 const AdminStockPage = lazy(() => import("@/features/inventory/pages/InventoryPages").then(m => ({ default: m.AdminStockPage })));
-const WarehousePage = lazy(() => import("@/features/inventory/pages/InventoryPages").then(m => ({ default: m.WarehousePage })));
+const AdminReceiptsPage = lazy(() => import("@/features/inventory/pages/InventoryPages").then(m => ({ default: m.AdminReceiptsPage })));
+const AdminStocktakesPage = lazy(() => import("@/features/inventory/pages/InventoryPages").then(m => ({ default: m.AdminStocktakesPage })));
+const WarehouseEntryPage = lazy(() => import("@/features/inventory/pages/InventoryPages").then(m => ({ default: m.WarehouseEntryPage })));
 
 const PlatformPortalPage = lazy(() =>
   import("@/features/platform/pages/PlatformPortalPage").then((m) => ({ default: m.PlatformPortalPage })),
@@ -88,7 +90,7 @@ const router = createBrowserRouter([
   { path: "/register", element: <RegisterPage /> },
   { path: "/forgot-password", element: <RecoveryPage /> },
   { path: "/reset-password", element: <RecoveryPage /> },
-  { path: "/warehouse", element: <RequireRole area="warehouse"><WarehousePage /></RequireRole> },
+  { path: "/warehouse", element: <RequireRole area="warehouse"><WarehouseEntryPage /></RequireRole> },
   { path: "/device/setup", element: <DeviceSetupPage /> },
   { path: "/device/login", element: <DeviceLoginPage /> },
   { path: "/platform/login", element: <PlatformLoginPage /> },
@@ -119,6 +121,8 @@ const router = createBrowserRouter([
       { path: "inventory", element: <Navigate to="../stock" replace /> },
       { path: "ingredients", element: <AdminIngredientsPage /> },
       { path: "stock", element: <AdminStockPage /> },
+      { path: "purchase-receipts", element: <AdminReceiptsPage /> },
+      { path: "stocktakes", element: <AdminStocktakesPage /> },
       { path: "cashflow", element: <CashbookPage /> },
       { path: "ai-reports", element: <AiReportsPage /> },
       // Các chức năng trong phạm vi BE 3.1–3.7 -> UI khớp Figma

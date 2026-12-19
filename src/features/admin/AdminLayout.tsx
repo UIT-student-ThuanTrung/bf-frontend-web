@@ -49,8 +49,9 @@ const NAV_GROUPS: NavGroup[] = [
     children: [
       { to: "/admin/ingredients", label: "Nguyên liệu" },
       { to: "/admin/stock", label: "Tồn kho & Bán thành phẩm" },
+      { to: "/admin/purchase-receipts", label: "Phiếu nhập" },
+      { to: "/admin/stocktakes", label: "Kiểm kê" },
       { to: "/admin/ai-ocr", label: "AI Bill OCR" },
-      { to: "/warehouse", label: "App Kho (Thủ kho)" },
     ],
   },
   {
