@@ -288,6 +288,7 @@ export function KitchenStationsPage() {
       {stationModal && (
         <StationFormModal
           mode={stationModal.mode}
+          branchId={branch?.branchId}
           initial={stationModal.station}
           defaultSortOrder={stations.length + 1}
           isSubmitting={createMut.isPending || updateMut.isPending}

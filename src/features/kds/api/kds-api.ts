@@ -12,6 +12,7 @@ export interface PrepAreaResponse {
   branchId: string;
   areaCode: string;
   areaName: string;
+  printerId?: string | null;
   printerName?: string | null;
   printerIp?: string | null;
   printerPort?: number | null;
@@ -25,6 +26,7 @@ export interface PrepAreaResponse {
 export interface CreatePrepAreaRequest {
   areaCode?: string;
   areaName: string;
+  printerId?: string;
   printerName?: string;
   printerIp?: string;
   printerPort?: number;
@@ -36,6 +38,8 @@ export interface CreatePrepAreaRequest {
 export interface UpdatePrepAreaRequest {
   areaCode?: string;
   areaName?: string;
+  printerId?: string;
+  clearPrinter?: boolean;
   printerName?: string;
   printerIp?: string;
   printerPort?: number;
