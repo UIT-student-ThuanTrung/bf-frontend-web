@@ -193,6 +193,8 @@ export interface RefreshResult extends RefreshCredentials {
   profile?: SessionProfile;
 }
 
+export class RefreshUnavailableError extends Error {}
+
 export function refreshSessionWith(
   refresh: (token: string | null) => Promise<RefreshResult>,
   force = false,
@@ -215,7 +217,7 @@ export function refreshSessionWith(
       }
       updateSessionTokens(next.accessToken, next, Date.now(), next.profile);
     } catch (error) {
-      if (generation === epoch) {
+      if (generation === epoch && !(error instanceof RefreshUnavailableError)) {
         setBootstrapBlocked(true);
         setSessionNotice("Phiên đã kết thúc. Vui lòng đăng nhập lại.");
         endSession();

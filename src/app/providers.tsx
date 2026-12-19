@@ -2,7 +2,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ApiError, bootstrapSession, ensureSessionFresh, setBeforeAuth, setUnauthorizedHandler } from "@/shared/api/client";
 import {
-  endSession, getSessionEpoch, getSessionSnapshot, setBootstrapBlocked, setSessionNotice, subscribeSession,
+  endSession, getSessionEpoch, getSessionSnapshot, hasValidRefreshToken, RefreshUnavailableError,
+  setBootstrapBlocked, setSessionNotice, subscribeSession,
 } from "@/shared/auth/session";
 
 export function AppProviders({ children, restoreSession = false }: { children: ReactNode; restoreSession?: boolean }) {
@@ -35,10 +36,15 @@ export function AppProviders({ children, restoreSession = false }: { children: R
       if (!session) return;
       const renewable = !session.scoped && (session.refreshExpiresAt !== undefined || !!session.refreshToken);
       const delay = session.claims.expiresAt - Date.now() - (renewable ? 30_000 : 0);
-      timer = setTimeout(() => {
-        if (renewable) void ensureSessionFresh().catch(() => undefined);
+      timer = setTimeout(renewable ? refresh : expired, Math.max(0, Math.min(delay, 2147483647)));
+    }
+    function refresh() {
+      const attemptEpoch = getSessionEpoch();
+      void ensureSessionFresh().catch((error: unknown) => {
+        if (!mounted || attemptEpoch !== getSessionEpoch() || !(error instanceof RefreshUnavailableError)) return;
+        if (hasValidRefreshToken(getSessionSnapshot())) timer = setTimeout(refresh, 5_000);
         else expired();
-      }, Math.max(0, Math.min(delay, 2147483647)));
+      });
     }
     setBeforeAuth(ensureSessionFresh);
     setUnauthorizedHandler(expired);

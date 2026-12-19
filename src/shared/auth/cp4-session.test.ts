@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { decodeJwtClaims } from "@/shared/auth/jwt";
 import { canAccessArea, defaultRouteForRole } from "@/shared/auth/roles";
-import { endSession, ensureStaffFresh, getSessionSnapshot, startSession, startStaffSession } from "@/shared/auth/session";
+import { endSession, ensureStaffFresh, getSessionSnapshot, RefreshUnavailableError, startSession, startStaffSession } from "@/shared/auth/session";
 import { token, platformToken, tenantId, otherId } from "@/test/cp4-fixtures";
 describe("CP4 session boundaries", () => {
   beforeEach(() => { endSession(); vi.useFakeTimers(); vi.setSystemTime(new Date("2026-12-11T10:00:00Z")); });
@@ -14,6 +14,12 @@ describe("CP4 session boundaries", () => {
   it("foreign tenant refresh ends the session", async () => { begin(); await expect(ensureStaffFresh(async () => ({ accessToken: token({ role: "CASHIER", tenant_id: otherId }), refreshToken: "b".repeat(43), refreshExpiresAt: new Date(Date.now() + 3600000).toISOString() }))).rejects.toThrow(); expect(getSessionSnapshot()).toBeNull(); });
   it("absolute expiry prevents another refresh", async () => { begin(); vi.advanceTimersByTime(3600001); const refresh = vi.fn(); await expect(ensureStaffFresh(refresh)).rejects.toThrow(); expect(refresh).not.toHaveBeenCalled(); expect(getSessionSnapshot()).toBeNull(); });
   it("failed refresh does not keep an old token", async () => { begin(); await expect(ensureStaffFresh(async () => { throw new Error("revoked"); })).rejects.toThrow(); expect(getSessionSnapshot()).toBeNull(); });
+  it("keeps the current session when refresh is temporarily unavailable", async () => {
+    begin();
+    const previous = getSessionSnapshot();
+    await expect(ensureStaffFresh(async () => { throw new RefreshUnavailableError(); })).rejects.toThrow();
+    expect(getSessionSnapshot()).toBe(previous);
+  });
   it("rejects a reused refresh credential", async () => { begin(); await expect(ensureStaffFresh(async () => ({ accessToken: token({ role: "CASHIER" }), refreshToken: "a".repeat(43), refreshExpiresAt: new Date(Date.now() + 3600000).toISOString() }))).rejects.toThrow(); expect(getSessionSnapshot()).toBeNull(); });
   it("normal session switching preserves the target tenant only", () => { startSession(token()); startSession(token({ tenant_id: otherId })); expect(getSessionSnapshot()?.claims.tenantId).toBe(otherId); expect(getSessionSnapshot()?.claims.tenantId).not.toBe(tenantId); });
 });
