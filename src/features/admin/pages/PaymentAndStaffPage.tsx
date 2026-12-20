@@ -561,12 +561,12 @@ export function PaymentAndStaffPage() {
                 className="max-w-full rounded-lg border border-blue-100 bg-white" referrerPolicy="no-referrer" alt="Mã VietQR xác minh" />}
               <div className="min-w-0 space-y-3">
               <Badge status="warning">Chờ báo có</Badge>
-              <h3 className="text-lg font-semibold tabular-nums">{formatVnd(verifySession.amount)}</h3>
+              <h3 className="text-lg font-semibold tabular-nums">Chuyển thử {formatVnd(verifySession.amount)}</h3>
               <p>Nội dung chuyển khoản{" "}
                 <code className="break-all rounded bg-white px-1.5 py-0.5">{verifySession.reference.startsWith("T") ? `SEVQR ${verifySession.reference}` : verifySession.reference}</code>
               </p>
               <p className="text-xs text-slate-600">Hết hạn lúc {new Date(verifySession.expiresAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Ho_Chi_Minh" })} (giờ Việt Nam)</p>
-              <Button disabled={paymentActionPending || settingsQuery.isFetching} onClick={async () => {
+              <Button aria-label="Kiểm tra báo có" aria-busy={settingsQuery.isFetching} disabled={paymentActionPending || settingsQuery.isFetching} onClick={async () => {
                 const result = await settingsQuery.refetch();
                 setConfigNotice(result.isError
                   ? { type: "err", text: "Không đọc được trạng thái xác minh. Vui lòng thử lại." }
