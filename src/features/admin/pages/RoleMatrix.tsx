@@ -3,7 +3,6 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/shared/api/client";
 import type { components } from "@/shared/api/generated/schema";
 import { getSessionEpoch, getSessionSnapshot } from "@/shared/auth/session";
-import { Button } from "@/shared/ui/Button";
 
 type Setting = components["schemas"]["Auth_RoleSetting"];
 type Matrix = components["schemas"]["Auth_RoleMatrix"];
