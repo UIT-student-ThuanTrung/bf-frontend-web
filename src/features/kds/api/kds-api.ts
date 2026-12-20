@@ -123,11 +123,25 @@ export interface CreateBranchPrinterRequest {
 
 export interface PrintAuditLogResponse {
   id: string;
+  printerId?: string | null;
   action: string;
   documentType?: string;
   actorName?: string;
   reason?: string;
   createdAt?: string;
+}
+
+export interface PrintQueueJob {
+  id: string;
+  documentType: string;
+  printerName?: string | null;
+  status: string;
+  createdAt: string;
+  errorCode?: string | null;
+}
+
+export function listPrintJobs(branchId: string, signal: AbortSignal) {
+  return apiClient<PrintQueueJob[]>("/api/v1/print/jobs", { params: { branchId }, signal, cache: "no-store" });
 }
 
 export type BackendKitchenItemStatus = "QUEUED" | "IN_PROGRESS" | "DONE" | "SERVED" | "CANCELLED";
