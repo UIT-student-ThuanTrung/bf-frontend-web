@@ -12,6 +12,8 @@ function renderBook(retry = false) {
   const writes: Record<string, unknown>[] = [];
   const calls = mockInventory(async (url, opts) => {
     const path = new URL(url, "https://test.invalid").pathname;
+    if (path.endsWith("/branch-shifts")) return json([{ shiftId: branchB, label: "Quầy chính", openedBy: receiptId,
+      deviceId: branchA, openedAt: "2026-12-13T08:00:00Z", status: "OPEN" }]);
     if (path.endsWith("/drawers")) return json([{ shiftId: branchB, label: "Quầy chính" }]);
     if (path.endsWith("/categories")) return json(["Điện"]);
     if (path.endsWith("/manual")) {
@@ -33,6 +35,7 @@ async function open() {
   await waitFor(() => expect(button).toBeEnabled()); fireEvent.click(button);
   const dialog = within(await screen.findByRole("dialog"));
   await dialog.findByLabelText("Két đang mở");
+  await dialog.findByText(/Quầy chính · Mở/);
   return dialog;
 }
 it("filters by branch-local days, preserves int64 identifiers and opens a read-only receipt", async () => {

@@ -1,3 +1,4 @@
+import { useShiftLabel } from "./useShiftLabel";
 import { shortCode } from "@/shared/auth/useStaffNames";
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -17,6 +18,7 @@ export function ManualDialog({ close, saved }: { close: () => void; saved: (item
   const [fund, choose] = useState(retry?.fund ?? "CASH");
   const [problem, report] = useState("");
   const cash = fund === "CASH";
+  const shiftLabel = useShiftLabel(cash && !retry);
   const drawers = useQuery({ queryKey: [...scope.key, "cashbook", "drawers"], enabled: cash && !retry,
     queryFn: ({ signal }) => receiptDrawers(signal), retry: false, staleTime: 0 });
   const blocked = cash && !retry && (!drawers.data || drawers.isError || drawers.isFetching);
@@ -61,7 +63,7 @@ export function ManualDialog({ close, saved }: { close: () => void; saved: (item
         <label>Quỹ ghi sổ<select value={fund} onChange={e => choose(e.target.value)}><option value="CASH">Tiền mặt</option><option value="BANK">Ngân hàng</option></select></label>
         {cash && !retry && (drawers.isError ? <ReadError error={drawers.error} retry={() => void drawers.refetch()} /> :
           !drawers.data ? <p role="status">Đang kiểm tra két…</p> : drawers.data.length ?
-          <label>Két đang mở<select name="shift" required defaultValue=""><option value="">Chọn két</option>{drawers.data.map(d => <option key={d.shiftId} value={d.shiftId}>{d.label} · Ca {shortCode(d.shiftId)}</option>)}</select></label>
+          <label>Két đang mở<select name="shift" required defaultValue=""><option value="">Chọn két</option>{drawers.data.map(d => <option key={d.shiftId} value={d.shiftId}>{shiftLabel(d.shiftId, d.label)}</option>)}</select></label>
           : <p>Không có két đang mở.</p>)}
         <label>Số tiền (₫)<input name="amount" inputMode="numeric" maxLength={14} required defaultValue={retry?.amount} /></label>
         <label>Danh mục phiếu<input name="category" required maxLength={40} list="cash-categories" defaultValue={retry?.category} /></label>
