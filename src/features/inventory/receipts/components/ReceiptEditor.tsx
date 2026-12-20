@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { ReceiptOcr } from "./ReceiptOcr";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -87,7 +88,7 @@ export function ReceiptEditor({ initial, original, close, confirmed }: { initial
   return <section aria-label="Soạn phiếu nhập"><div className="inventory-title"><h2>{original ? "Nháp thay thế để điều chỉnh" : snapshot ? "Tiếp tục phiếu nháp" : "Tạo phiếu nhập thủ công"}</h2><button disabled={context.busy} onClick={close}>Về danh sách phiếu</button></div>
     {original && <p className="inventory-warning">Phiếu gốc: {original}. Nháp này phải đi qua xác nhận điều chỉnh, không xác nhận kho riêng.</p>}
     {snapshot && context.branch && <ReceiptFacts receipt={snapshot.receipt} timezone={context.branch.timezone} branchName={context.branch.name} />}
-    {notice && <p role="status" className="cp4-success">{notice}</p>}{action.message && <p role="alert" className="cp4-error">{action.message}</p>}
+    {notice && <MessageBox tone="success">{notice}</MessageBox>}{action.message && <MessageBox tone="error">{action.message}</MessageBox>}
     {(pendingSave || pendingConfirm) && <p role="status" className="inventory-warning">Lần gửi đã có mã/nội dung cố định. Nếu mất phản hồi, chưa thể kết luận chưa ghi. Chỉ chủ động đọc kết quả hoặc thử lại đúng lần gửi này.</p>}
     {stale && <p role="alert" className="inventory-warning">Phiên bản đã thay đổi. Nội dung đang nhập được giữ; đọc bản máy chủ để so sánh, không tự ghi đè.</p>}
     <fieldset disabled={locked || stale}><legend>Nội dung nháp</legend><div className="inventory-form-grid">

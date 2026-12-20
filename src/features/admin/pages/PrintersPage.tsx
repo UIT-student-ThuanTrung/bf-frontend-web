@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Printer, ShieldAlert, Lock, Trash2 } from "lucide-react";
@@ -188,17 +189,7 @@ export function PrintersPage() {
 
   return (
     <div className="space-y-6">
-      {pageNotice && (
-        <div
-          className={`text-xs font-medium px-4 py-3 rounded-xl border ${
-            pageNotice.type === "ok"
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : "bg-red-50 border-red-200 text-red-700"
-          }`}
-        >
-          {pageNotice.text}
-        </div>
-      )}
+      {pageNotice && <MessageBox tone={pageNotice.type === "ok" ? "success" : "error"}>{pageNotice.text}</MessageBox>}
 
       {/* Printers Table */}
       <div className="bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-6 space-y-4">

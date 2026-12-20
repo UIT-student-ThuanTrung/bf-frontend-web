@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { Link, useOutletContext } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -518,14 +519,7 @@ export function KitchenPage() {
         </div>
       </header>
 
-      {notice && (
-        <div role="status" className="bg-blue-600 text-white text-xs font-medium px-4 py-1.5 flex items-center justify-between shrink-0">
-          <span>{notice}</span>
-          <button type="button" onClick={() => setNotice(null)} className="hover:opacity-80">
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
+      {notice && <MessageBox onDismiss={() => setNotice(null)}>{notice}</MessageBox>}
 
       {stationsQuery.isPending ? (
         <p role="status" className="p-6 text-sm text-slate-600">Đang tải danh sách trạm…</p>

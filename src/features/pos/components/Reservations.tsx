@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useState, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
@@ -55,7 +56,7 @@ export function ReservationSettings() {
           <label>Số phút sau giờ hẹn<input name="after" type="number" required min="1" max="2147483647" defaultValue={query.data?.afterMinutes} /></label>
           <button disabled={action.busy || query.isFetching}>Lưu thời gian giữ</button>
         </form>}
-      {action.message && <p role="status">{action.message}</p>}
+      {action.message && <MessageBox>{action.message}</MessageBox>}
     </Dialog>}
   </>;
 }
@@ -131,7 +132,7 @@ export function Reservations({ tables, rows, update, arrive }: {
             <button className="primary">Xác nhận đặt bàn</button>
           </fieldset>
         </form>}
-      {action.message && <p role="alert">{action.message}</p>}
+      {action.message && <MessageBox tone="error">{action.message}</MessageBox>}
     </Dialog>}
   </div>;
 }

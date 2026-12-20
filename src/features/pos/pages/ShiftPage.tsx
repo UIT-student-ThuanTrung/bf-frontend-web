@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { MonitorOff } from "lucide-react";
@@ -66,7 +67,7 @@ function Registers({ branch, manager, inAdmin }: { branch: string; manager: bool
     } finally { lock.current = false; setBusy(false); }
   }
   const feedback = <>
-    {problem && <p role="alert" className="cp4-error">{problem}</p>}
+    {problem && <MessageBox tone="error">{problem}</MessageBox>}
     {retry && <button disabled={!online || busy} onClick={() => void send(retry)}>Gửi lại đúng yêu cầu</button>}
   </>;
   return <div className={inAdmin ? "cp4-screen shift-workspace is-admin" : "cp4-screen shift-workspace"}>
@@ -81,7 +82,7 @@ function Registers({ branch, manager, inAdmin }: { branch: string; manager: bool
       </div>
     </div>
     {!online && <p role="alert" className="cp4-error shift-feedback">Mất kết nối. Không tự gửi lại thao tác.</p>}
-    {notice && <p role="status" className="cp4-success shift-feedback">{notice}</p>}
+    {notice && <MessageBox tone="success">{notice}</MessageBox>}
     {!revoking && (problem || retry) && <div className="shift-feedback">{feedback}</div>}
     {devices.isError ? <ReadError error={devices.error} busy={devices.isFetching} retry={() => void devices.refetch()} /> : !devices.data ? <p role="status">Đang xác minh quầy…</p> :
       <section className="cp4-panel">

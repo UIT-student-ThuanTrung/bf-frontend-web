@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getSessionEpoch } from "@/shared/auth/session";
@@ -54,7 +55,7 @@ export function CancellationHistory() {
         <button className="primary">Lọc hủy món</button>
       </fieldset>
     </form>
-    {action.message && <p role="status">{action.message}</p>}
+    {action.message && <MessageBox>{action.message}</MessageBox>}
     {query.isError ? <ReadError error={query.error} retry={() => void query.refetch()} /> :
       query.isPaused ? <p role="alert">Chưa kết nối để đọc nhật ký.</p> :
       !data ? <p role="status">Đang đọc nhật ký…</p> : <>

@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useState } from "react";
 import { ApiError } from "@/shared/api/client";
 import { useInventoryAction, useInventoryContext } from "@/features/inventory/components/InventoryContext";
@@ -39,7 +40,7 @@ export function IngredientForm({ done, initial }: { done: (message: string) => P
       } catch (error) { setDuplicate(isDuplicateWarning(error)); setErrors(error instanceof ApiError ? error.fieldErrors ?? {} : {}); if (error instanceof ApiError && [412, 428].includes(error.status)) setStale(true); throw error; }
     });
   }}>
-    {action.message && <p className="cp4-error" role="alert">{action.message}</p>}
+    {action.message && <MessageBox tone="error">{action.message}</MessageBox>}
     {initial && !etag && <p className="inventory-warning" role="alert">Thiếu ETag từ máy chủ. Tải lại chi tiết trước khi sửa.</p>}
     {stale && etag && <p className="inventory-warning" role="alert">Dữ liệu đã thay đổi. Tải lại phiên bản rồi xem lại thay đổi trước khi lưu; không tự ghi đè.</p>}
     <fieldset disabled={disabled}>

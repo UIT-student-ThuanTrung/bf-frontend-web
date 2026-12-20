@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { ChevronDown, LogOut, Menu, UserCircle2 } from "lucide-react";
@@ -251,7 +252,7 @@ export function AdminLayout() {
       </header>
 
       <main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 p-3 sm:p-6">
-        {branchAction.message && <p role="alert" className="mb-4 text-sm text-red-700">{branchAction.message}</p>}
+        {branchAction.message && <MessageBox tone="error">{branchAction.message}</MessageBox>}
         <Outlet />
       </main>
     </div>

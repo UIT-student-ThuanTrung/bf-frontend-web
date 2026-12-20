@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError, errorMessage } from "@/shared/api/client";
@@ -68,7 +69,7 @@ export function ManualDialog({ close, saved }: { close: () => void; saved: (item
         <label>Ảnh chứng từ<input name="file" type="file" accept="image/jpeg,image/png" /></label>
       </fieldset>
       {retry && <p role="alert">Chưa rõ kết quả ghi sổ. Thử lại để gửi đúng phiếu đang chờ. {retry.attachment && "Đã giữ ảnh."}</p>}
-      {problem && <p role="alert" className="cp4-error">{problem}</p>}
+      {problem && <MessageBox tone="error">{problem}</MessageBox>}
       <button className="primary" disabled={!online || busy || blocked}>{busy ? "Đang ghi…" : retry ? "Gửi lại phiếu" : "Ghi sổ"}</button>
     </form>
   </Dialog>;

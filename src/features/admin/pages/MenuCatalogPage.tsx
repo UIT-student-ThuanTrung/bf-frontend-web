@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -268,11 +269,7 @@ export function MenuCatalogPage() {
 
   return (
     <div className="space-y-6">
-      {pageError && (
-        <div className="bg-red-50 border border-red-200 text-red-700 text-xs font-medium px-4 py-3 rounded-xl">
-          {pageError}
-        </div>
-      )}
+      {pageError && <MessageBox tone="error">{pageError}</MessageBox>}
 
       {/* Category Management Strip */}
       <div className="bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-5 space-y-3">

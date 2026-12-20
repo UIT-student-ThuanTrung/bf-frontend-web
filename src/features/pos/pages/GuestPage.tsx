@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { env } from "@/shared/config/env";
@@ -84,9 +85,9 @@ export default function GuestPage() {
     <h1 className="mb-4 text-xl font-semibold">Gọi món tại bàn · {view?.table}</h1>
     <div className="sale-ticket">
       {expired || !identity ? <p>Vui lòng quét mã mới tại bàn.</p> : query.error ?
-        <><p role="alert">{query.error.message}</p><button onClick={() => void query.refetch()}>Kiểm tra lại</button></> :
+        <MessageBox tone="error" action={{ label: "Kiểm tra lại", run: () => void query.refetch() }}>{query.error.message}</MessageBox> :
         !view ? <p>Đang tải thực đơn…</p> : <>
-          {error && <p role="alert">{error}</p>}
+          {error && <MessageBox tone="error">{error}</MessageBox>}
           {view.state === "MENU" ? <>
             {dishes.map(d => {
               const l = cart.find(row => row.variant === d.variant) ?? { variant: d.variant, options: [] as string[], quantity: 0 };

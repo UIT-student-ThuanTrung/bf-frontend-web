@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { RoleMatrix } from "./RoleMatrix";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { StaffSessionSettings } from "@/features/auth/StaffSessionSettings";
@@ -334,19 +335,7 @@ export function PaymentAndStaffPage() {
           {session?.claims.role === "OWNER" && session.claims.branchId &&
             session.claims.branchId === (ctxBranchId || session.claims.branchId) &&
             <RoleMatrix key={session.claims.tenantId} />}
-          {staffNotice && (
-            <p
-              className={`text-xs px-3 py-2 rounded-lg ${
-                staffNotice.type === "ok"
-                  ? "bg-emerald-50 text-emerald-700"
-                  : staffNotice.type === "info"
-                    ? "bg-amber-50 text-amber-800"
-                    : "bg-red-50 text-red-600"
-              }`}
-            >
-              {staffNotice.text}
-            </p>
-          )}
+          {staffNotice && <MessageBox tone={staffNotice.type === "ok" ? "success" : staffNotice.type === "info" ? "info" : "error"}>{staffNotice.text}</MessageBox>}
 
           {staffsQuery.isLoading ? (
             <div className="py-10 text-center border border-dashed border-slate-200 rounded-xl text-xs text-slate-500">
@@ -540,16 +529,7 @@ export function PaymentAndStaffPage() {
             </div>
           </div>
 
-          {configNotice && (
-            <p
-              role={configNotice.type === "err" ? "alert" : "status"}
-              className={`text-xs px-3 py-2 rounded-lg ${
-                configNotice.type === "ok" ? "bg-emerald-50 text-emerald-700" : configNotice.type === "info" ? "bg-blue-50 text-blue-900" : "bg-red-50 text-red-700"
-              }`}
-            >
-              {configNotice.text}
-            </p>
-          )}
+          {configNotice && <MessageBox tone={configNotice.type === "ok" ? "success" : configNotice.type === "info" ? "info" : "error"}>{configNotice.text}</MessageBox>}
 
           {!accountSaved && <p className="text-sm text-slate-600">Lưu thông tin tài khoản nhận tiền trước khi tạo phiên xác minh.</p>}
           {accountSaved && !verifiedAt && !verifySession && (

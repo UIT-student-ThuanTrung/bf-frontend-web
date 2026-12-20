@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getSessionEpoch } from "@/shared/auth/session";
@@ -17,8 +18,9 @@ export function EqualBills({ order, disabled, substitute, submit, children, refr
     queryFn: ({ signal }) => readBills(order, signal),
     staleTime: Infinity, gcTime: 0, retry: false,
   });
-  if (query.isError) return <div role="alert">{errorMessage(query.error)}
-    <button disabled={disabled} onClick={() => { refresh(); void query.refetch(); }}>Đọc lại bill</button></div>;
+  if (query.isError) return <MessageBox tone="error" action={{ label: "Đọc lại bill", busy: disabled, run: () => { refresh(); void query.refetch(); } }}>
+    {errorMessage(query.error)}
+  </MessageBox>;
   if (!query.data) return <p role="status">Đang đọc thông tin bill…</p>;
   const { people, total, paid } = query.data;
   const preview = draft !== undefined;

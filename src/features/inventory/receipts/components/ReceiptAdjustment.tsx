@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useState } from "react";
 import { ApiError } from "@/shared/api/client";
 import { useInventoryAction, useInventoryContext } from "@/features/inventory/components/InventoryContext";
@@ -38,7 +39,7 @@ export function ReceiptAdjustment({ original, replacement, quote, acknowledged, 
       catch (error) { if (definitiveRejection(error)) { clearAttempt(slot); setFingerprint(""); setGrant(null); } throw error; }
       clearAttempt(slot); confirmed(result.replacementReceiptId, "Máy chủ đã xác nhận điều chỉnh. Phiếu gốc và lịch sử được giữ nguyên.");
     })}>{action.busy ? "Đang xác nhận điều chỉnh…" : pending ? "Thử lại đúng lần điều chỉnh" : "Xác nhận điều chỉnh nguyên bản"}</button>
-    {action.message && <p role="alert" className="cp4-error">{action.message}</p>}
+    {action.message && <MessageBox tone="error">{action.message}</MessageBox>}
     {approvalOpen && fingerprint && <ReceiptApprovalDialog target={{ id: original, fingerprint, action: "RECEIPT_ADJUST", reason }} close={() => setApprovalOpen(false)} approved={setGrant} />}
   </section>;
 }

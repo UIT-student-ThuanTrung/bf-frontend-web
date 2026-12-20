@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { EqualBills } from "./EqualBills";
@@ -72,7 +73,7 @@ function PaymentForm({ substitute, order, disabled, submit, refresh, billNumber,
                 <label>Khách đưa (₫)<input required inputMode="numeric" pattern="[1-9][0-9]{0,13}" maxLength={14} value={cash} onChange={e => tender(e.target.value)} /></label>
                 {valid && cash && <p>{change >= 0 ? "Tiền thối " + formatVnd(change) : "Tiền khách đưa chưa đủ cho khoản này."}</p>}
               </> : <label>Mã giao dịch<input key={method} required name="reference" maxLength={128} autoComplete="off" /></label>}
-              {problem && <p role="alert">{problem}</p>}
+              {problem && <MessageBox tone="error">{problem}</MessageBox>}
               <button disabled={!valid || (method === "CASH" && !(change >= 0))}>Kiểm tra khoản thu</button>
             </fieldset>
           </form>}
@@ -115,7 +116,7 @@ function BankSession({ qr, disabled, refresh }: { qr: QrSession; disabled: boole
       {state !== "REVIEW" && state !== "PAID" && <button disabled={disabled || busy} onClick={() => void cancel()}>{state === "PENDING" ? "Hủy mã VietQR" : "Chọn lại phương thức"}</button>}
     </>}
     {state === "PENDING" && <button disabled={busy || latest.isFetching} onClick={() => void latest.refetch()}>Kiểm tra báo có</button>}
-    {problem && <p role="alert">{problem}</p>}
+    {problem && <MessageBox tone="error">{problem}</MessageBox>}
   </div>;
 }
 
@@ -165,7 +166,7 @@ function ReviewCredit({ order, refresh, disabled, back }: Pick<Props, "order" | 
     <label>Mã tham chiếu VietQR<input value={reference} onChange={e => { setReference(e.target.value); setCredit(undefined); }} /></label>
     {credit && <><p>{credit.transactionId} · {formatVnd(credit.amount)}</p>
       <label>Lý do đối soát<input required maxLength={255} value={reason} onChange={e => explain(e.target.value)} /></label></>}
-    {problem && <p role="alert">{problem}</p>}
+    {problem && <MessageBox tone="error">{problem}</MessageBox>}
     <button disabled={!reference.trim() || (!!credit && !reason.trim())} onClick={() => void check()}>{credit ? "Xác nhận đối soát" : "Tra cứu báo có"}</button>
     <button onClick={back}>Quay lại</button>
   </fieldset>;

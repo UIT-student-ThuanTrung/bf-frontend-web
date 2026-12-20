@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { clearItem, readItem, rememberItem } from "../api/itemDraft";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -111,8 +112,8 @@ export function OrderModal({ table, reservationId, tables = [], onClose, onTable
   return <Dialog title={table.name + " · " + table.area} busy={busy} onClose={onClose}>
     <div className="sale-ticket">
       {!online && <p role="alert">Mất kết nối. Chưa gửi thao tác mới.</p>}
-      {problem && <p role="alert">{problem}</p>}
-      {busy ? <p role="status">Đang gửi…</p> : notice && <p role="status">{notice}</p>}
+      {problem && <MessageBox tone="error">{problem}</MessageBox>}
+      {busy ? <p role="status">Đang gửi…</p> : notice && <MessageBox tone="success">{notice}</MessageBox>}
       {table.id !== null && <section className="cp4-panel" aria-label="Thông tin bàn">
         <p><strong>{table.billing ? "Đang thanh toán" : table.status === "SERVING" ? "Đang sử dụng" : table.status === "RESERVED" ? "Đã đặt" : "Bàn trống"}</strong>
           {table.orderCode && ` · Đơn ${table.orderCode}`}</p>

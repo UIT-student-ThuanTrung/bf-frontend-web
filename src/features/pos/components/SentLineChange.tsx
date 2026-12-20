@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
@@ -158,6 +159,6 @@ export function SentLineChange({ order, disabled, lock, done }: {
     {item && (previous || read.isSuccess) && <button type="button"
       disabled={!previous && (!reason || read.isFetching || (edit && (!Number.isInteger(quantity) || quantity < 1)))}
       onClick={() => void submit()}>{previous ? "Kiểm tra lại yêu cầu" : edit ? "Xác nhận thay món" : "Xác nhận hủy món"}</button>}
-    {notice && <p role="status">{notice}</p>}
+    {notice && <MessageBox tone="success">{notice}</MessageBox>}
   </fieldset>;
 }

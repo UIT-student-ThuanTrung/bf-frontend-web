@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useState } from "react";
 import { z } from "zod";
 import { apiClient } from "@/shared/api/client";
@@ -71,7 +72,7 @@ export function ReceiptOcr({ disabled, apply }: Props) {
     <label>Tải ảnh lên<input type="file" accept="image/jpeg,image/png" onChange={e => choose(e.target.files?.[0])} /></label>
     {file && <p>Ảnh đã chọn: {file.name}</p>}
     <button type="button" disabled={!file} onClick={() => void action.run(extract)}>Tải lên AI bóc tách</button>
-    {action.message && <p role="alert" className="cp4-error">{action.message} Bạn có thể chụp lại hoặc nhập tay.</p>}
+    {action.message && <MessageBox tone="error">{`${action.message} Bạn có thể chụp lại hoặc nhập tay.`}</MessageBox>}
     {draft && <section aria-label="DRAFT_OCR">
       <h3>Rà soát nháp từ ảnh</h3>
       {!draft.mathValid && <p className="inventory-warning">Cần đối chiếu đơn giá và tổng tiền với ảnh gốc.</p>}

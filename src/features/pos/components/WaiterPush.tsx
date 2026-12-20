@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
@@ -127,6 +128,6 @@ export function WaiterPush({ watches }: { watches: Watch[] }) {
     <button type="button" className="min-h-12 rounded-lg border px-3" disabled={busy} onClick={() => void toggle()}>
       {subscription ? "Tắt thông báo nền" : "Bật thông báo nền"}
     </button>
-    {error && <p role="alert">Chưa đồng bộ được thông báo nền. Kiểm tra món trong ứng dụng.</p>}
+    {error && <MessageBox tone="error">Chưa đồng bộ được thông báo nền. Kiểm tra món trong ứng dụng.</MessageBox>}
   </div>;
 }

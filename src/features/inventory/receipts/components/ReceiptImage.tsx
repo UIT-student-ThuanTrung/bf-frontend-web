@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useEffect, useState } from "react";
 import { errorMessage } from "@/shared/api/client";
 import { ReadError } from "@/shared/ui/ReadFeedback";
@@ -23,7 +24,7 @@ export function ReceiptImageUpload({ path, disabled, change }: { path: string; d
       catch (failure) { setFile(null); setError(errorMessage(failure)); }
     }} /></label>
     {file && <><p>{file.name} · {file.size} byte</p><BlobImage blob={file} /><button type="button" disabled={disabled || context.busy || !context.online} onClick={() => void action.run(async signal => { const uploaded = await uploadReceiptImage(file, signal); change(uploaded.invoiceImageUrl); setFile(null); })}>{action.busy ? "Đang tải ảnh lên…" : "Tải ảnh và gắn vào bản nháp"}</button></>}
-    {(error || action.message) && <p className="cp4-error" role="alert">{error || action.message}</p>}
+    {(error || action.message) && <MessageBox tone="error">{error || action.message}</MessageBox>}
     {path && <><PrivateReceiptImage path={path} /><button type="button" disabled={disabled || context.busy} onClick={() => change("")}>Bỏ ảnh khỏi nội dung nháp</button></>}
     <p className="inventory-meta">Tối đa 5 MiB. Ảnh chỉ được gắn chính thức khi lưu nháp. Lỗi upload có thể để lại tệp chưa gắn; không làm phát sinh tồn hoặc tiền.</p>
   </section>;

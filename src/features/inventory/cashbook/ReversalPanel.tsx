@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, errorMessage } from "@/shared/api/client";
@@ -60,7 +61,7 @@ export function ReversalPanel({ entry, select }: { entry: Entry; select: (id: st
           {drawers.data.map(d => <option key={d.shiftId} value={d.shiftId}>{d.label}</option>)}</select></label>)}
       <label>Lý do đối ứng<input required maxLength={1000} name="reason" /></label>
     </fieldset>
-    {problem && <p role="alert">{problem}</p>}
+    {problem && <MessageBox tone="error">{problem}</MessageBox>}
     <button disabled={blocked}>{retry ? "Gửi lại đúng phiếu đối ứng" : "Xác nhận đảo toàn bộ"}</button>
   </form>;
 }

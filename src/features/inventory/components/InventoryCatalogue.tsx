@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Dialog } from "@/shared/ui/Dialog";
@@ -22,7 +23,7 @@ export function InventoryCatalogue() {
   async function done(message: string) { await refresh(message); setCreating(false); setDetailId(""); }
   return <section aria-label="Danh mục nguyên liệu">
     <div className="inventory-title"><div><h1 tabIndex={-1} data-dialog-return-focus>Nguyên liệu</h1><p>Danh mục dùng chung toàn gian hàng · nguyên liệu RAW và tồn đầu kỳ.</p></div>{context.canWrite && <button className="primary" disabled={context.busy || !context.online} onClick={() => setCreating(true)}>Thêm nguyên liệu</button>}</div>
-    {notice && <p role="status" className="cp4-success">{notice}</p>}
+    {notice && <MessageBox tone="success">{notice}</MessageBox>}
     <form className="inventory-filters" aria-label="Lọc nguyên liệu" onSubmit={event => { event.preventDefault(); setQ(search.trim()); setPage(0); }}>
       <label>Cách tìm<select value={lookup ? "lookup" : "catalogue"} onChange={event => { setLookup(event.target.value === "lookup"); setPage(0); setQ(""); setSearch(""); }}><option value="catalogue">Danh mục theo tên</option><option value="lookup">Tra cứu tên / mã / mã vạch</option></select></label>
       <label>{lookup ? "Tên, mã hoặc mã vạch" : "Tên nguyên liệu"}<input maxLength={120} value={search} onChange={event => setSearch(event.target.value)} /></label>

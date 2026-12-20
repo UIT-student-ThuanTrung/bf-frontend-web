@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useEffect, useId, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Users } from "lucide-react";
@@ -123,7 +124,7 @@ export function StaffAssignmentModal({ stations, branchId, onClose, onNotice }: 
           <h3 className="text-base font-semibold text-slate-900">Phân công nhân viên Bếp/Bar vào trạm KDS</h3>
         </div>
 
-        {errorMsg && <p role="alert" className="text-sm text-red-700">{errorMsg}</p>}
+        {errorMsg && <MessageBox tone="error">{errorMsg}</MessageBox>}
         {staffQuery.isError && <p role="alert" className="text-sm text-red-700">Không tải được danh sách nhân viên.</p>}
 
         <div className="relative">

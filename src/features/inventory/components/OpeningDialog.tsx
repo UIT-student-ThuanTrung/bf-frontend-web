@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useState } from "react";
 import { ApiError } from "@/shared/api/client";
 import { Dialog } from "@/shared/ui/Dialog";
@@ -22,7 +23,7 @@ export function OpeningDialog({ ingredient, close, confirmed }: { ingredient: In
     <p><strong>{ingredient.name}</strong> · Đơn vị gốc: {ingredient.baseUnit}</p>
     <p>Chi nhánh: <strong>{context.branch?.name ?? "Chưa xác thực"}</strong></p>
     <p>Ghi phiếu đầu kỳ đúng một lần. Không tạo thanh toán tiền mặt; không sửa tồn đã có giao dịch.</p>
-    {action.message && <p role="alert" className="cp4-error">{action.message}</p>}
+    {action.message && <MessageBox tone="error">{action.message}</MessageBox>}
     {receipt ? <section className="cp4-success" role="status"><h3>Đã xác nhận phiếu đầu kỳ</h3><p>{formatQuantity(receipt.quantity)} {ingredient.baseUnit} · Đơn giá {formatCost(receipt.unitCost)}</p></section> : review ? <>
       <h3>Xác nhận tồn đầu kỳ</h3><p>Số lượng: {quantity} {ingredient.baseUnit} · Đơn giá: {cost} đ/{ingredient.baseUnit}</p>
       {attempt && <div className="inventory-warning"><p>Chưa có xác nhận thành công. Không suy rằng chưa ghi chỉ vì lỗi hoặc mất phản hồi.</p><p>Có thể đóng để kiểm tra tồn/thẻ kho, hoặc chủ động thử lại cùng mã và nội dung. Không tự tạo lần ghi mới.</p></div>}

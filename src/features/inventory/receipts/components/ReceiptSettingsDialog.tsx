@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useState } from "react";
 import { ApiError } from "@/shared/api/client";
 import { Dialog } from "@/shared/ui/Dialog";
@@ -24,7 +25,7 @@ function SettingsForm({ current, saved }: { current: Settings; saved: (message: 
     <label>Ngưỡng cần phê duyệt (%)<input required inputMode="decimal" value={approval} onChange={event => setApproval(event.target.value)} /></label>
     <p>Máy chủ áp dụng ngưỡng khi đối soát. Thay đổi ngưỡng làm đối soát/phê duyệt cũ không còn tương ứng.</p>
     <button className="primary">{action.busy ? "Đang lưu…" : "Lưu ngưỡng"}</button>
-  </fieldset>{action.message && <p role="alert" className="cp4-error">{action.message}</p>}</form>;
+  </fieldset>{action.message && <MessageBox tone="error">{action.message}</MessageBox>}</form>;
 }
 export function ReceiptPinDialog({ close, saved }: { close: () => void; saved: (message: string) => Promise<void> }) {
   const context = useInventoryContext(); const action = useInventoryAction(); const [credential, setCredential] = useState(""); const [pin, setPin] = useState("");
@@ -39,5 +40,5 @@ export function ReceiptPinDialog({ close, saved }: { close: () => void; saved: (
     <label>Thông tin xác thực hiện tại<input type="password" autoComplete="off" required maxLength={128} value={credential} onChange={event => setCredential(event.target.value)} /></label>
     <label>PIN duyệt mới (4 chữ số)<input type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]{4}" maxLength={4} required value={pin} onChange={event => setPin(event.target.value)} /></label>
     <button className="primary">{action.busy ? "Đang thiết lập…" : "Thiết lập PIN duyệt"}</button>
-  </fieldset>{action.message && <p role="alert" className="cp4-error">{action.message}</p>}</form></Dialog>;
+  </fieldset>{action.message && <MessageBox tone="error">{action.message}</MessageBox>}</form></Dialog>;
 }

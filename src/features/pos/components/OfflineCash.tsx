@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, errorMessage } from "@/shared/api/client";
@@ -122,14 +123,14 @@ export function OfflineCash({ tables }: { tables: PosTable[] }) {
   return <>
     <div className="flex flex-wrap items-center gap-2">
       <button className="rounded-lg border px-3" onClick={() => show(true)}>{status} · {pending.length} đơn chờ</button>
-      {!open && message && <span role="status">{message}</span>}
+      {!open && message && <MessageBox>{message}</MessageBox>}
     </div>
     {open && <Dialog title={status} onClose={() => show(false)} busy={loading}>
       <div className="sale-ticket">
         {online && <button disabled={loading || busy || !!lines.length} onClick={() => void prepare()}>
           {loading ? "Đang tải…" : "Tải thực đơn cho ca này"}</button>}
         <p>Đơn mới, món không bắt buộc tùy chọn. In phiếu tạm qua máy in nội bộ. Không gửi lại bếp khi có mạng.</p>
-        {message && <p role="status">{message}</p>}
+        {message && <MessageBox>{message}</MessageBox>}
         {catalog && <p>{catalog.label} · {catalog.items.length} lựa chọn</p>}
         {!online && !catalog && <p role="alert">Chưa tải thực đơn. Cần kết nối để chuẩn bị ca.</p>}
         {!online && catalog && <section>

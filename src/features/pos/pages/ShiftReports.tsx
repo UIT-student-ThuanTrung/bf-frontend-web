@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { branchShifts, settle, type BranchShift, type Statement } from "@/features/pos/api/shift";
@@ -92,7 +93,7 @@ export function BranchShifts({ disabled }: { disabled: boolean }) {
       <h3>Ca tại chi nhánh</h3>
       <button disabled={busy || query.isFetching} onClick={() => void query.refetch()}>Tải lại danh sách ca</button>
     </div>
-    {message && <p role="status" className="cp4-success">{message}</p>}
+    {message && <MessageBox tone="success">{message}</MessageBox>}
     {query.isError ? <ReadError error={query.error} retry={() => void query.refetch()} /> : !query.data ? <p>Đang tải ca…</p> : <>
       <div className="shift-kpi-grid" aria-label="Tổng quan ca chi nhánh">
         <div className="shift-kpi-card is-primary"><span className="shift-kpi-label">Tổng số ca</span><strong className="shift-kpi-value">{query.data.length}</strong></div>
@@ -127,7 +128,7 @@ export function BranchShifts({ disabled }: { disabled: boolean }) {
           <label><span>Lý do{selected.status !== "CLOSED" && <RequiredMark />}</span><input name="reason" required maxLength={1000} defaultValue={selected.status === "CLOSED" ? selected.approvalReason ?? selected.statement?.note : ""} readOnly={selected.status === "CLOSED"} /></label>
           <label><span>PIN đã đăng ký<RequiredMark /></span><input type="password" name="pin" required inputMode="numeric" pattern="[0-9]{4}" maxLength={4} autoComplete="off" /></label>
         </fieldset>
-        {problem && <p role="alert">{problem}</p>}
+        {problem && <MessageBox tone="error">{problem}</MessageBox>}
         <button className="primary" disabled={blocked}>Xác nhận bằng PIN</button>
       </form>
     </Dialog>}

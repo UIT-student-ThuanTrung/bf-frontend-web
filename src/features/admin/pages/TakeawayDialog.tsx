@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
@@ -98,7 +99,7 @@ export function TakeawayDialog({ branch, onClose, saved }: Props) {
           {contact && <Input label="Số ngày lưu liên hệ" id="days" name="days" type="number" required min={1} max={7} defaultValue={value?.contactRetentionDays} />}
           <Button type="submit" disabled={action.busy || conflict}>{action.busy ? "Đang lưu…" : "Lưu cấu hình"}</Button>
         </fieldset>
-        {action.message && <p role="alert">{action.message}</p>}
+        {action.message && <MessageBox tone="error">{action.message}</MessageBox>}
       </form>}
   </Dialog>;
 }

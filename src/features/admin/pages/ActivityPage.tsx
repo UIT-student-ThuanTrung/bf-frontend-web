@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useState } from "react";
 import { Navigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -103,7 +104,7 @@ function History({ prices, auth, pos }: { prices: boolean; auth: boolean; pos: b
         <button className="primary">Lọc nhật ký</button>
       </fieldset>
     </form>
-    {action.message && <p role="status" className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-medium text-blue-800">{action.message}</p>}
+    {action.message && <MessageBox>{action.message}</MessageBox>}
     {query.isError ? <ReadError error={query.error} retry={() => void query.refetch()} /> :
       query.isPaused ? <p role="alert" className="cp4-error">Chưa kết nối để đọc nhật ký.</p> :
       !data ? <p role="status" className="text-sm text-slate-500">Đang đọc nhật ký…</p> : <>

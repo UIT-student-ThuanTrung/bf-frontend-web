@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { ApiError, apiClient } from "@/shared/api/client";
@@ -62,7 +63,7 @@ export function TakeawayContact({ order, disabled, refresh, lock }: Props) {
 
   if (busy) return <p role="status">Đang kiểm tra liên hệ…</p>;
   if (view !== "edit") return <>
-    {message && <p role="alert">{message}</p>}
+    {message && <MessageBox tone="error">{message}</MessageBox>}
     <button disabled={disabled} onClick={() => void run()}>Liên hệ gọi món (tùy chọn)</button>
   </>;
   return <form className="grid min-w-0 gap-3" autoComplete="off" onSubmit={event => {
@@ -76,7 +77,7 @@ export function TakeawayContact({ order, disabled, refresh, lock }: Props) {
     <p>Liên hệ chỉ dùng để gọi món. Lưu {retention} ngày từ khi hoàn tất đơn.</p>
     <label>Tên khách<input autoComplete="off" name="name" maxLength={120} defaultValue={existing?.name ?? ""} /></label>
     <label>Số điện thoại<input autoComplete="off" name="phone" type="tel" maxLength={15} defaultValue={existing?.phone ?? ""} /></label>
-    {message && <p role="alert">{message}</p>}
+    {message && <MessageBox tone="error">{message}</MessageBox>}
     <button type="submit" disabled={disabled}>Lưu liên hệ</button>
     {existing && <button type="button" disabled={disabled} onClick={() => removing ? void run("remove") : confirm(true)}>
       {removing ? "Xác nhận xóa liên hệ" : "Xóa liên hệ"}

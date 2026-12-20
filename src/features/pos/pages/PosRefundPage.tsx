@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { orderStatusLabels } from "@/features/orders/api/order-api";
@@ -156,7 +157,7 @@ function RefundWorkspace({ initialOrderId, listPage }: { initialOrderId?: string
             : mixed ? "Hoàn tiền mặt và VietQR" : qr ? "Ghi nhận hoàn VietQR" : "Hoàn toàn bộ tiền mặt"}
         </Button>}
     </section>}
-    {!confirming && problem && <p role="alert" className="mt-4">{problem}</p>}
+    {!confirming && problem && <MessageBox tone="error">{problem}</MessageBox>}
     {!confirming && retry && <div className="mt-4 grid gap-2">
       <p>Đang chờ xác nhận kết quả. Gửi lại cùng yêu cầu để kiểm tra.</p>
       <Button type="button" className={touch} disabled={busy} onClick={() => void submit(retry)}>
@@ -204,7 +205,7 @@ function RefundWorkspace({ initialOrderId, listPage }: { initialOrderId?: string
         {overdue && !retry && <Input id="pos-refund-pin" label="PIN chủ cửa hàng" type="password"
           inputMode="numeric" autoComplete="off" maxLength={4} required value={pin}
           onChange={e => setPin(e.target.value)} disabled={busy} className={touch} />}
-        {problem && <p role="alert">{problem}</p>}
+        {problem && <MessageBox tone="error">{problem}</MessageBox>}
         {retry && !busy && <p>Đang chờ xác nhận kết quả. Gửi lại cùng yêu cầu để kiểm tra.</p>}
         <Button type="submit" className={touch} disabled={busy || (!retry && !canSubmit)}>
           {busy ? "Đang gửi…" : retry ? "Gửi lại đúng yêu cầu" : mixed ? "Xác nhận hoàn cả hai khoản" : qr ? "Xác nhận đã hoàn qua ngân hàng" : "Xác nhận hoàn tiền"}

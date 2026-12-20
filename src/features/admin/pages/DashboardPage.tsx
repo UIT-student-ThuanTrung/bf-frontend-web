@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { Clock, Receipt, TrendingUp, Utensils } from "lucide-react";
 import { formatVnd } from "@/shared/lib/format";
 
@@ -127,7 +128,7 @@ function Today({ tenant, branch, owner }: { tenant: string; branch: string; owne
         <label><input name="alerts" type="checkbox" defaultChecked={config.alerts} /> Nhận cảnh báo</label>
         <button>Lưu lịch</button>
       </fieldset>
-      <p role="status">{message}</p>
+      <MessageBox>{message}</MessageBox>
     </form> : settings.isError && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-4 text-sm">
       <p role="status">Chưa tải được cấu hình báo cáo cuối ngày.</p>
       <button type="button" className="min-h-11 rounded-lg border border-slate-200 px-3 font-semibold"

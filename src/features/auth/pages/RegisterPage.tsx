@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { createStore, loginOwner, registerAccount } from "@/features/auth/api/auth-api";
@@ -196,7 +197,7 @@ export function RegisterPage() {
                 onChange={(e) => setPhone(e.target.value)}
                 required
               />
-              {error && <p className="text-xs text-red-600 bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+              {error && <MessageBox tone="error">{error}</MessageBox>}
               <Button type="submit" disabled={submitting} className="w-full">
                 {submitting ? "Đang tạo tài khoản..." : "Tiếp tục sang Bước 2 →"}
               </Button>
@@ -239,7 +240,7 @@ export function RegisterPage() {
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
               />
-              {error && <p className="text-xs text-red-600 bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+              {error && <MessageBox tone="error">{error}</MessageBox>}
               <div className="flex gap-3 pt-1">
                 <Button variant="secondary" onClick={() => setStep(1)} className="w-32">
                   ← Quay lại

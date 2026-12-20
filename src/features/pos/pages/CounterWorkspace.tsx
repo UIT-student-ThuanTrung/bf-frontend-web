@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { closing, counter, reports, settle, type Opening, type Count } from "@/features/pos/api/shift";
@@ -65,8 +66,8 @@ export function CounterWorkspace({ device, disabled }: { device: string; disable
       </div>
       <button disabled={busy || state.isFetching} onClick={() => void refresh()}>Cập nhật ca</button>
     </div>
-    {message && <p role="status" className="cp4-success">{message}</p>}
-    {problem && <p role="alert" className="cp4-error">{problem}</p>}
+    {message && <MessageBox tone="success">{message}</MessageBox>}
+    {problem && <MessageBox tone="error">{problem}</MessageBox>}
     {retry ? <button disabled={busy || disabled} onClick={() => void submit(retry)}>Gửi lại đúng yêu cầu</button> :
       state.isError ? <ReadError error={state.error} retry={() => void refresh()} /> : !row ? <p>Đang kiểm tra ca…</p> : <>
         {row.status === "IDLE" && (row.configured ? <>

@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/shared/api/client";
 import type { components } from "@/shared/api/generated/schema";
@@ -41,7 +42,7 @@ export function RoleMatrix() {
         Áp dụng ngay cho mọi chi nhánh. Quyền chủ cửa hàng (OWNER) luôn được bảo vệ.
         Dấu gạch ngang chỉ quyền không thể chỉnh. Tắt truy cập kho có giá vốn cũng chặn xuất dữ liệu kho.
       </p>
-      {query.isError ? <div role="alert">Không tải được quyền. <Button onClick={() => void query.refetch()}>Thử lại</Button></div>
+      {query.isError ? <MessageBox tone="error" action={{ label: "Thử lại", run: () => void query.refetch() }}>Không tải được quyền.</MessageBox>
         : query.isPending ? <p>Đang tải quyền…</p> :
         <div className="overflow-x-auto">
           <table className="w-full text-sm">

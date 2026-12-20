@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useState } from "react";
 import { useInventoryAction } from "../components/InventoryContext";
 import { reconcile, type Change, type Period, type Quote, type Valuation } from "./api";
@@ -40,7 +41,7 @@ export function Approval({ period, manager, write }: {
       </details>}
       <button>Xem đối soát</button>
     </form>
-    {action.message && <p role="alert">{action.message}</p>}
+    {action.message && <MessageBox tone="error">{action.message}</MessageBox>}
     {result && <>
       {result.quote.lines.map(l => <article className="rounded-lg border p-3" key={l.detailId}>
         <strong>{lines.get(l.detailId)?.name} · {lines.get(l.detailId)?.baseUnit}</strong>
