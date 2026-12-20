@@ -1,31 +1,44 @@
-import { apiClient } from "@/shared/api/client";
+import { z } from "zod";
+import { apiClient, ApiError } from "@/shared/api/client";
+import { canAccessArea } from "@/shared/auth/roles";
+import { getSessionSnapshot } from "@/shared/auth/session";
 
-export type OrderStatus = "OPEN" | "PAID" | "REFUNDED" | "CANCELLED";
-export type PaymentMethod = "CASH" | "VIETQR" | "CARD" | "MIXED";
+const orderStatus = z.enum(["DRAFT", "PENDING", "PAID", "PARTIALLY_REFUNDED", "REFUNDED", "CANCELLED"]);
 
-export interface OrderOutboxOperation {
-  operationId: string;
-  target: "CASHFLOW" | "INVENTORY" | "TABLE";
-  eventType: string;
-  summary: string;
-  attempts: number;
-  status: "ACKNOWLEDGED" | "PENDING" | "RETRYING" | "QUARANTINED";
-}
+export const orderStatusLabels = {
+  DRAFT: "Đơn nháp",
+  PENDING: "Đang xử lý",
+  PAID: "Đã thanh toán",
+  PARTIALLY_REFUNDED: "Đã hoàn một phần",
+  REFUNDED: "Đã hoàn tiền",
+  CANCELLED: "Đã hủy",
+} satisfies Record<z.infer<typeof orderStatus>, string>;
 
-export interface OrderRecord {
-  orderId: string;
-  orderCode: string;
-  tableName: string;
-  cashierName: string;
-  paymentMethod: PaymentMethod;
-  paymentRef?: string;
-  subtotal: number;
-  vatAmount: number;
-  totalAmount: number;
-  status: OrderStatus;
-  version: number;
-  paidAt: string;
-  operations: OrderOutboxOperation[];
+const orderHistory = z.object({
+  tenantId: z.uuid(),
+  branchId: z.uuid(),
+  page: z.number().int().nonnegative(),
+  hasMore: z.boolean(),
+  entries: z.array(z.object({
+    orderId: z.uuid(),
+    status: orderStatus,
+    orderType: z.enum(["DINE_IN", "TAKEAWAY"]),
+    queueNo: z.string().nullish(),
+    createdAt: z.string().datetime({ offset: true }),
+    paidTotal: z.number().int().safe().nonnegative(),
+  })).max(25),
+});
+
+export async function listOrderHistory(page: number, signal: AbortSignal) {
+  const claims = getSessionSnapshot()?.claims;
+  if (claims?.profile !== "tenant" || !claims.branchId || !canAccessArea(claims.role, "admin")) {
+    throw new ApiError("Cần quyền quản lý tại chi nhánh để xem đơn hàng.", 403);
+  }
+  const result = orderHistory.parse(await apiClient("/api/v1/orders", { params: { page }, signal }));
+  if (result.tenantId !== claims.tenantId || result.branchId !== claims.branchId || result.page !== page) {
+    throw new ApiError("Danh sách đơn hàng trả về không khớp chi nhánh hoặc trang hiện tại.", 502);
+  }
+  return result;
 }
 
 export type DiscrepancyType =
@@ -44,22 +57,6 @@ export interface VietQrDiscrepancy {
   type: DiscrepancyType;
   detail: string;
   resolved: boolean;
-}
-
-export function getOrderOperationStatus(orderId: string, operationId: string): Promise<OrderOutboxOperation> {
-  return apiClient<OrderOutboxOperation>(`/api/v1/orders/${orderId}/operations/${operationId}`);
-}
-
-export function refundOrder(
-  orderId: string,
-  body: { reason: string; fundType: "CASH" | "BANK" },
-  idempotencyKey: string,
-): Promise<OrderRecord> {
-  return apiClient<OrderRecord>(`/api/v1/orders/${orderId}/refund`, {
-    method: "POST",
-    body,
-    idempotencyKey,
-  });
 }
 
 export function listVietQrDiscrepancies(): Promise<VietQrDiscrepancy[]> {
