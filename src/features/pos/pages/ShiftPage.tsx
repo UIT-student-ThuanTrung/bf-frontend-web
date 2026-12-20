@@ -3,11 +3,11 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { MonitorOff } from "lucide-react";
 import { Link } from "react-router";
-import { canUseRegister, change, currentPolicy, registers, type Action, type Device, type Revision } from "@/features/pos/api/register";
+import { canUseRegister, change, currentPolicy, listRegisters, registers, type Action, type Device, type Revision } from "@/features/pos/api/register";
 import { useSession } from "@/shared/auth/useSession";
 import { useActiveBranch } from "@/shared/auth/branch-context";
 import { canAccessArea } from "@/shared/auth/roles";
-import { endSession, getSessionEpoch, getSessionSignal } from "@/shared/auth/session";
+import { getSessionEpoch, getSessionSignal } from "@/shared/auth/session";
 import { ApiError, errorMessage } from "@/shared/api/client";
 import { Dialog } from "@/shared/ui/Dialog";
 import { ReadError } from "@/shared/ui/ReadFeedback";
@@ -35,7 +35,11 @@ function Registers({ branch, manager, inAdmin }: { branch: string; manager: bool
   const [label, setLabel] = useState("");
   const lock = useRef(false);
   const context = ["counter", getSessionEpoch(), branch];
-  const devices = useQuery({ queryKey: context, queryFn: ({ signal }) => registers(signal), retry: false, refetchOnWindowFocus: "always" });
+  const devices = useQuery({
+    queryKey: [...context, manager ? "management" : "cashier"],
+    queryFn: async ({ signal }) => manager ? { all: await listRegisters(signal), current: null } : registers(signal),
+    retry: false, refetchOnWindowFocus: "always",
+  });
   const policy = useQuery({ queryKey: [...context, "policy"], enabled: manager, queryFn: ({ signal }) => currentPolicy(signal), retry: false });
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
@@ -43,6 +47,8 @@ function Registers({ branch, manager, inAdmin }: { branch: string; manager: bool
     return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); };
   }, []);
   const current = devices.data?.current;
+  const activeDevices = devices.data?.all.filter(d => d.status === "ACTIVE") ?? [];
+  const revokedDevices = devices.data?.all.filter(d => d.status === "REVOKED") ?? [];
   const blocked = busy || !!retry || !online || devices.isFetching || !devices.data || devices.isError;
   async function send(action: Action) {
     if (lock.current || !navigator.onLine) return;
@@ -52,7 +58,6 @@ function Registers({ branch, manager, inAdmin }: { branch: string; manager: bool
       await change(action, signal);
       if (signal.aborted) return;
       setRetry(undefined); setRevoking(undefined);
-      if (action.kind === "revoke" && current?.deviceId === action.id) { endSession(); return; }
       if (action.kind === "register") setLabel("");
       setNotice({ register: "Đã đăng ký quầy.", bind: "Đã gắn quầy vào phiên.", revoke: "Đã thu hồi quầy.", policy: "Đã lưu cấu hình cho ca mới." }[action.kind]);
       if (action.kind === "policy") await policy.refetch(); else await devices.refetch();
@@ -88,12 +93,12 @@ function Registers({ branch, manager, inAdmin }: { branch: string; manager: bool
       <section className="cp4-panel">
         <div className="shift-panel-head">
           <div>
-            <h3>{current ? "Quầy của phiên · " + current.label : "Chọn quầy cho phiên này"}</h3>
+            <h3>{manager ? "Quầy hoạt động tại chi nhánh" : current ? "Quầy của phiên · " + current.label : "Chọn quầy cho phiên này"}</h3>
             {current && <p style={{ margin: "4px 0 0", color: "#64748b", fontSize: 13 }}>Đăng nhập lại để sử dụng quầy khác.</p>}
           </div>
           {current && <span className="shift-pill is-info">Đã gắn quầy</span>}
         </div>
-        {!devices.data.all.some(d => d.status === "ACTIVE") ? (
+        {!activeDevices.length ? (
           <div className="grid justify-items-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center">
             <MonitorOff aria-hidden="true" className="mb-1 h-10 w-10 rounded-xl bg-blue-100 p-2.5 text-blue-800" />
             <p className="max-w-sm text-sm text-slate-700">
@@ -102,17 +107,18 @@ function Registers({ branch, manager, inAdmin }: { branch: string; manager: bool
           </div>
         ) : !current && !manager && <p className="text-sm text-slate-600">Chọn một quầy bên dưới để mở ca.</p>}
         <div className="shift-register-grid">
-          {devices.data.all.map(d => <div className={current?.deviceId === d.deviceId ? "shift-register-card is-current" : "shift-register-card"} key={d.deviceId}>
+          {activeDevices.map(d => <div className={current?.deviceId === d.deviceId ? "shift-register-card is-current" : "shift-register-card"} key={d.deviceId}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
               <strong>{d.label}</strong>
-              <span className={d.status === "REVOKED" ? "shift-pill is-locked" : "shift-pill is-open"}>{d.status === "REVOKED" ? "Đã thu hồi" : "Hoạt động"}</span>
+              <span className="shift-pill is-open">Hoạt động</span>
             </div>
-            {d.status !== "REVOKED" && <div className="cp4-actions" style={{ margin: 0 }}>
-              {!current && <button className="primary" disabled={blocked} onClick={() => void send({ kind: "bind", id: d.deviceId })}>Gắn quầy {d.label}</button>}
+            <div className="cp4-actions" style={{ margin: 0 }}>
+              {!manager && !current && <button className="primary" disabled={blocked} onClick={() => void send({ kind: "bind", id: d.deviceId })}>Gắn quầy {d.label}</button>}
               {manager && <button disabled={blocked} onClick={() => { setProblem(""); setRevoking(d); }}>Thu hồi {d.label}</button>}
-            </div>}
+            </div>
           </div>)}
         </div>
+        {manager && revokedDevices.length > 0 && <RevokedRegisters devices={revokedDevices} />}
         {manager && <form className="cp4-actions" onSubmit={e => {
           e.preventDefault();
           if (label.trim() && !blocked) void send({ kind: "register", body: { operationId: crypto.randomUUID(), label: label.trim() } });
@@ -122,7 +128,7 @@ function Registers({ branch, manager, inAdmin }: { branch: string; manager: bool
         </form>}
       </section>}
     {current && !manager && !devices.isError && <CounterWorkspace key={current.deviceId} device={current.deviceId} disabled={blocked} />}
-    {manager && <BranchShifts disabled={blocked} />}
+    {manager && <BranchShifts disabled={busy || !online} />}
     {manager && (policy.isError ? <ReadError error={policy.error} retry={() => void policy.refetch()} /> : policy.isPending ? <p role="status">Đang tải cấu hình…</p> :
       <Settings key={policy.data?.revision ?? "first"} value={policy.data} disabled={blocked || policy.isFetching} submit={send} />)}
     {revoking && <Dialog title={"Thu hồi " + revoking.label} busy={busy || !!retry} onClose={() => setRevoking(undefined)}>
@@ -130,6 +136,30 @@ function Registers({ branch, manager, inAdmin }: { branch: string; manager: bool
       {feedback}
       {!retry && <button disabled={blocked} onClick={() => void send({ kind: "revoke", id: revoking.deviceId })}>Xác nhận thu hồi</button>}
     </Dialog>}
+  </div>;
+}
+
+function RevokedRegisters({ devices }: { devices: Device[] }) {
+  const [open, setOpen] = useState(false);
+  const [page, setPage] = useState(0);
+  const pageSize = 10;
+  const pageCount = Math.ceil(devices.length / pageSize);
+  const currentPage = Math.min(page, pageCount - 1);
+  return <div className="mt-4 border-t border-slate-200 pt-3">
+    <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+      {open ? "Ẩn lịch sử thu hồi" : "Xem quầy đã thu hồi"} ({devices.length})
+    </button>
+    {open && <>
+      <ul className="my-3 divide-y divide-slate-100">
+        {devices.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map(device =>
+          <li key={device.deviceId} className="py-2">{device.label}</li>)}
+      </ul>
+      {pageCount > 1 && <nav className="cp4-actions" aria-label="Phân trang quầy đã thu hồi">
+        <button type="button" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Trang trước</button>
+        <span>Trang {currentPage + 1} / {pageCount}</span>
+        <button type="button" disabled={currentPage + 1 === pageCount} onClick={() => setPage(currentPage + 1)}>Trang sau</button>
+      </nav>}
+    </>}
   </div>;
 }
 

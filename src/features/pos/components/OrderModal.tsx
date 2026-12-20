@@ -1,7 +1,7 @@
 import { MessageBox } from "@/shared/ui/MessageBox";
 import { clearItem, readItem, rememberItem } from "../api/itemDraft";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { lineProgress } from "../api/ready";
 import { ApiError, apiClient, errorMessage } from "@/shared/api/client";
@@ -15,7 +15,8 @@ import { SentLineChange } from "./SentLineChange";
 import { TableTransfer } from "./TableTransfer";
 import { DemoDiscount, hasUnresolvedDiscount } from "./DemoDiscount";
 import { Checkout } from "./VietQrCheckoutModal";
-import { activeQr, commit, menu, menuOptions, orderDrawers, readTableOrder, readTicket, unresolved, type Command, type Ticket } from "../api/tickets";
+import { activeQr, commit, menu, menuOptions, orderDrawers, readTableOrder, readTicket, SubstituteRegisterRequired, unresolved, type Command, type Ticket } from "../api/tickets";
+import { change, type Device } from "../api/register";
 import type { PosTable } from "../types";
 import "./ticket.css";
 
@@ -128,10 +129,12 @@ export function OrderModal({ table, reservationId, tables = [], onClose, onTable
       </section>}
       {!cashier && !waiter && !substitute ? <p>Không có quyền thao tác.</p> :
         drawer.isError ? <>
-          {cashier && drawer.error instanceof ApiError && drawer.error.status === 409
+          {drawer.error instanceof SubstituteRegisterRequired
+            ? <SubstituteRegister devices={drawer.error.devices} reload={() => void drawer.refetch()} />
+            : cashier && drawer.error instanceof ApiError && drawer.error.status === 409
             ? <p role="status">{drawer.error.message}</p>
             : <ReadError error={drawer.error} retry={() => void drawer.refetch()} />}
-          {!waiter && <Link className="font-semibold text-blue-700 underline" to="/pos/shift" onClick={onClose}>Chọn quầy hoặc mở ca</Link>}
+          {cashier && <Link className="font-semibold text-blue-700 underline" to="/pos/shift" onClick={onClose}>Chọn quầy hoặc mở ca</Link>}
         </> :
         !drawer.data ? <p>Đang kiểm tra ca…</p> : <>
           {waiter && <label>Quầy và ca đang mở<select className="w-full min-h-12" value={selected} disabled={busy || !!retry && !!shift} onChange={e => {
@@ -178,6 +181,24 @@ export function OrderModal({ table, reservationId, tables = [], onClose, onTable
         </>}
     </div>
   </Dialog>;
+}
+
+function SubstituteRegister({ devices, reload }: { devices: Device[]; reload: () => void }) {
+  const [selected, select] = useState("");
+  const bind = useMutation({
+    mutationFn: () => change({ kind: "bind", id: selected }, getSessionSignal()),
+    onSuccess: reload,
+  });
+  return <section className="cp4-panel">
+    <p>Đơn thuộc quầy đã thu hồi. Để thu thay, chọn quầy nhận tiền cho phiên POS này.</p>
+    <label>Quầy nhận tiền<select value={selected} disabled={bind.isPending} onChange={event => select(event.target.value)}>
+      <option value="">Chọn quầy hoạt động</option>
+      {devices.map(device => <option key={device.deviceId} value={device.deviceId}>{device.label}</option>)}
+    </select></label>
+    <button type="button" disabled={bind.isPending || !devices.some(device => device.deviceId === selected)}
+      onClick={() => bind.mutate()}>Dùng quầy này để thu thay</button>
+    {bind.isError && <MessageBox tone="error">{errorMessage(bind.error)}</MessageBox>}
+  </section>;
 }
 
 function TableOrderPreview({ order }: { order: Ticket }) {

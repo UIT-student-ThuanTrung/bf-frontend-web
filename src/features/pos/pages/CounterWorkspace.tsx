@@ -106,7 +106,7 @@ export function CounterWorkspace({ device, disabled }: { device: string; disable
         </>}
       </>}
     <h3>Biên bản của tôi tại quầy</h3>
-    {history.isError ? <ReadError error={history.error} retry={() => void history.refetch()} /> :
+    {history.isError ? (!state.isError && <ReadError error={history.error} retry={() => void history.refetch()} />) :
       !history.data ? <p>Đang tải biên bản…</p> : !history.data.length ? <p>Chưa có biên bản.</p> :
       history.data.map(item => <ShiftReport key={item.statement.shiftId} data={item.statement} status={item.status} />)}
   </section>;

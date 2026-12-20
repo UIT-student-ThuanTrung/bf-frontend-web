@@ -7,9 +7,12 @@ import { endSession, startSession } from "@/shared/auth/session";
 import { bodyOf, branchA, branchB, defaultInventoryResponse, failure, inventoryView, json, mockInventory, otherId, receiptId, tenantId, token } from "@/test/inventory-fixtures";
 
 // MOCK: Auth POS devices and Cashflow shift policy on a verified branch.
-function setup(role: string, conflict = false, foreign = false, inAdmin = false) {
+function setup(role: string, conflict = false, foreign = false, inAdmin = false, revokedCount = 0) {
   startSession(token({ sub: otherId, branch_id: branchA, role }));
   const pos = { deviceId: receiptId, deviceType: "POS", label: "Quầy A", tenantId, branchId: foreign ? branchB : branchA, status: "ACTIVE" };
+  const revoked = Array.from({ length: revokedCount }, (_, index) => ({
+    ...pos, deviceId: crypto.randomUUID(), label: "Quầy cũ " + (index + 1), status: "REVOKED",
+  }));
   let bound = false;
   let revision = "";
   const writes: Record<string, unknown>[] = [];
@@ -28,7 +31,7 @@ function setup(role: string, conflict = false, foreign = false, inAdmin = false)
       return json(pos);
     }
     if (path.endsWith("/shift-policy")) return json(revision ? [{ revision, threshold: "2000", blind: true }] : []);
-    return json([pos]);
+    return json([pos, ...revoked]);
   });
   inventoryView(inAdmin
     ? <Routes><Route element={<AdminLayout />}><Route index element={<ShiftPage inAdmin />} /></Route></Routes>
@@ -65,7 +68,10 @@ it("requires explicit management choices and re-reads changed policy after confl
   await waitFor(() => expect(screen.getByLabelText("Ngưỡng chênh lệch (₫)")).toHaveValue("2000"));
 });
 it("registers by label and confirms before revoking", async () => {
-  const { writes } = setup("OWNER");
+  const { writes, fetcher } = setup("OWNER");
+  await screen.findByRole("heading", { name: "Quầy hoạt động tại chi nhánh" });
+  expect(screen.queryByRole("button", { name: "Gắn quầy Quầy A" })).toBeNull();
+  expect(fetcher.mock.calls.some(([url]) => url.endsWith("/pos-devices/current"))).toBe(false);
   fireEvent.change(await screen.findByLabelText("Tên quầy"), { target: { value: " Quầy A " } });
   fireEvent.click(screen.getByText("Đăng ký quầy"));
   await screen.findByText("Đã đăng ký quầy.");
@@ -74,8 +80,22 @@ it("registers by label and confirms before revoking", async () => {
   fireEvent.click(screen.getByText("Thu hồi Quầy A"));
   expect(writes).toHaveLength(1);
   fireEvent.click(screen.getByText("Xác nhận thu hồi"));
-  await screen.findByText("Đã thu hồi");
+  const history = await screen.findByRole("button", { name: "Xem quầy đã thu hồi (1)" });
+  expect(screen.queryByText("Quầy A")).toBeNull();
+  fireEvent.click(history);
+  expect(screen.getByText("Quầy A")).toBeVisible();
   expect(writes).toHaveLength(2);
+});
+it("keeps a large revoked register history collapsed and paginated for management", async () => {
+  setup("MANAGER", false, false, false, 100);
+  const history = await screen.findByRole("button", { name: "Xem quầy đã thu hồi (100)" });
+  expect(screen.queryByText("Quầy cũ 1")).toBeNull();
+  fireEvent.click(history);
+  expect(screen.getByText("Quầy cũ 10")).toBeVisible();
+  expect(screen.queryByText("Quầy cũ 11")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+  expect(screen.getByText("Quầy cũ 11")).toBeVisible();
+  expect(screen.getByText("Trang 2 / 10")).toBeVisible();
 });
 it("denies WAITER before fetching registers", () => {
   const { fetcher } = setup("WAITER");

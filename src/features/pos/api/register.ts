@@ -36,14 +36,19 @@ export async function registers(signal: AbortSignal) {
   const current = context.parse(await apiClient(root + "/current", { signal }));
   checkScope(current);
   if (current.actorId !== c.subject) throw new ApiError("Phiên sử dụng quầy đã thay đổi.", 403);
-  const all = device.array().parse(await apiClient(root, { signal }));
-  all.forEach(checkScope);
+  const all = await listRegisters(signal);
   if (current.device) {
     checkScope(current.device);
     if (!all.some(d => d.deviceId === current.device?.deviceId && d.status === "ACTIVE") || current.device.status !== "ACTIVE")
       throw new ApiError("Quầy đã bị thu hồi. Vui lòng đăng nhập lại.", 401);
   }
   return { all, current: current.device };
+}
+export async function listRegisters(signal: AbortSignal) {
+  scope();
+  const all = device.array().parse(await apiClient(root, { signal }));
+  all.forEach(checkScope);
+  return all;
 }
 export async function currentPolicy(signal: AbortSignal) {
   scope(true);

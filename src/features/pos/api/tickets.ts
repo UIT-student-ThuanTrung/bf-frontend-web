@@ -5,7 +5,7 @@ import type { components } from "@/shared/api/generated/schema";
 import { getSessionSnapshot, registerSessionCleanup } from "@/shared/auth/session";
 import { uuidString } from "@/shared/lib/uuid-schema";
 import { branchShifts, counter } from "./shift";
-import { registers } from "./register";
+import { registers, type Device } from "./register";
 
 type Schema = components["schemas"];
 const uuid = uuidString();
@@ -62,18 +62,28 @@ function scope() {
 }
 function path(orderId: string) { scope(); return prefix + "/" + uuid.parse(orderId); }
 const choice = z.object({ shiftId: uuid, label: z.string().min(1) }) satisfies z.ZodType<Schema["Cashflow_OrderCounterChoice"]>;
+export class SubstituteRegisterRequired extends ApiError {
+  constructor(readonly devices: Device[]) {
+    super("Chọn quầy nhận tiền cho đơn của quầy đã thu hồi.", 403);
+  }
+}
+
 export async function orderDrawers(signal: AbortSignal, orderId?: string) {
   const { role } = scope();
   if (role === "WAITER") return choice.array().parse(await apiClient("/api/v1/cashbook/order-counters", { signal }));
   if (role === "CASHIER") return [await openDrawer(signal)];
   if (!orderId) throw new ApiError("Chỉ xử lý thay đơn tồn của quầy bị thu hồi.", 403);
   const [{ all, current }, shifts] = await Promise.all([registers(signal), branchShifts(signal)]);
-  if (!current) throw new ApiError("Chọn POS đang hoạt động để xử lý thay.", 403);
   const order = ticket.parse(await apiClient(path(orderId), { signal }));
   const shift = shifts.find(s => s.shiftId === order.shiftId && s.status === "OPEN" &&
     all.some(d => d.deviceId === s.deviceId && d.status === "REVOKED"));
   if (!shift || order.orderId !== orderId || order.balanceDue <= 0)
     throw new ApiError("Chỉ thu thay đơn còn nợ của quầy đã thu hồi.", 403);
+  if (!current) {
+    const active = all.filter(device => device.status === "ACTIVE");
+    if (active.length) throw new SubstituteRegisterRequired(active);
+    throw new ApiError("Chi nhánh cần quầy hoạt động để thu thay.", 409);
+  }
   return [{ shiftId: shift.shiftId, label: shift.label }];
 }
 async function openDrawer(signal: AbortSignal) {
