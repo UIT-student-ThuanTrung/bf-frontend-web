@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
-import { endSession, getSessionSnapshot, setSessionNotice, startSession } from "@/shared/auth/session";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { AppProviders } from "@/app/providers";
+import { RequireRole } from "@/shared/auth/RequireRole";
+import { endSession, getSessionSnapshot, isBootstrapBlocked, setSessionNotice, startSession } from "@/shared/auth/session";
 import { getDeviceConfig, saveDeviceConfig } from "@/shared/device/device-config";
 import { OwnerMfaProfile } from "@/features/auth/components/OwnerMfaProfile";
 import { env } from "@/shared/config/env";
@@ -26,6 +29,29 @@ describe("CP4 approved auth screens", () => {
   it("valid staff response creates a refresh session and retains device context", async () => { device(); vi.stubGlobal("fetch", vi.fn(async () => response(staffResult()))); view(<DeviceLoginPage />, "/pin-test"); pinForm(); expect(await screen.findByText("Ca POS sẵn sàng")).toBeInTheDocument(); expect(getSessionSnapshot()?.refreshToken).toBeTruthy(); expect(getDeviceConfig()?.tenantId).toBe(tenantId); expect(localStorage.length).toBe(1); });
   it("PIN clears on server failure", async () => { device(); vi.stubGlobal("fetch", vi.fn(async () => response(null, 401))); view(<DeviceLoginPage />, "/pin-test"); pinForm(); expect(await screen.findByRole("alert")).toBeInTheDocument(); expect(screen.getByLabelText("Mã PIN")).toHaveValue(""); expect(getSessionSnapshot()).toBeNull(); });
   it("foreign staff response never starts a session", async () => { device(); vi.stubGlobal("fetch", vi.fn(async () => response({ ...staffResult(), tenantId: "foreign" }))); view(<DeviceLoginPage />, "/pin-test"); pinForm(); expect(await screen.findByRole("alert")).toBeInTheDocument(); expect(getSessionSnapshot()).toBeNull(); });
+  it("keeps the kitchen destination through an explicit staff switch and requires kitchen credentials", async () => {
+    device();
+    startSession(token({ role: "CASHIER" }));
+    const kitchen = { ...staffResult(), accessToken: token({ role: "KITCHEN" }), roleCode: "KITCHEN" };
+    const fetch = vi.fn(async (url: string) => url.endsWith("/logout") ? response(null, 503) : response(kitchen));
+    vi.stubGlobal("fetch", fetch);
+    render(<AppProviders><MemoryRouter initialEntries={["/kds/kitchen"]}><Routes>
+      <Route path="/kds/kitchen" element={<RequireRole area="kds"><p>KDS sẵn sàng</p></RequireRole>} />
+      <Route path="/device/login" element={<DeviceLoginPage />} />
+      <Route path="/pos/shift" element={<p>Ca POS sẵn sàng</p>} />
+    </Routes></MemoryRouter></AppProviders>);
+
+    expect(await screen.findByText(/Bạn đang dùng phiên Thu ngân/)).toBeInTheDocument();
+    expect(screen.queryByText("Ca POS sẵn sàng")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Đổi nhân viên" }));
+    expect(await screen.findByText(/Đăng nhập vào Bếp \/ Bar/)).toBeInTheDocument();
+    expect(getSessionSnapshot()).toBeNull();
+    expect(isBootstrapBlocked()).toBe(true);
+    pinForm();
+    expect(await screen.findByText("KDS sẵn sàng")).toBeInTheDocument();
+    expect(getSessionSnapshot()?.claims.role).toBe("KITCHEN");
+    expect(fetch.mock.calls.some(([url]) => url.endsWith("/refresh"))).toBe(false);
+  });
   it("forgot flow uses a generic result", async () => { vi.stubGlobal("fetch", vi.fn(async () => response(null))); view(<RecoveryPage />, "/forgot-password"); fireEvent.change(screen.getByLabelText("Email"), { target: { value: "example@example.invalid" } }); fireEvent.click(screen.getByRole("button", { name: "Gửi liên kết" })); expect(await screen.findByText(/Nếu thông tin phù hợp/)).toBeInTheDocument(); });
   it("reset validates memory token, removes URL token and never persists it", async () => { const replace = vi.spyOn(window.history, "replaceState"); vi.stubGlobal("fetch", vi.fn(async () => response({ valid: true }))); view(<RecoveryPage />, "/reset-password?token=synthetic-recovery-proof"); expect(await screen.findByLabelText("Mật khẩu mới")).toBeInTheDocument(); expect(replace.mock.calls[0]?.slice(1)).toEqual(["", "/reset-password"]); expect(localStorage.length).toBe(0); expect(sessionStorage.length).toBe(0); });
   it("reload without token gives an explicit reopen-email action", () => { view(<RecoveryPage />, "/reset-password"); expect(screen.getByRole("alert")).toHaveTextContent(/mở lại liên kết trong email/); expect(screen.queryByLabelText("Mật khẩu mới")).not.toBeInTheDocument(); });

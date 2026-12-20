@@ -1,6 +1,7 @@
 import { Outlet } from "react-router";
 import { useIdleLogout } from "@/features/auth/useIdleLogout";
 import { useLogout } from "@/shared/auth/useLogout";
+import { deviceLoginPath } from "@/shared/auth/roles";
 
 export interface KdsLayoutContext {
   logout: () => Promise<void>;
@@ -8,7 +9,7 @@ export interface KdsLayoutContext {
 }
 
 export function KdsLayout() {
-  const { logout, pending: loggingOut } = useLogout("/device/login");
+  const { logout, pending: loggingOut } = useLogout(deviceLoginPath("kds"));
   useIdleLogout(logout, true);
 
   return (

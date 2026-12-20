@@ -5,6 +5,29 @@ export type UserRole = (typeof USER_ROLES)[number];
 /** Các khu vực giao diện; App Kho responsive dùng chung SPA theo approved Batch3. */
 export type AppArea = "admin" | "pos" | "kds" | "platform" | "warehouse";
 
+const DEVICE_AREAS = {
+  pos: { label: "POS", path: "/pos/tables" },
+  kds: { label: "Bếp / Bar", path: "/kds/kitchen" },
+  warehouse: { label: "Kho", path: "/warehouse" },
+} as const;
+
+export type DeviceArea = keyof typeof DEVICE_AREAS;
+
+export function isDeviceArea(value: string | null): value is DeviceArea {
+  return value === "pos" || value === "kds" || value === "warehouse";
+}
+
+export function deviceAreaLabel(area: DeviceArea) { return DEVICE_AREAS[area].label; }
+
+export function deviceLoginPath(area?: DeviceArea) {
+  return area ? `/device/login?area=${area}` : "/device/login";
+}
+
+export function deviceLanding(area: DeviceArea | undefined, role: UserRole) {
+  if (!area || (area === "pos" && role === "CASHIER")) return defaultRouteForRole(role);
+  return DEVICE_AREAS[area].path;
+}
+
 export const ROLE_LABELS: Record<UserRole, string> = {
   SUPER_ADMIN: "Quản trị nền tảng",
   OWNER: "Chủ cửa hàng",

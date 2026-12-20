@@ -4,13 +4,13 @@ import { useIdleLogout } from "@/features/auth/useIdleLogout";
 import { useLogout } from "@/shared/auth/useLogout";
 import { useSession } from "@/shared/auth/useSession";
 import { useActiveBranch } from "@/shared/auth/branch-context";
-import { ROLE_LABELS } from "@/shared/auth/roles";
+import { deviceLoginPath, ROLE_LABELS } from "@/shared/auth/roles";
 import { canRefund } from "@/features/pos/api/refund";
 import { canUseRegister } from "@/features/pos/api/register";
 
 export function PosLayout() {
   const session = useSession();
-  const { logout, pending: loggingOut } = useLogout("/device/login");
+  const { logout, pending: loggingOut } = useLogout(deviceLoginPath("pos"));
   useIdleLogout(logout, false);
   const { branch } = useActiveBranch();
   const role = session?.claims.role;
