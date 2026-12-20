@@ -1,17 +1,17 @@
 import { Link } from "react-router";
-import { LayoutDashboard, Tablet, UtensilsCrossed, ShieldCheck, ArrowRight } from "lucide-react";
+import { LayoutDashboard, Tablet, UtensilsCrossed, ArrowRight } from "lucide-react";
 import { deviceLoginPath } from "@/shared/auth/roles";
 
 export function LandingPage() {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col justify-between">
       <header className="border-b bg-white border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+        <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6 lg:px-8">
           <div className="flex items-center gap-2">
             <div className="h-9 w-9 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-bold text-lg">
               BF
             </div>
-            <span className="font-semibold text-lg text-slate-900 tracking-tight">Business Platform F&amp;B</span>
+            <span className="font-semibold text-slate-900 tracking-tight">BF F&amp;B</span>
           </div>
           <div className="flex items-center gap-3">
             <Link
@@ -24,22 +24,19 @@ export function LandingPage() {
               to="/register"
               className="text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 px-4 py-2 rounded-md shadow-sm transition-colors"
             >
-              Đăng ký Tenant
+              Đăng ký cửa hàng
             </Link>
           </div>
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 flex-1 flex flex-col justify-center">
-        <div className="text-center max-w-3xl mx-auto mb-16">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 mb-4">
-            <ShieldCheck className="w-3.5 h-3.5" /> Kiến trúc Microservices &amp; Multi-tenancy
-          </span>
-          <h1 className="text-4xl sm:text-5xl font-extrabold text-slate-900 tracking-tight leading-tight">
-            Nền tảng Quản lý &amp; Vận hành Chuyên biệt cho Hộ kinh doanh F&amp;B
+      <main className="mx-auto flex max-w-7xl flex-1 flex-col justify-center px-4 py-10 sm:px-6 sm:py-16 lg:px-8">
+        <div className="mx-auto mb-10 max-w-3xl text-center sm:mb-16">
+          <h1 className="text-3xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-5xl">
+            Quản lý quán ăn và đồ uống
           </h1>
           <p className="mt-4 text-lg text-slate-600">
-            Tích hợp toàn diện bán hàng tại quầy (Touch POS), điều phối bếp thời gian thực (KDS), và quản trị doanh nghiệp với hỗ trợ từ AI.
+            Bán hàng tại quầy, gửi món xuống bếp và theo dõi doanh thu.
           </p>
         </div>
 
