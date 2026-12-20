@@ -20,7 +20,7 @@ export function IngredientDetail({ id, close, done, opening }: { id: string; clo
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <code className="inventory-code-chip">{query.data.ingredient.ingredientCode}</code>
             <span className="inventory-pill is-info">{businessLabel(query.data.ingredient.kind)}</span>
-            <span className={query.data.ingredient.isActive ? "inventory-pill is-active" : "inventory-pill is-inactive"}>{query.data.ingredient.isActive ? "Đang hiện" : "Đã ẩn"}</span>
+            <span className={query.data.ingredient.isActive ? "inventory-pill is-active" : "inventory-pill is-inactive"}>{query.data.ingredient.isActive ? "Hiển thị trong danh mục" : "Đã ẩn"}</span>
           </div>
           <button type="button" disabled={context.busy || query.isFetching} onClick={() => void query.refetch().then(result => { if (result.isSuccess) setRevision(value => value + 1); })}>{query.isFetching ? "Đang tải lại…" : "Tải lại phiên bản (nhập lại thay đổi)"}</button>
         </div>

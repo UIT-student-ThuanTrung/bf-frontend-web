@@ -159,6 +159,7 @@ describe("Inventory screens theo approved scope", () => {
       return defaultInventoryResponse(url, options);
     });
     inventoryView(<AdminStockPage />); await screen.findByRole("table", { name: "Danh sách tồn kho" });
+    expect(screen.getByRole("option", { name: "Hiển thị trong danh mục" })).toHaveValue("true");
     fireEvent.change(screen.getByLabelText("Tìm tồn theo tên hoặc mã"), { target: { value: "BOT" } }); fireEvent.change(screen.getByLabelText("Trạng thái nguyên liệu"), { target: { value: "false" } }); fireEvent.click(screen.getByRole("checkbox", { name: "Chỉ dưới tồn tối thiểu" })); fireEvent.click(screen.getByRole("button", { name: "Áp dụng tồn kho" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Trang sau" })).toBeEnabled()); fireEvent.click(screen.getByRole("button", { name: "Trang sau" })); await screen.findByText("Trang 2 · Tổng 21");
     fireEvent.click(screen.getByRole("button", { name: "Tồn kho Excel" })); expect(await screen.findByText(/Export exceeds 10000/)).toBeInTheDocument(); expect(screen.getByText(/Hãy thu hẹp bộ lọc nếu vượt giới hạn/)).toBeInTheDocument();

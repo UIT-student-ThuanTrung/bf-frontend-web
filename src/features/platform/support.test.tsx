@@ -74,7 +74,7 @@ describe("US58 delegated tenant detail", () => {
       <Routes><Route path="/platform/tenants/:tenantId" element={<TenantDetailPage />} /></Routes>
     </MemoryRouter></AppProviders>);
     fireEvent.click(await screen.findByRole("button", { name: "Cấp phiên hỗ trợ" }));
-    for (const [name, value] of [["Lý do", "test"], ["Mã ticket", "T1"], ["Căn cứ chủ quán đã chấp thuận", "test"]])
+    for (const [name, value] of [["Lý do", "test"], ["Mã yêu cầu", "T1"], ["Căn cứ chủ quán đã chấp thuận", "test"]])
       fireEvent.change(screen.getByLabelText(name), { target: { value } });
     const confirm = screen.getByRole("button", { name: "Xác nhận" });
     expect(confirm).toBeDisabled();
