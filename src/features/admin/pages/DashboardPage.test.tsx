@@ -48,3 +48,16 @@ it("distinguishes empty sales and empty tables instead of drawing sample values"
   expect(screen.getByText("Chưa có giao dịch để phân loại.")).toBeInTheDocument();
   expect(screen.getByText("Chi nhánh chưa có bàn trên sơ đồ.")).toBeInTheDocument();
 });
+
+it("shows operational data to managers without requesting owner reports", async () => {
+  startSession(token({ role: "MANAGER", branch_id: branchA }));
+  const fetcher = mockInventory(async (url) => new URL(url).pathname.endsWith("/tables/overview")
+    ? json({ tenantId, branchId: branchA, availableCount: 2, occupiedCount: 1, billingCount: 1, reservedCount: 0 })
+    : json([]));
+  inventoryView(<DashboardPage />);
+
+  expect(await screen.findByText("1 có khách · 1 đang thanh toán")).toBeInTheDocument();
+  expect(screen.getByText("Ca đang mở")).toBeInTheDocument();
+  expect(screen.queryByText("Doanh thu sau hoàn")).not.toBeInTheDocument();
+  expect(fetcher.mock.calls.some(([url]) => /sales-report|owner-digest/.test(url))).toBe(false);
+});

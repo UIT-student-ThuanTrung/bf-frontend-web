@@ -125,7 +125,8 @@ function TableStatusChart({ counts }: { counts: TableCounts }) {
   );
 }
 
-export function DashboardCharts({ rows, counts }: { rows: Row[]; counts: TableCounts }) {
+export function DashboardCharts({ rows, counts }: { rows?: Row[]; counts: TableCounts }) {
+  if (!rows) return <TableStatusChart counts={counts} />;
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <HourlySales rows={rows} />
