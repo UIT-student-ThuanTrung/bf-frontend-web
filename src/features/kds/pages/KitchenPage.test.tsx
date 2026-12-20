@@ -94,6 +94,21 @@ describe("KDS serving destinations", () => {
     expect(screen.getByText(/Chế biến: 12 phút 53 giây/)).toBeVisible();
   });
 
+  it("shows serving timestamps and orders the history from newest to oldest", async () => {
+    const user = renderKitchen({ ...ticket, items: [
+      line("Chưa ghi giờ", "Bàn 12", "SERVED"),
+      { ...line("Phở", "Bàn 12", "SERVED"), servedAt: "2026-12-20T04:08:00Z" },
+      { ...line("Trà", "Bàn 12", "SERVED"), servedAt: "2026-12-20T04:12:00Z" },
+    ] });
+    await user.click(await screen.findByRole("button", { name: "Đã ra món 3" }));
+    const newer = screen.getByText("1x Trà");
+    const older = screen.getByText("1x Phở");
+    const unknown = screen.getByText("1x Chưa ghi giờ");
+    expect(newer.compareDocumentPosition(older)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(older.compareDocumentPosition(unknown)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByText(/11:12/)).toHaveAttribute("datetime", "2026-12-20T04:12:00.000Z");
+  });
+
   it("shows line destinations across views and keeps the cancellation notice", async () => {
     const user = renderKitchen({ ...ticket, items: [
       line("Cơm", "Bàn 12"),

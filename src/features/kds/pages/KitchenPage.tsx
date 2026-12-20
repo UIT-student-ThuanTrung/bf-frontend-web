@@ -117,6 +117,16 @@ function finishHint(quantity: number) {
   return `Chuyển cả ${quantity} phần của dòng món này sang Chờ cung ứng.`;
 }
 
+const historyDate = new Intl.DateTimeFormat("vi-VN", {
+  dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh",
+});
+
+function historyTime(item: KitchenTicketItemResponse) {
+  const timestamp = item.status === "CANCELLED" ? item.cancelledAt ?? item.alertAcknowledgedAt : item.servedAt;
+  const time = timestamp ? Date.parse(timestamp) : NaN;
+  return Number.isFinite(time) ? time : 0;
+}
+
 function formatPrepDuration(seconds: number) {
   const total = Math.max(0, Math.floor(seconds));
   const minutes = Math.floor(total / 60);
@@ -231,7 +241,7 @@ export function KitchenPage() {
     return {
       pendingItems: pending,
       readyItems: ready,
-      servedItems: served,
+      servedItems: served.sort((a, b) => historyTime(b.item) - historyTime(a.item)),
       activeTicketsForTableView: activeTicketList,
     };
   }, [tickets, clock]);
@@ -929,7 +939,7 @@ export function KitchenPage() {
             <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
               <div>
                 <h2 className="text-base font-bold">Lịch sử món đã ra bàn ({servedItems.length})</h2>
-                <p className="text-xs text-slate-300">Các món đã chuyển sang SERVED / đã hủy xác nhận</p>
+                <p className="text-xs text-slate-300">Món đã phục vụ và món hủy đã xác nhận, mới nhất ở trên</p>
               </div>
               <button
                 type="button"
@@ -951,7 +961,13 @@ export function KitchenPage() {
                         {item.quantity}x {item.productName} {item.variantName ? `(${item.variantName})` : ""}
                       </p>
                       <p className="text-slate-500">
-                        {location} • {ticket.orderCode}
+                        <span>{location} • {ticket.orderCode}</span>
+                        {" • "}{item.status === "CANCELLED" ? "Hủy" : "Ra món"}{" "}
+                        {historyTime(item) ? (
+                          <time dateTime={new Date(historyTime(item)).toISOString()}>
+                            {historyDate.format(historyTime(item))}
+                          </time>
+                        ) : "chưa ghi giờ"}
                         {item.prepDurationSeconds != null && (
                           <span title="Thời gian từ lúc bắt đầu chế biến đến khi món làm xong">
                             {" • Chế biến: "}{formatPrepDuration(item.prepDurationSeconds)}

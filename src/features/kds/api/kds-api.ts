@@ -147,6 +147,8 @@ export interface KitchenTicketItemResponse {
   modified?: boolean;
   modificationSummary?: string | null;
   alertAcknowledgedAt?: string | null;
+  servedAt?: string | null;
+  cancelledAt?: string | null;
   prepDurationSeconds?: number | null;
   canUndo?: boolean;
 }
