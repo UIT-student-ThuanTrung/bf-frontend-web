@@ -1,3 +1,4 @@
+import { useStaffNames, roleName, shortCode } from "@/shared/auth/useStaffNames";
 import { useState } from "react";
 import { Navigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -46,6 +47,7 @@ function Sources() {
 }
 
 function History({ prices, auth, pos }: { prices: boolean; auth: boolean; pos: boolean }) {
+  const { names, person } = useStaffNames();
   const [filters, filter] = useState<Filters>({ prices, auth, pos });
   const [page, turn] = useState(0);
   const action = useAction();
@@ -89,7 +91,7 @@ function History({ prices, auth, pos }: { prices: boolean; auth: boolean; pos: b
       turn(0);
     }}>
       <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 items-end border-0 p-0">
-        <label>Mã nhân viên<input name="actor" placeholder="UUID nhân viên" pattern="[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}" /></label>
+        <label>Nhân viên<select name="actor"><option value="">Tất cả nhân viên</option>{Array.from(names, ([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
         <label>Thao tác<select name="action"><option value="">Tất cả</option>
           {Object.entries(prices ? priceActions : auth ? authActions : pos ? posActions : actions).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
         </select></label>
@@ -106,16 +108,16 @@ function History({ prices, auth, pos }: { prices: boolean; auth: boolean; pos: b
         <div className="space-y-2.5">
           {data.entries.map(row => <details className="break-all rounded-xl border border-slate-200 bg-white p-4 shadow-sm" key={row.eventKey}>
             <summary className="cursor-pointer text-sm font-medium text-slate-800">
-              {formatDateTime(row.occurredAt, true)} · {actionLabels[row.action]} · Nhân viên {row.actorId}
+              {formatDateTime(row.occurredAt, true)} · {actionLabels[row.action]} · {person(row.actorId)}
             </summary>
             <div className="mt-3 grid gap-2 border-t border-slate-100 pt-3 text-sm text-slate-700 sm:grid-cols-2">
-              <p>Đối tượng {row.resourceId}</p>
-              {row.detailId && <p>Dòng {row.detailId}</p>}
-              {row.requesterId && <p>Người yêu cầu · {row.requesterId}</p>}
+              <p>Đối tượng · {names.get(row.resourceId) ?? shortCode(row.resourceId)}</p>
+              {row.detailId && <p>Dòng {shortCode(row.detailId)}</p>}
+              {row.requesterId && <p>Người yêu cầu · {person(row.requesterId)}</p>}
               {row.amount != null && <p>Số tiền hoàn · {row.amount.toLocaleString("vi-VN")} đ</p>}
-              <p>Thiết bị · {row.deviceId ?? unavailable}</p>
-              <p className="sm:col-span-2 rounded-lg bg-slate-50 p-2.5">Trước · {display(row.beforeValue)}</p>
-              <p className="sm:col-span-2 rounded-lg bg-emerald-50/60 p-2.5">Sau · {display(row.afterValue)}</p>
+              <p>Thiết bị · {row.deviceId ? shortCode(row.deviceId) : unavailable}</p>
+              <p className="sm:col-span-2 rounded-lg bg-slate-50 p-2.5">Trước · {roleName(display(row.beforeValue))}</p>
+              <p className="sm:col-span-2 rounded-lg bg-emerald-50/60 p-2.5">Sau · {roleName(display(row.afterValue))}</p>
             </div>
           </details>)}
         </div>

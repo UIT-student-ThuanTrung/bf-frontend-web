@@ -73,9 +73,9 @@ describe("Inventory screens theo approved scope", () => {
     });
     inventoryView(<AdminIngredientsPage />); fireEvent.click(await screen.findByRole("button", { name: "Thêm nguyên liệu" })); const dialog = within(screen.getByRole("dialog"));
     fireEvent.change(dialog.getByLabelText("Mã nguyên liệu"), { target: { value: "BOT" } }); fireEvent.change(dialog.getByLabelText("Tên nguyên liệu"), { target: { value: "Bột mì" } }); fireEvent.change(dialog.getByLabelText("Đơn vị gốc"), { target: { value: "kg" } }); fireEvent.change(dialog.getByLabelText(/Tồn tối thiểu/), { target: { value: "0" } });
-    fireEvent.click(dialog.getByRole("button", { name: "Tạo nguyên liệu RAW" })); const ack = await dialog.findByRole("checkbox", { name: "Tôi xác nhận vẫn lưu tên trùng" }); expect(ack).not.toBeChecked(); expect(dialog.getByRole("button", { name: "Tạo nguyên liệu RAW" })).toBeDisabled();
+    fireEvent.click(dialog.getByRole("button", { name: "Tạo nguyên liệu thô" })); const ack = await dialog.findByRole("checkbox", { name: "Tôi xác nhận vẫn lưu tên trùng" }); expect(ack).not.toBeChecked(); expect(dialog.getByRole("button", { name: "Tạo nguyên liệu thô" })).toBeDisabled();
     fireEvent.click(ack); fireEvent.change(dialog.getByLabelText("Tên nguyên liệu"), { target: { value: "Tên khác" } }); expect(dialog.queryByRole("checkbox", { name: "Tôi xác nhận vẫn lưu tên trùng" })).not.toBeInTheDocument();
-    fireEvent.click(dialog.getByRole("button", { name: "Tạo nguyên liệu RAW" })); fireEvent.click(await dialog.findByRole("checkbox", { name: "Tôi xác nhận vẫn lưu tên trùng" })); fireEvent.click(dialog.getByRole("button", { name: "Tạo nguyên liệu RAW" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Tạo nguyên liệu thô" })); fireEvent.click(await dialog.findByRole("checkbox", { name: "Tôi xác nhận vẫn lưu tên trùng" })); fireEvent.click(dialog.getByRole("button", { name: "Tạo nguyên liệu thô" }));
     expect(await screen.findByText("Đã tạo nguyên liệu. Chưa ghi tồn đầu kỳ.")).toBeInTheDocument(); expect(requests.map(body => body.allowDuplicateName)).toEqual([false, false, true]); expect(requests.every(body => body.kind === "RAW" && !('quantity' in body))).toBe(true);
   });
   it("stale ETag giữ form, chặn ghi lại tới explicit reload", async () => {
@@ -125,9 +125,9 @@ describe("Inventory screens theo approved scope", () => {
   it("stock card date filters gửi UTC[from,to), invalid range chặn export", async () => {
     const fetcher = mockInventory(); inventoryView(<AdminStockPage />); fireEvent.click(await screen.findByRole("button", { name: "Thẻ kho BOT" }));
     const card = within(screen.getByRole("region", { name: "Thẻ kho" }));
-    fireEvent.change(card.getByLabelText("Từ (gồm, giờ chi nhánh)"), { target: { value: "2026-12-12T07:00" } }); fireEvent.change(card.getByLabelText("Đến (không gồm, giờ chi nhánh)"), { target: { value: "2026-12-13T07:00" } }); fireEvent.change(card.getByLabelText("Loại phát sinh"), { target: { value: "RECEIPT" } }); fireEvent.click(card.getByRole("button", { name: "Áp dụng thẻ kho" }));
+    fireEvent.change(card.getByLabelText("Bắt đầu từ (giờ chi nhánh)"), { target: { value: "2026-12-12T07:00" } }); fireEvent.change(card.getByLabelText("Trước thời điểm (giờ chi nhánh)"), { target: { value: "2026-12-13T07:00" } }); fireEvent.change(card.getByLabelText("Loại phát sinh"), { target: { value: "RECEIPT" } }); fireEvent.click(card.getByRole("button", { name: "Áp dụng thẻ kho" }));
     await waitFor(() => expect(fetcher.mock.calls.some(([url]) => new URL(url).searchParams.get("from") === "2026-12-12T00:00:00.000Z" && new URL(url).searchParams.get("to") === "2026-12-13T00:00:00.000Z")).toBe(true));
-    fireEvent.change(card.getByLabelText("Đến (không gồm, giờ chi nhánh)"), { target: { value: "2026-12-12T07:00" } }); fireEvent.click(card.getByRole("button", { name: "Áp dụng thẻ kho" }));
+    fireEvent.change(card.getByLabelText("Trước thời điểm (giờ chi nhánh)"), { target: { value: "2026-12-12T07:00" } }); fireEvent.click(card.getByRole("button", { name: "Áp dụng thẻ kho" }));
     expect(card.getByText("Thời điểm bắt đầu phải trước thời điểm kết thúc.")).toBeInTheDocument(); expect(card.getByRole("button", { name: "Thẻ kho Excel" })).toBeDisabled();
   });
   it("export UI giữ toàn bộ applied filters khi đang ở trang sau và hiển thị limit400", async () => {

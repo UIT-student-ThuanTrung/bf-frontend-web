@@ -1,3 +1,4 @@
+import { useStaffNames, shortCode } from "@/shared/auth/useStaffNames";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getSessionEpoch } from "@/shared/auth/session";
@@ -9,6 +10,7 @@ import { unavailable } from "./activity";
 import { cancellations, delivery, downloadCancellations, reasonText, type ReportFilters } from "./cancellations";
 
 export function CancellationHistory() {
+  const { names, person } = useStaffNames();
   const [filters, filter] = useState<ReportFilters>({});
   const [page, turn] = useState(0);
   const action = useAction();
@@ -40,7 +42,7 @@ export function CancellationHistory() {
       turn(0);
     }}>
       <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">
-        <label>Mã nhân viên<input name="actor" placeholder="UUID nhân viên" pattern="[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}" /></label>
+        <label>Nhân viên<select name="actor"><option value="">Tất cả nhân viên</option>{Array.from(names, ([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
         <label>Lý do<select name="reason"><option value="">Tất cả</option>
           {Array.from(reasonLabels).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
         </select></label>
@@ -60,10 +62,10 @@ export function CancellationHistory() {
         {!data.entries.length && <p>Không có bản ghi phù hợp.</p>}
         {data.entries.map(row => <details className="break-all rounded-lg border p-3" key={row.eventId}>
           <summary className="cursor-pointer">
-            {formatDateTime(row.occurredAt, true)} · {reasonText(row.reason)} · Nhân viên {row.actorId}
+            {formatDateTime(row.occurredAt, true)} · {reasonText(row.reason)} · {person(row.actorId)}
           </summary>
-          <p>Đơn {row.orderId}</p>
-          <p>Dòng {row.itemId ?? unavailable}</p>
+          <p>Đơn {shortCode(row.orderId)}</p>
+          <p>Dòng {row.itemId ? shortCode(row.itemId) : unavailable}</p>
           <p>{delivery(row.kitchenAcknowledged)}</p>
           <p>Trước · {unavailable}</p>
           <p>Sau · Đã ghi nhận hủy</p>

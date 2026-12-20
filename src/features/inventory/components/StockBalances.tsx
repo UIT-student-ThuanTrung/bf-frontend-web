@@ -1,5 +1,5 @@
 import { StockAlerts } from "./StockAlerts";
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { ApiError } from "@/shared/api/client";
 import { formatVnd } from "@/shared/lib/format";
 import { ReadError } from "@/shared/ui/ReadFeedback";
@@ -14,6 +14,12 @@ export function StockBalances({ initialIngredientId = "" }: { initialIngredientI
   const context = useInventoryContext(); const action = useInventoryAction();
   const [search, setSearch] = useState(""); const [q, setQ] = useState(""); const [active, setActive] = useState(""); const [below, setBelow] = useState(false);
   const [page, setPage] = useState(0); const [size, setSize] = useState(20); const [selected, setSelected] = useState(initialIngredientId);
+  const card = useRef<HTMLDivElement>(null);
+  function revealCard() {
+    card.current?.focus({ preventScroll: true });
+    card.current?.scrollIntoView?.({ block: "start" });
+  }
+  useEffect(() => { if (selected) revealCard(); }, [selected]);
   const [notice, setNotice] = useState(""); const [limit, setLimit] = useState(false);
   const filters: BalanceFilters = { q, isActive: activeFilter(active), belowMin: below ? true : undefined };
   const query = useBalances(filters, page, size, context.ready);
@@ -67,9 +73,9 @@ export function StockBalances({ initialIngredientId = "" }: { initialIngredientI
     {notice && <p role="status" className="cp4-success">{notice}</p>}{action.message && <p role="alert" className="cp4-error">{action.message}</p>}{limit && <p>Hãy thu hẹp bộ lọc nếu vượt giới hạn. Không tải bản xuất bị cắt ngầm.</p>}
     {query.isPending ? <p role="status">Đang tải tồn kho…</p> : query.isError ? <ReadError error={query.error} busy={query.isFetching} retry={() => void query.refetch()} /> : <>
       {!query.data.content.length ? <p role="status">Không có tồn kho khớp bộ lọc. Hãy xóa bộ lọc hoặc chọn chi nhánh khác nếu có quyền.</p> : <div className="inventory-card-shell"><div className="mb-3 flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-base font-semibold text-slate-900">Danh sách tồn kho</h2><span className="text-sm text-slate-600">{query.data.totalElements} mã nguyên liệu khớp bộ lọc</span></div><table className="inventory-summary inventory-stock-table" aria-label="Danh sách tồn kho"><thead><tr><th scope="col">Tên / Mã</th><th scope="col">Số lượng</th><th scope="col">Tồn tối thiểu</th><th scope="col">Giá vốn bình quân</th><th scope="col">Giá trị tồn</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead><tbody>{query.data.content.map(row => <tr key={row.ingredientId} className={row.belowMin ? "inventory-row-alert" : undefined}>
-        <td data-label="Tên / Mã"><strong>{row.name}</strong><div style={{ marginTop: 4 }}><code className="inventory-code-chip">{row.ingredientCode}</code></div></td><td data-label="Số lượng" className="inventory-number">{formatQuantity(row.quantity)} {row.baseUnit}</td><td data-label="Tồn tối thiểu" className="inventory-number">{formatQuantity(row.minStock)} {row.baseUnit}</td><td data-label="Giá vốn bình quân" className="inventory-number">{formatCost(row.avgCost)}</td><td data-label="Giá trị tồn" className="inventory-number">{row.stockValue === null ? "Đang đối soát giá vốn" : formatVnd(row.stockValue)}</td><td data-label="Trạng thái"><div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}><span className={row.isActive ? "inventory-pill is-active" : "inventory-pill is-inactive"}>{row.isActive ? "Đang hiện" : "Đã ẩn"}</span>{row.belowMin && <span className="inventory-pill is-warning">! Dưới tồn tối thiểu</span>}</div></td><td data-label="Thao tác"><button onClick={() => setSelected(row.ingredientId)}>Thẻ kho {row.ingredientCode}</button></td>
+        <td data-label="Tên / Mã"><strong>{row.name}</strong><div style={{ marginTop: 4 }}><code className="inventory-code-chip">{row.ingredientCode}</code></div></td><td data-label="Số lượng" className="inventory-number">{formatQuantity(row.quantity)} {row.baseUnit}</td><td data-label="Tồn tối thiểu" className="inventory-number">{formatQuantity(row.minStock)} {row.baseUnit}</td><td data-label="Giá vốn bình quân" className="inventory-number">{formatCost(row.avgCost)}</td><td data-label="Giá trị tồn" className="inventory-number">{row.stockValue === null ? "Đang đối soát giá vốn" : formatVnd(row.stockValue)}</td><td data-label="Trạng thái"><div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{!row.isActive && <span className="inventory-pill is-inactive">Đã ẩn</span>}{Number(row.quantity) <= 0 ? <span className="inventory-pill is-danger">Hết hàng</span> : !row.belowMin && <span className="inventory-pill is-active">Đủ hàng</span>}{row.belowMin && <span className="inventory-pill is-warning">! Dưới tồn tối thiểu</span>}</div></td><td data-label="Thao tác"><button onClick={() => selected === row.ingredientId ? revealCard() : setSelected(row.ingredientId)}>Thẻ kho {row.ingredientCode}</button></td>
       </tr>)}</tbody></table><InventoryPagination data={query.data} busy={query.isFetching || context.busy} change={setPage} /></div>}
     </>}
-    {selected && <StockCard key={selected} id={selected} close={() => setSelected("")} />}
+    {selected && <div ref={card} tabIndex={-1} style={{ scrollMarginTop: "6rem" }}><StockCard key={selected} id={selected} close={() => setSelected("")} /></div>}
   </section>;
 }

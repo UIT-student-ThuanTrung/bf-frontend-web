@@ -58,7 +58,7 @@ it("saves the receiving account before verification and only then allows enablin
   expect(updates[0]).toMatchObject({ accountNumber: "00123456", vietQrEnabled: false });
 
   fireEvent.click(verify);
-  expect(await screen.findByText(/Quản trị viên cần kiểm tra kết nối callback/)).toBeVisible();
+  expect(await screen.findByText(/Quản trị viên cần kiểm tra kết nối nhận thông báo/)).toBeVisible();
   expect(save).toBeEnabled();
   expect(toggle).toBeDisabled();
 

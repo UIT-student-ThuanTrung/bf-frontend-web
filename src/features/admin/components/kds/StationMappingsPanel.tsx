@@ -104,7 +104,7 @@ export function StationMappingsPanel({ station, branchId, onError, onNotice }: S
     mutationFn: (mappingId: string) => deletePrepAreaMapping(station.id, mappingId, branchId),
     onSuccess: () => {
       onError(null);
-      onNotice("Đã gỡ ánh xạ khỏi trạm.");
+      onNotice("Đã gỡ phân công món khỏi trạm.");
       void queryClient.invalidateQueries({ queryKey: ["kitchen", "prep-areas"] });
     },
     onError: (err) => onError(err instanceof ApiError ? err.message : "Không thể gỡ ánh xạ."),

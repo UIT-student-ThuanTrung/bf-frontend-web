@@ -66,7 +66,7 @@ export function RegisterPage() {
       setRegistrationProof(res.registrationProof);
       setStep(2);
     } catch (err) {
-      setError(formatApiError(err, "Không thể đăng ký tài khoản ở Bước 1. Kiểm tra API Gateway (https://localhost:28080)."));
+      setError(formatApiError(err, "Không thể đăng ký tài khoản ở Bước 1. Kiểm tra kết nối mạng và thử lại."));
     } finally {
       setSubmitting(false);
     }
@@ -77,7 +77,7 @@ export function RegisterPage() {
     setError(null);
 
     if (!registeredUserId || !registrationProof) {
-      setError("Thiếu phiên xác thực Bước 1 (X-Registration-Proof). Vui lòng quay lại Bước 1.");
+      setError("Phiên xác thực đã hết hạn. Vui lòng quay lại Bước 1.");
       return;
     }
     const normalizedCode = tenantCode.trim().toLowerCase();
@@ -126,7 +126,7 @@ export function RegisterPage() {
         navigate("/login", { replace: true });
       }
     } catch (err) {
-      setError(formatApiError(err, "Không thể khởi tạo gian hàng. Kiểm tra API Gateway (https://localhost:28080)."));
+      setError(formatApiError(err, "Không thể khởi tạo gian hàng. Kiểm tra kết nối mạng và thử lại."));
     } finally {
       setSubmitting(false);
     }

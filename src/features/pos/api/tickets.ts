@@ -198,6 +198,14 @@ export async function printReceipt(order: Ticket, reprint: boolean, signal: Abor
   return result;
 }
 
+export async function readReviewOrder(orderId: string, signal: AbortSignal) {
+  const claims = scope();
+  const order = ticket.parse(await apiClient(path(orderId), { signal, cache: "no-store" }));
+  if (order.orderId !== orderId || order.tenantId !== claims.tenantId || order.branchId !== claims.branchId)
+    throw new ApiError("Đơn không thuộc chi nhánh hiện tại.", 403);
+  return order;
+}
+
 export async function reviewCredit(order: Ticket, reference: string, signal: AbortSignal, reason?: string, transactionId?: string) {
   if (!["OWNER","MANAGER"].includes(scope().role) || !/^[A-Za-z0-9_-]+$/.test(reference))
     throw new ApiError("Kiểm tra mã tham chiếu và quyền đối soát.", 403);

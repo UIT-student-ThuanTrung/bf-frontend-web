@@ -94,7 +94,7 @@ export function Stocktakes() {
         if (error instanceof ApiError && [409, 412, 428].includes(error.status)) {
           block(true);
           const code = error.code ?? error.fieldErrors?.errorCode?.[0];
-          const message = code === "LEGACY_SOURCE_UNCERTIFIED" ? "Kho chưa được chứng nhận Inventory-only." :
+          const message = code === "LEGACY_SOURCE_UNCERTIFIED" ? "Chưa thể kiểm kê vì kho chưa được xác nhận chỉ ghi nhận tồn qua hệ thống này. Hãy liên hệ quản trị viên để kiểm tra nguồn dữ liệu kho." :
             code === "VALUATION_PENDING" ? "Chưa xác định được giá ghi sổ." :
             code === "STOCKTAKE_OVERLAP" ? "Nguyên liệu đã thuộc kỳ đang mở." :
             "Kiểm tra chứng nhận nguồn, đối soát và phiên bản kỳ.";
@@ -109,7 +109,7 @@ export function Stocktakes() {
     <header className="inventory-title">
       <div>
         <h1>Kiểm kê nguyên liệu</h1>
-        <p className="inventory-meta">Dành cho kho đã chứng nhận Inventory-only. Khi chưa đặt ngưỡng, mọi kỳ đều cần duyệt.</p>
+        <p className="inventory-meta">Chỉ kiểm kê khi mọi thay đổi tồn kho đều được ghi nhận qua hệ thống này. Khi chưa đặt ngưỡng, mọi kỳ đều cần duyệt.</p>
       </div>
       <div className="cp4-actions">
         {current && <button disabled={context.busy} onClick={() => navigate("")}>Danh sách kỳ</button>}

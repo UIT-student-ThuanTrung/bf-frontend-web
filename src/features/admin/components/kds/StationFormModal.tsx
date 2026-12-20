@@ -96,7 +96,7 @@ export function StationFormModal({
         className="w-full max-w-md bg-white rounded-2xl p-6 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto"
       >
         <h3 className="text-base font-semibold text-slate-900">
-          {mode === "edit" ? `Chỉnh sửa trạm — ${initial?.areaName ?? ""}` : "Thêm trạm chế biến mới (US-39)"}
+          {mode === "edit" ? `Chỉnh sửa trạm — ${initial?.areaName ?? ""}` : "Thêm trạm chế biến mới"}
         </h3>
 
         {formError && (

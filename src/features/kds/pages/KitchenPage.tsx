@@ -842,7 +842,7 @@ export function KitchenPage() {
         </div>
       )}
 
-      {/* Out-of-stock / Resume Modal (US-12) */}
+      {/* Out-of-stock / Resume Modal */}
       {showOutOfStockModal && activeStation && (
         <KdsDishAvailabilityModal
           stationName={activeStation.areaName}

@@ -165,7 +165,7 @@ export function MenuCatalogPage() {
     },
     onError: (err) => {
       setConfirmDelete(null);
-      setPageError(err instanceof ApiError ? err.message : "Không thể xóa món ăn.");
+      setPageError(err instanceof ApiError ? err.message : "Không thể ngừng bán món.");
     },
   });
 
@@ -369,9 +369,9 @@ export function MenuCatalogPage() {
             className="px-3.5 py-2 text-sm border border-slate-300 rounded-lg bg-white"
           >
             <option value="ALL">Mọi trạng thái</option>
-            <option value="ACTIVE">Đang bán (ACTIVE)</option>
-            <option value="OUT_OF_STOCK">Hết món (OUT_OF_STOCK)</option>
-            <option value="INACTIVE">Ngừng kinh doanh (INACTIVE)</option>
+            <option value="ACTIVE">Đang bán</option>
+            <option value="OUT_OF_STOCK">Hết món</option>
+            <option value="INACTIVE">Ngừng kinh doanh</option>
           </select>
         </div>
 
@@ -430,10 +430,10 @@ export function MenuCatalogPage() {
                             status: p.status === "ACTIVE" ? "OUT_OF_STOCK" : "ACTIVE",
                           })
                         }
-                        title="Bấm để chuyển nhanh ACTIVE / OUT_OF_STOCK"
+                        title="Bấm để đổi trạng thái bán của món"
                       >
                         <Badge status={p.status === "ACTIVE" ? "success" : "danger"}>
-                          {p.status === "ACTIVE" ? "ACTIVE • Đang bán" : `${p.status}`}
+                          {p.status === "ACTIVE" ? "Đang bán" : p.status === "OUT_OF_STOCK" ? "Hết món" : "Ngừng kinh doanh"}
                         </Badge>
                       </button>
                     </td>
@@ -441,8 +441,8 @@ export function MenuCatalogPage() {
                       <Button size="sm" variant="secondary" onClick={() => openEditProduct(p)}>
                         Sửa
                       </Button>
-                      <Button size="sm" variant="danger" onClick={() => setConfirmDelete(p)}>
-                        Xóa
+                      <Button size="sm" variant="danger" disabled={p.status === "INACTIVE"} onClick={() => setConfirmDelete(p)}>
+                        Ngừng bán
                       </Button>
                     </td>
                   </tr>
@@ -673,9 +673,9 @@ export function MenuCatalogPage() {
       {confirmDelete && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
           <div className="w-full max-w-md bg-white border-2 border-[var(--color-status-danger,#ef4444)] rounded-[var(--radius-xl,16px)] p-6 space-y-4 shadow-2xl">
-            <h3 className="text-lg font-semibold text-slate-900">Xác nhận Xóa Món ăn</h3>
+            <h3 className="text-lg font-semibold text-slate-900">Ngừng kinh doanh món</h3>
             <p className="text-sm text-slate-600">
-              Bạn chắc chắn muốn xóa món <strong>{confirmDelete.productName}</strong> ({confirmDelete.productCode})?
+              Lịch sử đơn hàng sẽ được giữ lại. Ngừng bán món <strong>{confirmDelete.productName}</strong> ({confirmDelete.productCode})?
             </p>
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={() => setConfirmDelete(null)}>
@@ -686,7 +686,7 @@ export function MenuCatalogPage() {
                 disabled={deleteProductMut.isPending}
                 onClick={() => deleteProductMut.mutate(confirmDelete.id)}
               >
-                Xác nhận xóa
+                Xác nhận ngừng bán
               </Button>
             </div>
           </div>

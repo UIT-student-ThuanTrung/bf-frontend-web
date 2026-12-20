@@ -24,7 +24,7 @@ export function LandingPage() {
               to="/register"
               className="text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 px-4 py-2 rounded-md shadow-sm transition-colors"
             >
-              Đăng ký Tenant
+              Đăng ký gian hàng
             </Link>
           </div>
         </div>
@@ -33,7 +33,7 @@ export function LandingPage() {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 flex-1 flex flex-col justify-center">
         <div className="text-center max-w-3xl mx-auto mb-16">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 mb-4">
-            <ShieldCheck className="w-3.5 h-3.5" /> Kiến trúc Microservices &amp; Multi-tenancy
+            <ShieldCheck className="w-3.5 h-3.5" /> Quản lý nhiều chi nhánh trong cùng một tài khoản
           </span>
           <h1 className="text-4xl sm:text-5xl font-extrabold text-slate-900 tracking-tight leading-tight">
             Nền tảng Quản lý &amp; Vận hành Chuyên biệt cho Hộ kinh doanh F&amp;B
@@ -93,7 +93,7 @@ export function LandingPage() {
 
       <footer className="border-t border-slate-200 bg-white py-6">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center text-xs text-slate-500">
-          Đề tài: Xây dựng hệ thống Microservices phục vụ hộ kinh doanh (F&amp;B) • React + Vite SPA
+          Quản lý bán hàng, kho và bếp cho cửa hàng ăn uống
         </div>
       </footer>
     </div>

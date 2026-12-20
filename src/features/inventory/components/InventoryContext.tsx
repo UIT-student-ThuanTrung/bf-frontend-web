@@ -71,7 +71,7 @@ function BranchHeader({ compact, branchInHeader }: { compact: boolean; branchInH
   return <section className={compact ? "inventory-context inventory-context-compact" : "inventory-context"} aria-label="Phạm vi gian hàng và chi nhánh">
     <div className="inventory-context-bar">
       <div className="inventory-context-info">
-        <span className="inventory-context-store" title={scope.tenantId}>{name}</span>
+        <span className="inventory-context-store">{name}</span>
         <span className="inventory-context-branch">
           Chi nhánh: <strong>{context.branch ? `${context.branch.name} (${context.branch.branchCode})` : "Chưa xác định"}</strong>
           {context.branch && !compact && <span> · {context.branch.timezone}</span>}

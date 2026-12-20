@@ -1,3 +1,4 @@
+import { roleName } from "@/shared/auth/useStaffNames";
 import { RoleMatrix } from "./RoleMatrix";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { StaffSessionSettings } from "@/features/auth/StaffSessionSettings";
@@ -176,7 +177,7 @@ export function PaymentAndStaffPage() {
       if (err instanceof ApiError && err.status === 401) {
         setConfigNotice({
           type: "err",
-          text: "Máy chủ từ chối tạo phiên xác minh. Quản trị viên cần kiểm tra kết nối callback VietQR của chi nhánh.",
+          text: "Máy chủ từ chối tạo phiên xác minh. Quản trị viên cần kiểm tra kết nối nhận thông báo thanh toán VietQR của chi nhánh.",
         });
         return;
       }
@@ -382,7 +383,7 @@ export function PaymentAndStaffPage() {
                         {s.fullName} <span className="font-normal text-slate-500">({s.username})</span>
                       </td>
                       <td className="py-3 px-3">
-                        <Badge status="info">{s.roleCode}</Badge>
+                        <Badge status="info">{roleName(s.roleCode)}</Badge>
                       </td>
                       <td className="py-3 px-3">
                         {branchOptions.length > 0 ? (
@@ -404,7 +405,7 @@ export function PaymentAndStaffPage() {
                       </td>
                       <td className="py-3 px-3">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <Badge status={s.status === "ACTIVE" ? "success" : "neutral"}>{s.status}</Badge>
+                          <Badge status={s.status === "ACTIVE" ? "success" : "neutral"}>{s.status === "ACTIVE" ? "Đang hoạt động" : s.status === "LOCKED" ? "Đã khóa" : "Ngừng hoạt động"}</Badge>
                           {s.pinLocked ? (
                             <Badge status="warning">
                               Đang khóa PIN{s.pinLockedUntil ? ` (đến ${formatLockUntil(s.pinLockedUntil)})` : ""}

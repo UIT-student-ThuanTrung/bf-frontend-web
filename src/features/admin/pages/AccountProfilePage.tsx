@@ -138,9 +138,9 @@ export function AccountProfilePage() {
             <div className="flex flex-wrap items-center gap-2.5">
               <h2 className="text-xl font-bold text-slate-900 break-words leading-snug">{displayName}</h2>
               <Badge status="info">
-                {ROLE_LABELS[claims.role]} ({claims.role})
+                {ROLE_LABELS[claims.role]}
               </Badge>
-              {profile?.status && <Badge status="success">{profile.status}</Badge>}
+              {profile?.status && <Badge status="success">{profile.status === "ACTIVE" ? "Đang hoạt động" : "Chưa hoạt động"}</Badge>}
             </div>
             <p className="text-sm text-slate-600 break-all">{profile?.email ?? profile?.username ?? "—"}</p>
           </div>
@@ -159,7 +159,7 @@ export function AccountProfilePage() {
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-1">
             <p className="text-xs text-slate-500">Vai trò &amp; Quyền hạn</p>
             <p className="font-semibold text-slate-900">
-              {ROLE_LABELS[claims.role]} ({claims.role})
+              {ROLE_LABELS[claims.role]}
             </p>
           </div>
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-1">
@@ -186,17 +186,17 @@ export function AccountProfilePage() {
         {/* Collapsible technical IDs for developers/admins */}
         <details className="text-xs text-slate-500 pt-2 border-t border-slate-100">
           <summary className="cursor-pointer font-medium text-slate-600 hover:text-slate-900">
-            Thông tin kỹ thuật (ID hệ thống)
-          </summary>
+            Mã tra cứu khi cần hỗ trợ
+          </summary><p>Chỉ chia sẻ các mã này với bộ phận hỗ trợ khi cần kiểm tra sự cố.</p>
           <div className="mt-2 grid grid-cols-1 md:grid-cols-3 gap-2 font-mono text-[11px] bg-slate-50 p-3 rounded-lg border border-slate-200">
             <div className="break-all">
-              <span className="text-slate-400">User ID:</span> {claims.subject}
+              <span className="text-slate-400">Tài khoản:</span> {claims.subject}
             </div>
             <div className="break-all">
-              <span className="text-slate-400">Tenant ID:</span> {claims.tenantId}
+              <span className="text-slate-400">Gian hàng:</span> {claims.tenantId}
             </div>
             <div className="break-all">
-              <span className="text-slate-400">Branch ID:</span> {claims.branchId ?? "—"}
+              <span className="text-slate-400">Chi nhánh:</span> {claims.branchId ?? "—"}
             </div>
           </div>
         </details>
