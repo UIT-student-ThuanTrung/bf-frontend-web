@@ -1,3 +1,6 @@
+import { apiClient, ApiError } from "@/shared/api/client";
+import { getSessionEpoch } from "@/shared/auth/session";
+import { useAction } from "@/shared/lib/use-action";
 import { useSession } from "@/shared/auth/useSession";
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -17,6 +20,7 @@ export interface StationFormModalProps {
   onSubmitEdit: (id: string, body: UpdatePrepAreaRequest) => void;
 }
 
+import { directoryPath, type Screen, useScreens } from "./screen-directory";
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LEGACY_PRINTER = "legacy";
 
@@ -43,6 +47,35 @@ export function StationFormModal({
   );
   const selectedPrinter = printers.find((printer) => printer.id === printerChoice);
   const tenantId = useSession()?.claims.tenantId;
+  const epoch = getSessionEpoch();
+  const registration = useAction();
+  const [screenName, setScreenName] = useState("");
+  const { directory, registered } = useScreens(branchId);
+  function register() {
+    const displayName = screenName.trim();
+    if (!displayName || !branchId || !tenantId) return;
+    void registration.run(async signal => {
+      try {
+        const created = await apiClient<Screen>(directoryPath, { method: "POST", signal, noRefresh: true,
+          body: { displayName, branchId } });
+        if (signal.aborted || epoch !== getSessionEpoch()) return;
+        if (created.tenantId !== tenantId || created.branchId !== branchId || !UUID_REGEX.test(created.id)) throw new Error();
+        setScreenName("");
+        const result = await directory.refetch();
+        if (signal.aborted || epoch !== getSessionEpoch()) return;
+        if (result.isError || !result.data?.some(row => row.id === created.id)) {
+          registration.setMessage("Đã đăng ký. Tải lại danh bạ để chọn màn hình.");
+          return;
+        }
+        setChoice(created.id);
+        setFormError(null);
+      } catch (error) {
+        registration.setMessage(error instanceof ApiError && error.status === 409 ?
+          "Tên màn hình đã tồn tại. Chọn trong danh bạ hoặc dùng tên khác." :
+          "Chưa xác nhận được đăng ký. Tải lại danh bạ trước khi thử lại.");
+      }
+    });
+  }
   const screens = new Map<string, string[]>();
   for (const station of stations) {
     const id = station.kdsDeviceId;
@@ -52,7 +85,7 @@ export function StationFormModal({
     }
   }
   const [choice, setChoice] = useState("");
-  const [manualId, setManualId] = useState("");
+
   const [sortOrder, setSortOrder] = useState(String(initial?.sortOrder ?? defaultSortOrder));
   const [isDefault, setIsDefault] = useState(Boolean(initial?.isDefault));
   const [isActive, setIsActive] = useState(initial?.isActive !== false);
@@ -66,9 +99,10 @@ export function StationFormModal({
       return;
     }
 
-    const trimmedDevice = choice === "manual" ? manualId.trim() : choice;
-    if ((choice === "manual" && !trimmedDevice) || (choice && choice !== "manual" && !screens.has(choice))) {
-      setFormError("Chọn màn hình đang liên kết hoặc nhập mã màn hình mới.");
+    if (registration.busy) return;
+    const trimmedDevice = choice;
+    if (choice && !screens.has(choice) && !registered.some(row => row.id === choice)) {
+      setFormError("Chọn màn hình trong danh bạ của chi nhánh.");
       return;
     }
     if (trimmedDevice && !UUID_REGEX.test(trimmedDevice)) {
@@ -174,13 +208,24 @@ export function StationFormModal({
           <select id="st-device" className="w-full rounded-lg border border-slate-300 p-2" value={choice}
             onChange={e => { setChoice(e.target.value); setFormError(null); }}>
             <option value="">{initial?.kdsDeviceId ? "Giữ màn hình hiện tại · " + initial.areaName : "Chưa gán màn hình"}</option>
-            {[...screens].filter(([id]) => id !== initial?.kdsDeviceId).map(([id, names]) =>
+            {registered.filter(row => row.id !== initial?.kdsDeviceId).map(row =>
+              <option key={row.id} value={row.id}>{row.displayName}{screens.has(row.id) ? " · " + screens.get(row.id)?.join(", ") : ""}</option>)}
+            {[...screens].filter(([id]) => id !== initial?.kdsDeviceId && !registered.some(row => row.id === id)).map(([id, names]) =>
               <option key={id} value={id}>Dùng chung với {names.join(", ")}</option>)}
-            <option value="manual">Liên kết màn hình khác bằng mã</option>
           </select>
-          {choice === "manual" ? <Input id="st-link-code" label="Mã liên kết của màn hình bếp"
-            value={manualId} onChange={e => setManualId(e.target.value)} required /> :
-            <p className="text-xs text-slate-600">Chỉ liệt kê màn hình đã liên kết với trạm đang hoạt động tại chi nhánh này.</p>}
+          {directory.isError && <p role="alert">Không tải được danh bạ màn hình.</p>}
+          <button type="button" disabled={directory.isFetching || registration.busy}
+            className="text-sm text-blue-700" onClick={() => void directory.refetch()}>Tải lại danh bạ</button>
+          <details>
+            <summary className="cursor-pointer text-sm font-semibold">Đăng ký màn hình bếp</summary>
+            <p className="text-xs text-slate-600">Màn hình được lưu riêng tại chi nhánh này, kể cả khi hủy tạo trạm. Đăng ký tên không cấp quyền đăng nhập.</p>
+            <Input id="st-screen-name" label="Tên màn hình" maxLength={80} value={screenName}
+              onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); register(); } }}
+              onChange={e => setScreenName(e.target.value)} />
+            <button type="button" className="text-sm font-semibold text-blue-700"
+              disabled={!screenName.trim() || registration.busy || isSubmitting} onClick={register}>Đăng ký và chọn</button>
+            {registration.message && <p role="alert">{registration.message}</p>}
+          </details>
         </div>
 
         <div className="space-y-2 pt-1">

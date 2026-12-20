@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Navigate, useNavigate, useSearchParams } from "react-router";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { ClipboardCheck, Layers, LogOut, Package, Truck, Warehouse } from "lucide-react";
 import { canManageInventory, ROLE_LABELS, warehouseLoginPath } from "@/shared/auth/roles";
 import { useLogout } from "@/shared/auth/useLogout";
@@ -81,6 +81,7 @@ function WarehouseHeader({ view, setView }: { view: WarehouseView; setView: (nex
         <Icon aria-hidden="true" className="h-4 w-4" /> {label}
       </button>)}
     </nav>
+    {role !== "OWNER" && !busy && <Link to="/device/setup?area=warehouse">Đổi gian hàng</Link>}
     <button type="button" className="inventory-warehouse-logout" disabled={busy || pending} onClick={() => void logout()}>
       <LogOut aria-hidden="true" className="h-4 w-4" /> {pending ? "Đang đăng xuất…" : "Đăng xuất"}
     </button>

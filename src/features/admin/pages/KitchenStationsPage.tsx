@@ -1,3 +1,4 @@
+import { useScreens } from "../components/kds/screen-directory";
 import { shortCode } from "@/shared/auth/useStaffNames";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -45,6 +46,7 @@ export function KitchenStationsPage() {
   });
 
   const stations = prepAreasQuery.data ?? [];
+  const { registered } = useScreens(stations.some(st => st.kdsDeviceId) ? branch?.branchId : undefined);
   const selectedStation = stations.find((s) => s.id === selectedStationId) ?? stations[0] ?? null;
 
   function showNotice(msg: string) {
@@ -195,7 +197,7 @@ export function KitchenStationsPage() {
                     {st.kdsDeviceId && (
                       <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 sm:col-span-2">
                         <dt className="text-xs text-slate-600">Màn hình bếp</dt>
-                        <dd className="mt-1 text-sm">Đã liên kết · {st.areaName} ({st.areaCode})
+                        <dd className="mt-1 text-sm">Đã liên kết · {registered.find(row => row.id === st.kdsDeviceId)?.displayName ?? st.areaName} ({st.areaCode})
                           <details><summary className="cursor-pointer text-xs">Mã hỗ trợ {shortCode(st.kdsDeviceId)}</summary>
                             <code className="break-all text-xs">{st.kdsDeviceId}</code>
                           </details>
