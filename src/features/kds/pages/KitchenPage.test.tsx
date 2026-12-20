@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   listKitchenTickets,
+  listMyStations,
   type KitchenTicketItemResponse,
   type KitchenTicketResponse,
 } from "@/features/kds/api/kds-api";
@@ -13,7 +14,11 @@ import { KitchenPage } from "./KitchenPage";
 vi.mock("@/features/kds/api/kds-api", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/features/kds/api/kds-api")>(),
   listKitchenTickets: vi.fn(),
-  listMyStations: vi.fn().mockResolvedValue([]),
+  listMyStations: vi.fn().mockResolvedValue([{
+    id: "kitchen", tenantId: "tenant", branchId: "branch", areaCode: "BEP", areaName: "Bếp",
+  }]),
+  listPrepAreaDishesStatus: vi.fn().mockResolvedValue([]),
+  sendStationHeartbeat: vi.fn().mockResolvedValue(undefined),
 }));
 
 const ticket: KitchenTicketResponse = {
@@ -34,6 +39,18 @@ function renderKitchen(response: KitchenTicketResponse) {
 
 describe("KDS serving destinations", () => {
   afterEach(cleanup);
+
+  it("shows station-load failures and reads tickets only after a station is available", async () => {
+    vi.mocked(listKitchenTickets).mockClear();
+    vi.mocked(listMyStations).mockRejectedValueOnce(new Error("Unavailable"));
+    const user = renderKitchen(ticket);
+
+    expect(await screen.findByText("Không tải được danh sách trạm chế biến.")).toBeVisible();
+    expect(listKitchenTickets).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Tải lại danh sách trạm" }));
+    expect(await screen.findByRole("button", { name: "Bếp" })).toBeVisible();
+    expect(listKitchenTickets).toHaveBeenCalledWith("kitchen");
+  });
 
   it("shows line destinations across views and keeps the cancellation notice", async () => {
     const user = renderKitchen({ ...ticket, items: [

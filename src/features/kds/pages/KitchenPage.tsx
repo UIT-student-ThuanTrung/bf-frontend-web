@@ -129,6 +129,7 @@ export function KitchenPage() {
 
   const ticketsQuery = useQuery({
     queryKey: ["kitchen", "tickets", activeStation?.id],
+    enabled: !!activeStation && !stationsQuery.isError,
     queryFn: () => listKitchenTickets(activeStation?.id),
     refetchInterval: 8000,
   });
@@ -333,10 +334,7 @@ export function KitchenPage() {
   });
 
   async function handleSyncFifo() {
-    if (!activeStation) {
-      await ticketsQuery.refetch();
-      return;
-    }
+    if (!activeStation || stationsQuery.isError) return;
     try {
       await syncStationTickets(activeStation.id);
       await ticketsQuery.refetch();
@@ -351,20 +349,24 @@ export function KitchenPage() {
 
   return (
     <div className="h-full flex flex-col bg-[#eef2f6]">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-700 bg-slate-950 px-3 py-2 text-white sm:px-5">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+      <header className="grid shrink-0 grid-cols-1 items-center gap-2 border-b border-slate-700 bg-slate-950 px-3 py-2 text-white sm:px-5 lg:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-400 text-slate-950">
             <UtensilsCrossed aria-hidden="true" className="h-5 w-5" />
           </div>
 
           <div className="shrink-0">
             <h1 className="font-bold leading-tight">Bếp &amp; Bar</h1>
-            <p className={ticketsQuery.isError ? "text-xs text-rose-300" : "text-xs text-slate-300"}>
-              {ticketsQuery.isError ? "Lỗi đồng bộ phiếu" : ticketsQuery.isFetching ? "Đang đồng bộ phiếu…" : activeStation ? "Đồng bộ mỗi 8 giây" : "Chưa chọn trạm"}
+            <p className={stationsQuery.isError || ticketsQuery.isError ? "text-xs text-rose-300" : "text-xs text-slate-300"}>
+              {stationsQuery.isError ? "Lỗi tải danh sách trạm"
+                : stationsQuery.isPending ? "Đang tải trạm…"
+                : ticketsQuery.isError ? "Lỗi đồng bộ phiếu"
+                : ticketsQuery.isFetching ? "Đang đồng bộ phiếu…"
+                : activeStation ? "Đồng bộ mỗi 8 giây" : "Chưa có trạm"}
             </p>
           </div>
 
-          {stations.length > 0 && (
+          {!stationsQuery.isError && stations.length > 0 && (
             <div role="group" aria-label="Trạm chế biến" className="flex w-full min-w-0 items-center gap-1 overflow-x-auto rounded-lg bg-slate-800 p-1 lg:w-auto lg:flex-1">
               {stations.map((st) => (
                 <button
@@ -413,7 +415,7 @@ export function KitchenPage() {
 
           <button
             type="button"
-            disabled={!activeStation}
+            disabled={!activeStation || stationsQuery.isError}
             onClick={() => setShowOutOfStockModal(true)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-50 text-xs font-semibold transition-colors shadow-sm"
           >
@@ -426,8 +428,10 @@ export function KitchenPage() {
 
           <button
             type="button"
+            disabled={!activeStation || stationsQuery.isError}
             onClick={() => void handleSyncFifo()}
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold transition-colors"
+            aria-label="Đồng bộ phiếu mới nhất"
             title="Đồng bộ phiếu mới nhất"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${ticketsQuery.isFetching ? "animate-spin" : ""}`} />
@@ -468,7 +472,20 @@ export function KitchenPage() {
         </div>
       )}
 
-      {ticketsQuery.isLoading ? (
+      {stationsQuery.isPending ? (
+        <p role="status" className="p-6 text-sm text-slate-600">Đang tải danh sách trạm…</p>
+      ) : stationsQuery.isError ? (
+        <div className="space-y-2 p-6" role="alert">
+          <p className="text-sm font-medium text-red-700">Không tải được danh sách trạm chế biến.</p>
+          <Button disabled={stationsQuery.isFetching} onClick={() => void stationsQuery.refetch()}>
+            Tải lại danh sách trạm
+          </Button>
+        </div>
+      ) : !activeStation ? (
+        <p role="status" className="p-6 text-sm text-slate-600">
+          Chưa có trạm chế biến được phép sử dụng. Nhờ quản lý kiểm tra phân công.
+        </p>
+      ) : ticketsQuery.isLoading ? (
         <div className="flex-1 flex items-center justify-center text-sm text-slate-500">
           Đang tải phiếu chế biến...
         </div>
