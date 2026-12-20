@@ -1,3 +1,4 @@
+import { businessLabel } from "@/shared/lib/business-labels";
 import { SupportPanel } from "../components/SupportPanel";
 import type { SupportView } from "../api/platform-api";
 import { useCallback, useState } from "react";
@@ -26,7 +27,7 @@ function ScopedDetail() {
   if (detail.isPending) return <p role="status">Đang tải gian hàng…</p>;
   if (detail.isError) return <ReadError error={detail.error} busy={detail.isFetching} retry={() => void detail.refetch()} />;
   const t = detail.data;
-  return <><Link to="/platform/tenants">← Danh sách gian hàng</Link><h1>{t.tenantName}</h1><p>{t.tenantCode} · {t.status} · {t.subscriptionPlan} · Hết hạn: {formatDateTime(t.planExpiresAt)}</p><TenantControls key={tenantId} tenant={t} onGrant={view => {
+  return <><Link to="/platform/tenants">← Danh sách gian hàng</Link><h1>{t.tenantName}</h1><p>{t.tenantCode} · {businessLabel(t.status)} · {t.subscriptionPlan} · Hết hạn: {formatDateTime(t.planExpiresAt)}</p><TenantControls key={tenantId} tenant={t} onGrant={view => {
     setSupport(view); setNotice(""); setTab("support");
   }} /><nav className="cp4-actions" aria-label="Nội dung chi tiết"><button aria-current={tab === "summary" ? "page" : undefined} onClick={() => { exit(""); setTab("summary"); }}>Tổng quan</button><button aria-current={tab === "support" ? "page" : undefined} onClick={() => setTab("support")}>Hỗ trợ</button><button aria-current={tab === "audit" ? "page" : undefined} onClick={() => { exit(""); setTab("audit"); }}>Audit</button></nav>
     {tab === "support" && support && <SupportPanel key={support.sessionId} view={support} close={exit} />}

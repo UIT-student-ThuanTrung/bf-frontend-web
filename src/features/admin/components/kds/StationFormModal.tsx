@@ -55,7 +55,7 @@ export function StationFormModal({
 
     const trimmedDevice = kdsDeviceId.trim();
     if (trimmedDevice && !UUID_REGEX.test(trimmedDevice)) {
-      setFormError("Mã thiết bị KDS (kdsDeviceId) phải đúng định dạng UUID hoặc để trống.");
+      setFormError("Hãy sao chép đầy đủ mã thiết bị màn hình bếp hoặc để trống.");
       return;
     }
 
@@ -154,7 +154,7 @@ export function StationFormModal({
 
         <Input
           id="st-device"
-          label="Mã thiết bị KDS (UUID — tùy chọn)"
+          label="Mã liên kết màn hình bếp (không bắt buộc)"
           placeholder="Để trống nếu chưa gán thiết bị cố định"
           value={kdsDeviceId}
           onChange={(e) => setKdsDeviceId(e.target.value)}

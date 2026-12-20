@@ -1,3 +1,4 @@
+import { shortCode } from "@/shared/auth/useStaffNames";
 import { ReceiptOcr } from "./ReceiptOcr";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -100,7 +101,7 @@ export function ReceiptEditor({ initial, original, close, confirmed }: { initial
     {!form.lines.length && <p role="status">Chưa có dòng nguyên liệu. Có thể lưu nháp rỗng; cần thêm dòng trước khi đối soát.</p>}
     {form.lines.map(line => <ReceiptLineEditor key={line.key} line={line} disabled={locked || stale} change={next => change({ ...form, lines: form.lines.map(row => row.key === line.key ? next : row) })} remove={() => change({ ...form, lines: form.lines.filter(row => row.key !== line.key) })} />)}
     <ReceiptImageUpload path={form.image} disabled={locked || stale} change={image => change({ ...form, image })} />
-    <p className="inventory-meta">Lượng quy đổi và thành tiền khi nhập là dự kiến, không phải giá vốn hay tiền đã ghi sổ. Máy chủ chốt các snapshot khi xác nhận. Nháp không làm thay đổi tồn.</p>
+    <p className="inventory-meta">Lượng quy đổi và thành tiền khi nhập là dự kiến, không phải giá vốn hay tiền đã ghi sổ. Khi xác nhận, hệ thống lưu lại đơn giá và lượng quy đổi tại thời điểm nhập. Nháp không làm thay đổi tồn.</p>
     <div className="cp4-actions"><button disabled={context.busy || !context.online || stale || !!pendingConfirm || !!pendingAdjustment} onClick={() => void action.run(signal => persist(signal).then(() => undefined))}>{action.busy ? "Đang lưu…" : pendingSave ? "Thử lại đúng lần lưu nháp" : "Lưu nháp"}</button>
       <button className="primary" disabled={context.busy || !context.online || stale || !!pendingConfirm || !!pendingAdjustment || !form.lines.length} onClick={() => void action.run(prepareReview)}>Lưu và đối soát</button>
       {snapshot && <button disabled={context.busy} onClick={() => void action.run(async signal => {
@@ -116,7 +117,7 @@ export function ReceiptEditor({ initial, original, close, confirmed }: { initial
       {drawers.length > 0 && <label>Két chi tiền mặt
         <select required value={shiftId} disabled={locked || !context.online} onChange={event => setShiftId(event.target.value)}>
           <option value="">Chọn quầy và mã ca</option>
-          {drawers.map(row => <option key={row.shiftId} value={row.shiftId}>{row.label} · {row.shiftId}</option>)}
+          {drawers.map(row => <option key={row.shiftId} value={row.shiftId}>{row.label} · Ca {shortCode(row.shiftId)}</option>)}
         </select>
       </label>}
       {approvalRequired(review) && <>{context.branch && <ApprovalStatus grant={grant} timezone={context.branch.timezone} />}<button disabled={context.busy || !context.online || !!pendingConfirm || !!pendingAdjustment} onClick={() => setApprovalOpen(true)}>Xin phê duyệt giá nhập</button></>}

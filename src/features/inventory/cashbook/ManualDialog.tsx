@@ -1,3 +1,4 @@
+import { shortCode } from "@/shared/auth/useStaffNames";
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError, errorMessage } from "@/shared/api/client";
@@ -60,14 +61,14 @@ export function ManualDialog({ close, saved }: { close: () => void; saved: (item
         <label>Quỹ ghi sổ<select value={fund} onChange={e => choose(e.target.value)}><option value="CASH">Tiền mặt</option><option value="BANK">Ngân hàng</option></select></label>
         {cash && !retry && (drawers.isError ? <ReadError error={drawers.error} retry={() => void drawers.refetch()} /> :
           !drawers.data ? <p role="status">Đang kiểm tra két…</p> : drawers.data.length ?
-          <label>Két đang mở<select name="shift" required defaultValue=""><option value="">Chọn két</option>{drawers.data.map(d => <option key={d.shiftId} value={d.shiftId}>{d.label} · {d.shiftId}</option>)}</select></label>
+          <label>Két đang mở<select name="shift" required defaultValue=""><option value="">Chọn két</option>{drawers.data.map(d => <option key={d.shiftId} value={d.shiftId}>{d.label} · Ca {shortCode(d.shiftId)}</option>)}</select></label>
           : <p>Không có két đang mở.</p>)}
         <label>Số tiền (₫)<input name="amount" inputMode="numeric" maxLength={14} required defaultValue={retry?.amount} /></label>
         <label>Danh mục phiếu<input name="category" required maxLength={40} list="cash-categories" defaultValue={retry?.category} /></label>
         <label>Ghi chú<textarea name="note" maxLength={1000} defaultValue={retry?.note ?? ""} /></label>
         <label>Ảnh chứng từ<input name="file" type="file" accept="image/jpeg,image/png" /></label>
       </fieldset>
-      {retry && <p role="alert">Chưa rõ kết quả phiếu {retry.operationId}. Chỉ gửi lại đúng phiếu này. {retry.shiftId && "Ca " + retry.shiftId} {retry.attachment && "Đã giữ ảnh."}</p>}
+      {retry && <p role="alert">Chưa rõ kết quả phiếu {shortCode(retry.operationId)}. Chỉ gửi lại đúng phiếu này. {retry.shiftId && "Ca " + shortCode(retry.shiftId)} {retry.attachment && "Đã giữ ảnh."}</p>}
       {problem && <p role="alert" className="cp4-error">{problem}</p>}
       <button className="primary" disabled={!online || busy || blocked}>{busy ? "Đang ghi…" : retry ? "Gửi lại phiếu" : "Ghi sổ"}</button>
     </form>

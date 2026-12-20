@@ -1,3 +1,4 @@
+import { businessLabel } from "@/shared/lib/business-labels";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import type { DiningTableResponse } from "@/features/tables/api/table-api";
 import { computeTableGeometry, type TableDraftState } from "./geometry";
@@ -70,7 +71,7 @@ export function TableNode({
   const isServiceActive = table.status !== "AVAILABLE";
   const canDragChairOut = isEditMode && !isServiceActive && draft.capacity > 1;
   const chairBlockedTitle = isServiceActive
-    ? `Không thể kéo ghế khi bàn đang ${table.status}`
+    ? `Không thể kéo ghế khi bàn ở trạng thái ${businessLabel(table.status)}`
     : draft.capacity <= 1
       ? "Bàn cần tối thiểu 1 ghế"
       : "Giữ chuột kéo ghế sang bàn khác";

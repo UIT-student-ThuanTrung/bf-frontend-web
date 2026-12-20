@@ -1,3 +1,4 @@
+import { shortCode } from "@/shared/auth/useStaffNames";
 import { clearItem, readItem, rememberItem } from "../api/itemDraft";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -101,7 +102,7 @@ export function OrderModal({ table, reservationId, tables = [], onClose, onTable
               onWaiterShift?.(e.target.value);
             }}>
             <option value="">{drawer.data.length ? "Chọn quầy" : "Chưa có quầy đang mở"}</option>
-            {drawer.data.map(d => <option key={d.shiftId} value={d.shiftId}>{d.label} · {d.shiftId}</option>)}
+            {drawer.data.map(d => <option key={d.shiftId} value={d.shiftId}>{d.label} · Ca {shortCode(d.shiftId)}</option>)}
           </select></label>}
           {origin && <p>{substitute && "Thu thay · Quầy gốc "}{origin.label} · Ca {shift}</p>}
           {!shift ? <p>Chọn đúng ca của đơn.</p> : retry ? retry.shiftId !== shift ? <p role="alert">Kiểm tra yêu cầu chưa rõ kết quả tại ca gốc.</p> :
@@ -109,7 +110,7 @@ export function OrderModal({ table, reservationId, tables = [], onClose, onTable
             !orderId ? table.status !== "AVAILABLE" || table.locked ? <p>Bàn chưa sẵn sàng. Hãy cập nhật sơ đồ.</p> :
               <button className="primary" disabled={disabled} onClick={create}>{table.id === null ? "Mở đơn mang đi" : reservationId ? "Mở đơn từ đặt bàn" : "Mở đơn tại bàn"}</button> :
             query.isError ? <ReadError error={query.error} retry={refresh} /> : !order ? <p>Đang tải đơn…</p> : <>
-              <p>{order.queueNo && <strong>#{order.queueNo} · </strong>}Đơn {order.orderId}</p>
+              <p>{order.queueNo && <strong>#{order.queueNo} · </strong>}Đơn {shortCode(order.orderId)}</p>
               <button disabled={disabled} onClick={refresh}>Cập nhật đơn</button>
               {cashier && order.orderType === "TAKEAWAY" &&
                 <TakeawayContact key={"contact-" + order.version} order={order} disabled={orderDisabled} lock={setBusy} refresh={refresh} />}
@@ -173,9 +174,9 @@ function Lines({ order, disabled, submit, waiter }: TicketProps & { waiter: bool
   return <>
     {!order.items.length && <p>Đơn chưa có món.</p>}
     {order.items.map(item => <article key={item.orderItemId}>
-      <strong>{item.quantity} × {item.quote.productName ?? item.quote.variantId} {item.quote.variantName}</strong>
+      <strong>{item.quantity} × {item.quote.productName ?? shortCode(item.quote.variantId)} {item.quote.variantName}</strong>
       <p>{formatVnd(item.quote.unitPriceSnapshot)} · {status(item)}</p>
-      {item.quote.options.map(o => <p key={o.optionItemId}>{o.optionName ?? o.optionItemId} · {formatVnd(o.priceDeltaSnapshot)}</p>)}
+      {item.quote.options.map(o => <p key={o.optionItemId}>{o.optionName ?? shortCode(o.optionItemId)} · {formatVnd(o.priceDeltaSnapshot)}</p>)}
       {item.note && <p>{item.note}</p>}
     </article>)}
     {!waiter && editable && order.status === "DRAFT" && !order.items.length && <button disabled={disabled} onClick={() => {

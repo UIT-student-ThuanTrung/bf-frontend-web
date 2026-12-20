@@ -14,7 +14,8 @@ export const posActions = {
   ITEM_APPROVAL: "Duyệt thay đổi món",
 };
 export const authActions = {
-  STAFF_CREATE: "Tạo nhân viên", STAFF_BRANCH: "Chuyển chi nhánh", STAFF_UNLOCK: "Mở khóa đăng nhập",
+  STAFF_CREATE: "Tạo nhân viên", STAFF_LOCK: "Khóa tài khoản", STAFF_RESTORE: "Mở lại tài khoản",
+  STAFF_RESET: "Cấp PIN tạm", STAFF_PIN: "Đổi PIN", STAFF_BRANCH: "Chuyển chi nhánh", STAFF_UNLOCK: "Mở khóa đăng nhập",
   ROLE_CHANGE: "Đổi quyền", DEVICE_REGISTER: "Đăng ký thiết bị", DEVICE_BIND: "Gắn thiết bị",
   DEVICE_REVOKE: "Thu hồi thiết bị",
 };
@@ -45,7 +46,7 @@ const posResult = result.extend({ entries: posEntry.array().max(50) });
 const value = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_/-]{0,100}$/).nullish().transform(v => v ?? undefined);
 const authEntry = entry.extend({
   eventKey: z.string().regex(/^(?:[DR]-[0-9]+|S-[a-f0-9-]{36})$/),
-  action: z.enum(["STAFF_CREATE","STAFF_BRANCH","STAFF_UNLOCK","ROLE_CHANGE","DEVICE_REGISTER","DEVICE_BIND","DEVICE_REVOKE"]),
+  action: z.enum(["STAFF_CREATE","STAFF_BRANCH","STAFF_UNLOCK","STAFF_LOCK","STAFF_RESTORE","STAFF_RESET","STAFF_PIN","ROLE_CHANGE","DEVICE_REGISTER","DEVICE_BIND","DEVICE_REVOKE"]),
   deviceId: id.nullish().transform(v => v ?? undefined), beforeValue: value, afterValue: value,
 }) satisfies z.ZodType<Schema["Auth_OwnerActivityEntry"]>;
 const authResult = result.extend({ entries: authEntry.array().max(50) }) satisfies z.ZodType<Schema["Auth_OwnerActivityPage"]>;
@@ -63,7 +64,7 @@ type Activity = (z.infer<typeof priceEntry> | z.infer<typeof authEntry> | z.infe
 export const unavailable = "Chưa có dữ liệu";
 export function display(value?: string) {
   if (!value) return unavailable;
-  return new Map([["OPEN","Đang đếm"],["SUBMITTED","Chờ duyệt"],["APPROVED","Đã duyệt"],
+  return new Map([["ACTIVE","Đang hoạt động"],["LOCKED","Đã khóa"],["UNLOCKED","Đã mở khóa"],["OPEN","Đang đếm"],["SUBMITTED","Chờ duyệt"],["APPROVED","Đã duyệt"],
     ["CANCELLED","Đã hủy"],["UNCOUNTED","Chưa đếm"]]).get(value) ?? value;
 }
 export async function activity(filters: Filters, page: number, signal: AbortSignal) {

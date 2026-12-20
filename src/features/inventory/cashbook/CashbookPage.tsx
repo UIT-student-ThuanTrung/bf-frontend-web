@@ -1,3 +1,4 @@
+import { shortCode } from "@/shared/auth/useStaffNames";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useInventoryScope } from "@/features/inventory/api/use-inventory";
@@ -94,7 +95,7 @@ function EntryDetail({ id, zone, close, select }: { select: (id: string) => void
       <h3>{amount(entry)} · {funds[entry.fund]}</h3>
       <p>{source[entry.sourceType]} · {formatTime(entry.createdAt, zone)}</p>
       <p>Danh mục: {entry.category || "—"}</p><p>Ghi chú: {entry.note || "—"}</p>
-      <p>Mã nguồn: {entry.operationId}</p>{entry.shiftId && <p>Ca: {entry.shiftId}</p>}
+      <p>Tham chiếu: {shortCode(entry.operationId)}</p>{entry.shiftId && <p>Ca: {shortCode(entry.shiftId)}</p>}
       <p>Phiếu đã ghi sổ, chỉ được xem.</p>
       {(entry.sourceType === "MANUAL" || entry.sourceType === "MANUAL_REVERSAL") && <ReversalPanel entry={entry} select={select} />}
       {entry.hasAttachment && <Evidence id={id} />}

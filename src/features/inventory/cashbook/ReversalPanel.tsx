@@ -1,3 +1,4 @@
+import { shortCode } from "@/shared/auth/useStaffNames";
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, errorMessage } from "@/shared/api/client";
@@ -57,7 +58,7 @@ export function ReversalPanel({ entry, select }: { entry: Entry; select: (id: st
       {cash && (drawers.isError ? <ReadError error={drawers.error} retry={() => void drawers.refetch()} /> :
         !drawers.data ? <p>Đang tải két…</p> : !drawers.data.length ? <p>Cần mở két trước khi đối ứng.</p> :
         <label>Két đang mở<select name="shift" required defaultValue=""><option value="">Chọn két</option>
-          {drawers.data.map(d => <option key={d.shiftId} value={d.shiftId}>{d.label} · {d.shiftId}</option>)}</select></label>)}
+          {drawers.data.map(d => <option key={d.shiftId} value={d.shiftId}>{d.label} · Ca {shortCode(d.shiftId)}</option>)}</select></label>)}
       <label>Lý do đối ứng<input required maxLength={1000} name="reason" /></label>
     </fieldset>
     {problem && <p role="alert">{problem}</p>}

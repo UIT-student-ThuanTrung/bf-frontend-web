@@ -1,3 +1,4 @@
+import { businessLabel } from "@/shared/lib/business-labels";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "@/shared/auth/useSession";
@@ -22,7 +23,7 @@ export function RecipePage() {
         <h1>Định lượng Size/Topping</h1>
         <p style={{ color: "#64748b", fontSize: 13, marginTop: 4 }}>Công thức dùng chung trong gian hàng; dự toán không giữ hoặc ghi tồn kho.</p>
       </div>
-      <span className="recipe-store-pill">Gian hàng: {session.tenantName ?? session.claims.tenantId}</span>
+      <span className="recipe-store-pill">Gian hàng: {session.tenantName ?? session.profile?.tenantName ?? "Gian hàng hiện tại"}</span>
     </div>
     <RecipeWorkspace key={epoch} scope={key} />
   </div>;
@@ -97,7 +98,7 @@ function RecipeDetail({ scope, target, variantId, graph, materials }: { scope: (
     <div className="recipe-version-head">
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <h2 style={{ margin: 0 }}>{target.ownerType === "OPTION_ITEM" ? "Công thức topping" : "Công thức Size"}</h2>
-        {current.data && <span className="recipe-pill is-active">v{current.data.version} · {current.data.status}</span>}
+        {current.data && <span className="recipe-pill is-active">v{current.data.version} · {businessLabel(current.data.status)}</span>}
       </div>
       <div className="cp4-actions" style={{ margin: 0 }}>
         <button className="primary" disabled={!owner.data || !current.isSuccess || !history.isSuccess || blocked} onClick={newVersion}>Tạo phiên bản mới</button>
@@ -119,7 +120,7 @@ function RecipeDetail({ scope, target, variantId, graph, materials }: { scope: (
       <h3 style={{ margin: 0 }}>Dự toán Size và tùy chọn đã chọn</h3>
       <p style={{ color: "#64748b", fontSize: 13 }}>Chỉ đọc; không giữ tồn kho. Không tự chọn tùy chọn bắt buộc.</p>
       <form onSubmit={e => { e.preventDefault(); try { setValidation(""); setPreviewInput({ quantity: api.previewQuantity(previewQuantity), options: [...selectedOptions], at: effectiveAt(previewAt) }); } catch (error) { setValidation(error instanceof Error ? error.message : "Kiểm tra dự toán."); } }}><fieldset disabled={action.busy}><div className="recipe-row"><label>Số lượng bán<input required inputMode="decimal" value={previewQuantity} onChange={e => { setPreviewQuantity(e.target.value); setPreviewInput(null); }} /></label><label>Thời điểm dự toán (giờ Việt Nam)<input type="datetime-local" value={previewAt} onChange={e => { setPreviewAt(e.target.value); setPreviewInput(null); }} /></label></div>{graph.optionGroups.map(group => <fieldset key={group.optionGroupId}><legend>{group.groupName} · chọn {group.minSelect}–{group.maxSelect}{group.required ? " · bắt buộc" : ""}</legend><div style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px" }}>{group.options.map(item => <label key={item.optionItemId} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><input type="checkbox" checked={selectedOptions.includes(item.optionItemId)} onChange={e => { setSelectedOptions(ids => e.target.checked ? [...ids, item.optionItemId] : ids.filter(id => id !== item.optionItemId)); setPreviewInput(null); }} />{item.itemName}{item.topping ? " · topping" : ""}</label>)}</div></fieldset>)}<div><button className="primary" disabled={preview.isFetching}>Xem dự toán</button></div></fieldset></form>
-      {preview.isFetching && <p role="status">Đang tính dự toán…</p>}{preview.isError && <ReadError error={preview.error instanceof ApiError ? preview.error : new Error("Dữ liệu dự toán không hợp lệ.")} retry={() => void preview.refetch()} />}{preview.data && <div aria-live="polite" style={{ display: "grid", gap: 8 }}><p style={{ fontSize: 13, color: "#64748b" }}>Máy chủ tính tại {date(preview.data.at)}</p>{preview.data.warnings.map((warning, i) => <p role="alert" className="recipe-alert-box" key={i}>{warning.message} · {warning.ownerId}</p>)}{!preview.data.deductions.length && <p>Không có lượng tiêu hao có thể tính từ công thức hiệu lực.</p>}<ul>{preview.data.deductions.map(row => <li key={row.ingredientId}>{labels.get(row.ingredientId) ?? row.ingredientId}: {row.totalStockDeduction} {row.stockUnit}</li>)}</ul><p style={{ fontSize: 13, color: "#64748b" }}>Phiên bản đã dùng: {preview.data.recipes.map(row => `${row.ownerType} v${row.version}`).join(", ") || "Chưa có"}</p></div>}
+      {preview.isFetching && <p role="status">Đang tính dự toán…</p>}{preview.isError && <ReadError error={preview.error instanceof ApiError ? preview.error : new Error("Dữ liệu dự toán không hợp lệ.")} retry={() => void preview.refetch()} />}{preview.data && <div aria-live="polite" style={{ display: "grid", gap: 8 }}><p style={{ fontSize: 13, color: "#64748b" }}>Máy chủ tính tại {date(preview.data.at)}</p>{preview.data.warnings.map((warning, i) => <p role="alert" className="recipe-alert-box" key={i}>{warning.message} · {warning.ownerId}</p>)}{!preview.data.deductions.length && <p>Không có lượng tiêu hao có thể tính từ công thức hiệu lực.</p>}<ul>{preview.data.deductions.map(row => <li key={row.ingredientId}>{labels.get(row.ingredientId) ?? row.ingredientId}: {row.totalStockDeduction} {row.stockUnit}</li>)}</ul><p style={{ fontSize: 13, color: "#64748b" }}>Phiên bản đã dùng: {preview.data.recipes.map(row => `${businessLabel(row.ownerType)} v${row.version}`).join(", ") || "Chưa có"}</p></div>}
     </section>
     {historyOpen && <Dialog title="Lịch sử công thức — chỉ đọc" busy={action.busy} onClose={() => setHistoryOpen(false)}>{history.data?.length ? history.data.map(recipe => <RecipeRead key={recipe.recipeId} recipe={recipe} labels={labels} />) : <p>Chưa có phiên bản.</p>}</Dialog>}
   </section>;
