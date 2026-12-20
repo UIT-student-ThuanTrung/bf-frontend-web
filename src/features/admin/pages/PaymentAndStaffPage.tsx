@@ -77,7 +77,7 @@ export function PaymentAndStaffPage() {
   const [bankBin, setBankBin] = useState("970422");
   const [accountNumber, setAccountNumber] = useState("");
   const [accountName, setAccountName] = useState("");
-  const [configNotice, setConfigNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [configNotice, setConfigNotice] = useState<{ type: "ok" | "info" | "err"; text: string } | null>(null);
   const [verifySession, setVerifySession] = useState<(VietQrVerificationResponse & { imageUrl: string | null }) | null>(null);
 
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -130,10 +130,13 @@ export function PaymentAndStaffPage() {
 
   useEffect(() => {
     if (!verifySession) return;
-    const timer = window.setTimeout(() => setVerifySession(null),
+    const timer = window.setTimeout(() => {
+      setVerifySession(null);
+      if (!verifiedAt) setConfigNotice({ type: "info", text: "Phiên xác minh đã hết hạn. Tạo phiên mới để tiếp tục." });
+    },
       Math.max(0, Date.parse(verifySession.expiresAt) - Date.now()));
     return () => window.clearTimeout(timer);
-  }, [verifySession]);
+  }, [verifySession, verifiedAt]);
 
   const saveSettingsMut = useMutation({
     mutationFn: () =>
@@ -539,8 +542,9 @@ export function PaymentAndStaffPage() {
 
           {configNotice && (
             <p
+              role={configNotice.type === "err" ? "alert" : "status"}
               className={`text-xs px-3 py-2 rounded-lg ${
-                configNotice.type === "ok" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-600"
+                configNotice.type === "ok" ? "bg-emerald-50 text-emerald-700" : configNotice.type === "info" ? "bg-blue-50 text-blue-900" : "bg-red-50 text-red-700"
               }`}
             >
               {configNotice.text}
@@ -552,29 +556,34 @@ export function PaymentAndStaffPage() {
             <p className="text-sm text-slate-600">Tạo phiên xác minh để mở tùy chọn bật VietQR.</p>
           )}
           {accountSaved && !verifiedAt && verifySession && (
-            <div className="space-y-2 rounded-lg border border-slate-200 p-4 text-sm">
+            <section className="grid gap-4 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm sm:grid-cols-[auto_minmax(0,1fr)]" aria-label="Phiên xác minh VietQR">
               {verifySession.imageUrl && <img src={verifySession.imageUrl} width={224} height={224}
-                referrerPolicy="no-referrer" alt="Mã VietQR xác minh" />}
-              <p>Chuyển thử {formatVnd(verifySession.amount)} với nội dung{" "}
-                <code>{verifySession.reference.startsWith("T") ? `SEVQR ${verifySession.reference}` : verifySession.reference}</code>.
+                className="max-w-full rounded-lg border border-blue-100 bg-white" referrerPolicy="no-referrer" alt="Mã VietQR xác minh" />}
+              <div className="min-w-0 space-y-3">
+              <Badge status="warning">Chờ báo có</Badge>
+              <h3 className="text-lg font-semibold tabular-nums">{formatVnd(verifySession.amount)}</h3>
+              <p>Nội dung chuyển khoản{" "}
+                <code className="break-all rounded bg-white px-1.5 py-0.5">{verifySession.reference.startsWith("T") ? `SEVQR ${verifySession.reference}` : verifySession.reference}</code>
               </p>
-              <Button variant="secondary" disabled={settingsQuery.isFetching} onClick={async () => {
+              <p className="text-xs text-slate-600">Hết hạn lúc {new Date(verifySession.expiresAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Ho_Chi_Minh" })} (giờ Việt Nam)</p>
+              <Button disabled={paymentActionPending || settingsQuery.isFetching} onClick={async () => {
                 const result = await settingsQuery.refetch();
                 setConfigNotice(result.isError
                   ? { type: "err", text: "Không đọc được trạng thái xác minh. Vui lòng thử lại." }
-                  : { type: "ok", text: result.data?.vietQrVerifiedAt
-                    ? "Đã xác minh. Bạn có thể bật VietQR và lưu cấu hình."
-                    : "Chưa nhận được báo có cho phiên xác minh." });
-              }}>Kiểm tra báo có</Button>
-            </div>
+                  : result.data?.vietQrVerifiedAt
+                    ? { type: "ok", text: "Đã xác minh. Bạn có thể bật VietQR và lưu cấu hình." }
+                    : { type: "info", text: "Chưa nhận được báo có cho phiên xác minh." });
+              }}>{settingsQuery.isFetching ? "Đang kiểm tra báo có…" : "Kiểm tra báo có"}</Button>
+              </div>
+            </section>
           )}
 
           <div className="flex flex-wrap gap-3">
-            <Button type="submit" disabled={paymentActionPending || !savedSettings}>
+            <Button type="submit" variant={accountSaved && !verifiedAt ? "secondary" : "primary"} disabled={paymentActionPending || !savedSettings}>
               {saveSettingsMut.isPending ? "Đang lưu..." : "Lưu cấu hình thanh toán"}
             </Button>
             <Button
-              variant="secondary"
+              variant={accountSaved && !verifiedAt && !verifySession ? "primary" : "secondary"}
               disabled={paymentActionPending || !accountSaved || (!verifiedAt && Boolean(verifySession))}
               onClick={() => {
                 setConfigNotice(null);
