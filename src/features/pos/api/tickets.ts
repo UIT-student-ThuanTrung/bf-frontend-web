@@ -77,8 +77,15 @@ export async function orderDrawers(signal: AbortSignal, orderId?: string) {
   return [{ shiftId: shift.shiftId, label: shift.label }];
 }
 async function openDrawer(signal: AbortSignal) {
-  const { current } = await registers(signal);
-  if (!current) throw new ApiError("Chọn quầy trước khi bán hàng.", 409);
+  const { all, current } = await registers(signal);
+  if (!current) {
+    const hasActiveRegister = all.some(device => device.status === "ACTIVE");
+    throw new ApiError(
+      hasActiveRegister ? "Chọn quầy trong Ca làm việc trước khi bán hoặc thu tiền."
+        : "Chi nhánh chưa có quầy hoạt động. Nhờ quản lý đăng ký quầy trong Ca làm việc.",
+      409,
+    );
+  }
   const state = await counter(current.deviceId, signal);
   if (!state.shiftId || state.status !== "OPEN") throw new ApiError("Cần ca đang mở tại quầy.", 409);
   return { label: current.label, shiftId: state.shiftId };
