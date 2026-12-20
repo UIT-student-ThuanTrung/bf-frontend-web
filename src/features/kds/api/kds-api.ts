@@ -134,10 +134,10 @@ export interface PrintAuditLogResponse {
 export interface PrintQueueJob {
   id: string;
   documentType: string;
+  printerId?: string | null;
   printerName?: string | null;
   status: string;
   createdAt: string;
-  errorCode?: string | null;
 }
 
 export function listPrintJobs(branchId: string, signal: AbortSignal) {

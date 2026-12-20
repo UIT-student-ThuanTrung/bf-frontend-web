@@ -367,7 +367,7 @@ export function PrintersPage() {
               <tbody className="divide-y divide-slate-100">
                 {queue.data.map(job => <tr key={job.id}>
                   <td className="p-3">{documentLabels[job.documentType] ?? "Lệnh in"}</td>
-                  <td className="p-3">{job.printerName ?? "Chưa có máy in đích"}</td>
+                  <td className="p-3">{job.printerName ?? (job.printerId ? "Máy in hiện không khả dụng" : "Chưa có máy in đích")}</td>
                   <td className="p-3"><time dateTime={job.createdAt}>{formatDateTime(job.createdAt)}</time></td>
                   <td className="p-3">
                     <Badge status={job.status === "PRINTED" ? "success" : job.status === "FAILED" ? "danger" : "warning"}>
