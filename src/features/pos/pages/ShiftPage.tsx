@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { MonitorOff } from "lucide-react";
 import { Link } from "react-router";
 import { canUseRegister, change, currentPolicy, registers, type Action, type Device, type Revision } from "@/features/pos/api/register";
 import { useSession } from "@/shared/auth/useSession";
@@ -76,7 +77,7 @@ function Registers({ branch, manager, inAdmin }: { branch: string; manager: bool
       </div>
       <div className="shift-nav-links">
         {manager && <Link to="/admin/cashflow">Về sổ quỹ</Link>}
-        <Link to={inAdmin ? "/admin/tables" : "/pos/tables"}>Sơ đồ bàn</Link>
+        {inAdmin && <Link to="/admin/tables">Sơ đồ bàn</Link>}
       </div>
     </div>
     {!online && <p role="alert" className="cp4-error shift-feedback">Mất kết nối. Không tự gửi lại thao tác.</p>}
@@ -92,9 +93,12 @@ function Registers({ branch, manager, inAdmin }: { branch: string; manager: bool
           {current && <span className="shift-pill is-info">Đã gắn quầy</span>}
         </div>
         {!devices.data.all.some(d => d.status === "ACTIVE") ? (
-          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-            {manager ? "Chưa có quầy hoạt động. Đăng ký quầy bên dưới để thu ngân mở ca." : "Chưa có quầy hoạt động. Nhờ quản lý đăng ký quầy để mở ca."}
-          </p>
+          <div className="grid justify-items-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center">
+            <MonitorOff aria-hidden="true" className="mb-1 h-10 w-10 rounded-xl bg-blue-100 p-2.5 text-blue-800" />
+            <p className="max-w-sm text-sm text-slate-700">
+              {manager ? "Chưa có quầy hoạt động. Đăng ký quầy bên dưới để thu ngân mở ca." : "Chưa có quầy hoạt động. Nhờ quản lý đăng ký quầy để mở ca."}
+            </p>
+          </div>
         ) : !current && !manager && <p className="text-sm text-slate-600">Chọn một quầy bên dưới để mở ca.</p>}
         <div className="shift-register-grid">
           {devices.data.all.map(d => <div className={current?.deviceId === d.deviceId ? "shift-register-card is-current" : "shift-register-card"} key={d.deviceId}>
