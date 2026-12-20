@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ApiError, errorMessage } from "@/shared/api/client";
 import { formatVnd } from "@/shared/lib/format";
 import { ReadError } from "@/shared/ui/ReadFeedback";
+import { CopyReference } from "@/shared/ui/CopyReference";
 import { exportMovements, saveWorkbook, type MovementFilters } from "@/features/inventory/api/inventory-api";
 import { useBalance, useMovements } from "@/features/inventory/api/use-inventory";
 import { InventoryPagination, PageSize } from "@/features/inventory/components/InventoryControls";
@@ -53,11 +54,11 @@ export function StockCard({ id, close }: { id: string; close: () => void }) {
     <p className="inventory-meta">Bộ lọc đã áp dụng: {filters.reason || "mọi loại"} · {filters.from && timezone ? branchDate(filters.from, timezone) : "không giới hạn từ"} → {filters.to && timezone ? branchDate(filters.to, timezone) : "không giới hạn đến"}. Khoảng thời gian gồm đầu, không gồm cuối; không tính lại tồn sau khi lọc.</p>
     {notice && <p role="status" className="cp4-success">{notice}</p>}{action.message && <p role="alert" className="cp4-error">{action.message}</p>}{limit && <p>Hãy thu hẹp bộ lọc nếu vượt giới hạn. Không tải bản xuất bị cắt ngầm.</p>}
     {history.isPending ? <p role="status">Đang tải phát sinh kho…</p> : history.isError ? <ReadError error={history.error} busy={history.isFetching} retry={() => void history.refetch()} /> : <>
-      {!history.data.content.length ? <p role="status">Chưa có phát sinh kho phù hợp bộ lọc.</p> : <div className="inventory-history-scroll" role="region" tabIndex={0} aria-label="Lịch sử thẻ kho có thể cuộn ngang"><table><thead><tr><th>Mã phát sinh</th><th>Thời gian</th><th>Thay đổi</th><th>Tồn sau</th><th>Loại</th><th>Chứng từ</th><th>Người tạo</th><th>Giá gốc</th><th>Giá hiệu lực</th><th>Điều chỉnh giá trị</th></tr></thead><tbody>{history.data.content.map(row => {
+      {!history.data.content.length ? <p role="status">Chưa có phát sinh kho phù hợp bộ lọc.</p> : <div className="inventory-history-scroll" role="region" tabIndex={0} aria-label="Lịch sử thẻ kho có thể cuộn ngang"><table><thead><tr><th>Mã phát sinh</th><th>Thời gian</th><th>Thay đổi</th><th>Tồn sau</th><th>Loại</th><th>Chứng từ</th><th>Giá gốc</th><th>Giá hiệu lực</th><th>Điều chỉnh giá trị</th></tr></thead><tbody>{history.data.content.map(row => {
         const delta = Number(row.qtyChange);
         const deltaClass = delta > 0 ? "inventory-pill is-active" : delta < 0 ? "inventory-pill is-danger" : "inventory-pill is-inactive";
         return <tr key={row.movementId}>
-          <td><code className="inventory-code-chip">{row.movementId}</code></td><td>{timezone ? branchDate(row.createdAt, timezone) : "Chưa xác thực múi giờ"}</td><td className="inventory-number"><span className={deltaClass}>{delta > 0 ? "+" : ""}{formatQuantity(row.qtyChange)}</span></td><td className="inventory-number">{formatQuantity(row.balanceAfter)}</td><td><span className="inventory-pill is-info">{REASONS[row.reason as keyof typeof REASONS] ?? row.reason}</span></td><td>{row.refType ?? "—"}<br />{row.refId ?? "—"}</td><td>{row.createdBy ?? "—"}</td><td>{formatCost(row.costAtMoment)}</td><td>{formatCost(row.effectiveCostAtMoment)}</td><td>{formatCost(row.valuationAdjustment)}</td>
+          <td><code className="inventory-code-chip">{row.movementId}</code></td><td>{timezone ? branchDate(row.createdAt, timezone) : "Chưa xác thực múi giờ"}</td><td className="inventory-number"><span className={deltaClass}>{delta > 0 ? "+" : ""}{formatQuantity(row.qtyChange)}</span></td><td className="inventory-number">{formatQuantity(row.balanceAfter)}</td><td><span className="inventory-pill is-info">{REASONS[row.reason as keyof typeof REASONS] ?? row.reason}</span></td><td>{row.refId ? <CopyReference value={row.refId} label="Sao chép mã chứng từ" /> : "—"}</td><td>{formatCost(row.costAtMoment)}</td><td>{formatCost(row.effectiveCostAtMoment)}</td><td>{formatCost(row.valuationAdjustment)}</td>
         </tr>;
       })}</tbody></table></div>}
       <InventoryPagination data={history.data} busy={history.isFetching || context.busy} change={setPage} />

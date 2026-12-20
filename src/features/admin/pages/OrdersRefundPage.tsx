@@ -57,19 +57,20 @@ function OrderHistory({ page }: { page: number }) {
           >
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <strong className="text-sm text-slate-900">Đơn {order.orderId.slice(0, 8).toUpperCase()}</strong>
+                <strong className="text-sm text-slate-900">
+                  {order.orderType === "TAKEAWAY" ? `Mang đi${order.queueNo ? " #" + order.queueNo : ""}` : "Đơn tại bàn"}
+                </strong>
                 <Badge status={order.status === "PAID" ? "success" : "neutral"}>{orderStatusLabels[order.status]}</Badge>
               </div>
               <p className="mt-1 text-sm text-slate-600">
-                {order.orderType === "TAKEAWAY" ? "Mang đi" + (order.queueNo ? " #" + order.queueNo : "") : "Tại bàn"}
-                {" · "}{dateFormat.format(new Date(order.createdAt))}
+                {dateFormat.format(new Date(order.createdAt))}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-x-4 text-sm">
               <span className="font-medium text-slate-700">Đã thu {formatVnd(order.paidTotal)}</span>
               <Link className="inline-flex min-h-11 items-center font-semibold text-blue-700 hover:underline"
                 to={{ search: new URLSearchParams({ orderId: order.orderId, page: String(page) }).toString() }}
-                aria-label={"Xem chi tiết đơn " + order.orderId.slice(0, 8).toUpperCase()}>
+                aria-label={"Xem chi tiết đơn lúc " + dateFormat.format(new Date(order.createdAt))}>
                 Xem chi tiết
               </Link>
             </div>

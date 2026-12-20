@@ -49,7 +49,7 @@ export function StockBalances({ initialIngredientId = "" }: { initialIngredientI
           <span className="inventory-kpi-sub">Cần lên kế hoạch nhập hàng</span>
         </div>
         <div className={negativeCount > 0 ? "inventory-kpi-card is-danger" : "inventory-kpi-card"}>
-          <span className="inventory-kpi-label">Tồn âm (QĐ-04)</span>
+          <span className="inventory-kpi-label">Tồn âm</span>
           <strong className="inventory-kpi-value">{negativeCount}</strong>
           <span className="inventory-kpi-sub">Cần đối soát kiểm kê ngay</span>
         </div>

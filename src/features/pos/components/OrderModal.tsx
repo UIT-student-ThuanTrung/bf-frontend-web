@@ -7,6 +7,7 @@ import { ApiError, apiClient, errorMessage } from "@/shared/api/client";
 import { getSessionEpoch, getSessionSignal, getSessionSnapshot } from "@/shared/auth/session";
 import { Dialog } from "@/shared/ui/Dialog";
 import { ReadError } from "@/shared/ui/ReadFeedback";
+import { CopyReference } from "@/shared/ui/CopyReference";
 import { formatVnd } from "@/shared/lib/format";
 import { TakeawayContact } from "./TakeawayContact";
 import { SentLineChange } from "./SentLineChange";
@@ -146,6 +147,7 @@ export function OrderModal({ table, reservationId, tables = [], onClose, onTable
               <button className="primary" disabled={disabled} onClick={create}>{table.id === null ? "Mở đơn mang đi" : reservationId ? "Mở đơn từ đặt bàn" : "Mở đơn tại bàn"}</button> :
             query.isError ? <ReadError error={query.error} retry={refresh} /> : !order ? <p>Đang tải đơn…</p> : <>
               {order.queueNo && <p><strong>#{order.queueNo}</strong> · Đơn mang đi</p>}
+              {!waiter && order.status === "PAID" && <CopyReference value={order.orderId} />}
               <button disabled={disabled} onClick={refresh}>Cập nhật đơn</button>
               {cashier && order.orderType === "TAKEAWAY" &&
                 <TakeawayContact key={"contact-" + order.version} order={order} disabled={orderDisabled} lock={setBusy} refresh={refresh} />}
@@ -224,7 +226,7 @@ function Lines({ order, disabled, submit, waiter }: TicketProps & { waiter: bool
   return <>
     {!order.items.length && <p>Đơn chưa có món.</p>}
     {order.items.map(item => <article key={item.orderItemId}>
-      <strong>{item.quantity} × {item.quote.productName ?? item.quote.variantId} {item.quote.variantName}</strong>
+      <strong>{item.quantity} × {item.quote.productName ?? item.quote.variantName ?? "Món chưa có tên"} {item.quote.productName && item.quote.variantName}</strong>
       <p>{formatVnd(item.quote.unitPriceSnapshot)} · {status(item)}</p>
       {item.quote.options.map(o => <p key={o.optionItemId}>{o.optionName ?? o.optionItemId} · {formatVnd(o.priceDeltaSnapshot)}</p>)}
       {item.note && <p>{item.note}</p>}

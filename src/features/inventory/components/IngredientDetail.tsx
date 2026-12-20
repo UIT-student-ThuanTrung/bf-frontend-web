@@ -22,7 +22,7 @@ export function IngredientDetail({ id, close, done, opening }: { id: string; clo
           </div>
           <button type="button" disabled={context.busy || query.isFetching} onClick={() => void query.refetch().then(result => { if (result.isSuccess) setRevision(value => value + 1); })}>{query.isFetching ? "Đang tải lại…" : "Tải lại phiên bản (nhập lại thay đổi)"}</button>
         </div>
-        <dl className="inventory-details"><div><dt>Mã</dt><dd>{query.data.ingredient.ingredientCode}</dd></div><div><dt>Đơn vị gốc</dt><dd>{query.data.ingredient.baseUnit}</dd></div><div><dt>Loại</dt><dd>{query.data.ingredient.kind}</dd></div><div><dt>Nhóm</dt><dd>{query.data.ingredient.groupName ?? "—"}</dd></div><div><dt>Nhà cung cấp mặc định</dt><dd>{query.data.ingredient.defaultSupplierId ?? "—"}</dd></div><div><dt>Giá vốn bình quân</dt><dd className="inventory-number">{formatCost(query.data.ingredient.avgCost)}</dd></div></dl>
+        <dl className="inventory-details"><div><dt>Mã</dt><dd>{query.data.ingredient.ingredientCode}</dd></div><div><dt>Đơn vị gốc</dt><dd>{query.data.ingredient.baseUnit}</dd></div><div><dt>Loại</dt><dd>{query.data.ingredient.kind}</dd></div><div><dt>Nhóm</dt><dd>{query.data.ingredient.groupName ?? "—"}</dd></div><div><dt>Nhà cung cấp mặc định</dt><dd>{query.data.ingredient.defaultSupplierId ? "Đã chọn nhà cung cấp mặc định" : "Chưa chọn"}</dd></div><div><dt>Giá vốn bình quân</dt><dd className="inventory-number">{formatCost(query.data.ingredient.avgCost)}</dd></div></dl>
         <p className="inventory-meta" style={{ marginTop: 10 }}>Mã, đơn vị gốc, đơn vị quy đổi, nhóm và nhà cung cấp chỉ đọc sau khi tạo.</p>
       </div>
       <div className="inventory-detail-section">

@@ -42,7 +42,7 @@ export function SupportPanel({ view, close }: { view: SupportView; close: (messa
   }, [opened, view, close]);
   return <section className="cp4-panel" aria-label="Thông tin hỗ trợ">
     <h2>Hỗ trợ chỉ đọc · {view.ticket}</h2>
-    <p>Gian hàng {view.tenantId} · Hết hạn {formatDateTime(view.expiresAt)}</p>
+    <p>Phiên hỗ trợ hết hạn lúc {formatDateTime(view.expiresAt)}</p>
     {!opened ? <button onClick={() => setOpened(true)}>Mở thông tin hỗ trợ</button>
       : !detail ? <p role="status">Đang xác minh quyền hỗ trợ…</p>
       : <dl className="cp4-grid">

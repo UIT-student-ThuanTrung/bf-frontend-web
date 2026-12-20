@@ -145,7 +145,7 @@ export function RegisterPage() {
           từ POS, Bếp KDS đến Kho &amp; VietQR
         </h1>
         <ul className="space-y-2 text-sm text-blue-50">
-          <li>• Thiết lập tài khoản &amp; quán trong 2 bước (US-01)</li>
+          <li>• Thiết lập tài khoản &amp; quán trong 2 bước</li>
           <li>• Hỗ trợ chủ sở hữu nhiều quán &amp; đa chi nhánh</li>
           <li>• Đồng bộ Realtime: Bàn ăn, KDS Bếp/Bar, Máy in &amp; VietQR</li>
         </ul>

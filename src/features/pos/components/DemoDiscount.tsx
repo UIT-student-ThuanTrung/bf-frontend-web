@@ -126,7 +126,7 @@ export function DemoDiscount({ order, disabled, lock, refresh }: {
         <label>Phạm vi <select value={target} onChange={event => choose(event.target.value)}>
           <option value="">Cả đơn</option>
           {order.items.filter(line => line.status !== "CANCELLED").map(line => (
-            <option key={line.orderItemId} value={line.orderItemId}>{line.quote.productName ?? line.quote.variantId} {line.quote.variantName}</option>
+            <option key={line.orderItemId} value={line.orderItemId}>{line.quote.productName ?? line.quote.variantName ?? "Món chưa có tên"} {line.quote.productName && line.quote.variantName}</option>
           ))}
         </select></label>
         <label>Kiểu giảm <select value={kind} onChange={event => setKind(event.target.value === "AMOUNT" ? "AMOUNT" : "PERCENT")}>

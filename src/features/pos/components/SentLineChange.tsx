@@ -130,7 +130,7 @@ export function SentLineChange({ order, disabled, lock, done }: {
       setQuantity(row?.quantity ?? 1); setNote(row?.note ?? "");
     }}><option value="">Chọn món</option>
       {options.map((i, n) => <option key={i.orderItemId} value={i.orderItemId}>
-        {n+1}. {i.quantity} × {i.quote.productName ?? i.quote.variantName ?? i.quote.variantId}
+        {n+1}. {i.quantity} × {i.quote.productName ?? i.quote.variantName ?? "Món chưa có tên"}
       </option>)}
     </select></label>
     {item && !previous && read.isError && <button type="button" onClick={() => void read.refetch()}>Đọc lại trạng thái bếp</button>}

@@ -18,14 +18,14 @@ function visit(role: "MANAGER" | "CASHIER" | "OWNER") {
   inventoryView(<PosRefundPage />);
 }
 function findOrder() {
-  fireEvent.change(screen.getByLabelText("Mã đơn"), { target: { value: receiptId } });
+  fireEvent.change(screen.getByLabelText("Mã tra cứu đơn"), { target: { value: receiptId } });
   fireEvent.click(screen.getByRole("button", { name: "Tìm đơn" }));
 }
 
 it("keeps the refund route unavailable to cashiers even when opened directly", () => {
   visit("CASHIER");
   expect(screen.getByRole("alert").textContent).toContain("Cần quyền");
-  expect(screen.queryByLabelText("Mã đơn")).toBeNull();
+  expect(screen.queryByLabelText("Mã tra cứu đơn")).toBeNull();
 });
 
 it("does not display another branch's order even if returned by the API", async () => {

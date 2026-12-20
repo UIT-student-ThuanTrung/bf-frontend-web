@@ -194,7 +194,7 @@ export function KitchenStationsPage() {
                     {st.kdsDeviceId && (
                       <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 sm:col-span-2">
                         <dt className="text-xs text-slate-600">Thiết bị KDS</dt>
-                        <dd className="mt-1 break-all font-mono text-xs text-slate-800">{st.kdsDeviceId}</dd>
+                        <dd className="mt-1 text-sm text-slate-800">Đã ghép thiết bị cố định</dd>
                       </div>
                     )}
                   </dl>

@@ -183,23 +183,6 @@ export function AccountProfilePage() {
           )}
         </div>
 
-        {/* Collapsible technical IDs for developers/admins */}
-        <details className="text-xs text-slate-500 pt-2 border-t border-slate-100">
-          <summary className="cursor-pointer font-medium text-slate-600 hover:text-slate-900">
-            Thông tin kỹ thuật (ID hệ thống)
-          </summary>
-          <div className="mt-2 grid grid-cols-1 md:grid-cols-3 gap-2 font-mono text-[11px] bg-slate-50 p-3 rounded-lg border border-slate-200">
-            <div className="break-all">
-              <span className="text-slate-400">User ID:</span> {claims.subject}
-            </div>
-            <div className="break-all">
-              <span className="text-slate-400">Tenant ID:</span> {claims.tenantId}
-            </div>
-            <div className="break-all">
-              <span className="text-slate-400">Branch ID:</span> {claims.branchId ?? "—"}
-            </div>
-          </div>
-        </details>
       </div>
 
       {claims.role === "OWNER" && env.VITE_OWNER_MFA_ENABLED === "true" && <OwnerMfaProfile />}

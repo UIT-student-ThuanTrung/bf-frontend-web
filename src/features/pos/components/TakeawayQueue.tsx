@@ -31,7 +31,6 @@ export function TakeawayQueue({ back }: { back: () => void }) {
       {list.data.map(row => <button key={row.orderId} disabled={list.isFetching} onClick={() => select(row)}
         className="min-h-12 rounded-lg border bg-white p-4 text-left">
         <strong className="text-xl">#{row.queueNo}</strong>
-        <span className="block break-all">{row.orderId}</span>
         {cashier && <Pickup row={row} />}
       </button>)}
     </>}

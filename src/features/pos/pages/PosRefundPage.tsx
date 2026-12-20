@@ -68,7 +68,7 @@ function RefundWorkspace({ initialOrderId, listPage }: { initialOrderId?: string
     event.preventDefault();
     if (lock.current) return;
     const result = refundOrderId.safeParse(code.trim().toLowerCase());
-    if (!result.success) { warn("Nhập mã đơn đầy đủ đã hiển thị trên POS."); return; }
+    if (!result.success) { warn("Dán mã tra cứu của đơn đã thanh toán."); return; }
     setPin(""); choose([]); warn(""); setReceipt(""); setReason(""); setReference("");
     if (selected === result.data) void query.refetch();
     else select(result.data);
@@ -113,15 +113,15 @@ function RefundWorkspace({ initialOrderId, listPage }: { initialOrderId?: string
     </Link>
     <h2 className="mb-4 text-xl font-semibold">{initialOrderId ? "Chi tiết đơn hàng" : "Hoàn tiền POS"}</h2>
     {!initialOrderId && <form className="grid gap-2" onSubmit={find}>
-      <Input id="pos-refund-order" label="Mã đơn" value={code} onChange={e => setCode(e.target.value)} required
+      <Input id="pos-refund-order" label="Mã tra cứu đơn" value={code} onChange={e => setCode(e.target.value)} required
         maxLength={36} spellCheck={false} className={touch} disabled={busy} />
       <Button type="submit" className={touch} disabled={busy || query.isFetching}>Tìm đơn</Button>
     </form>}
     {query.isFetching && <p role="status">Đang tải đơn…</p>}
-    {!selected && <p className="mt-4">Nhập mã của đơn đã thanh toán để kiểm tra.</p>}
+    {!selected && <p className="mt-4">Dùng nút Sao chép mã tra cứu trên đơn đã thanh toán rồi dán vào đây.</p>}
     {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
     {order && !query.isError && <section className="mt-4 grid gap-2 rounded-md border p-4">
-      <h3 className="select-text break-all font-semibold">Đơn {order.orderId}</h3>
+      <h3 className="font-semibold">Chi tiết thanh toán</h3>
       <p>{date.format(new Date(order.createdAt))} · {orderStatusLabels[order.status]}</p>
       <p className="select-text">Đã thu {formatVnd(order.paidTotal)}</p>
       {payments.length > 0 && <ul aria-label="Thanh toán gốc">

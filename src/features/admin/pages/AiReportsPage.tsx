@@ -43,7 +43,7 @@ const RECOMMENDATIONS = [
     level: "Cảnh báo kho",
     badgeClass: "bg-amber-50 text-amber-700 border-amber-200",
     title: "Đề xuất đặt thêm Bánh phở tươi & Sữa đặc trước cao điểm",
-    detail: "Tốc độ tiêu thụ 3 ngày gần nhất tăng 18%. Nên tạo phiếu nhập hoặc kiểm kê nhanh đầu ca sáng để tránh tồn âm QĐ-04.",
+    detail: "Tốc độ tiêu thụ 3 ngày gần nhất tăng 18%. Nên tạo phiếu nhập hoặc kiểm kê nhanh đầu ca sáng để tránh tồn âm.",
     actionLabel: "Xem Tồn kho",
     actionTo: "/admin/stock",
   },
@@ -106,7 +106,7 @@ export function AiReportsPage() {
       </header>
 
       <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-3 text-sm text-blue-900">
-        <strong>Lưu ý:</strong> Màn hình đang hiển thị số liệu mô phỏng theo thiết kế Figma <code className="rounded bg-white px-1.5 py-0.5 text-xs font-semibold">WEB-08</code>; sẽ tự động đồng bộ dữ liệu thật khi kết nối dịch vụ AI Analytics ở backend.
+        <strong>Lưu ý:</strong> Màn hình đang hiển thị số liệu mô phỏng.
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -31,8 +31,7 @@ export function ShiftReport({ data: s, status }: { data: Statement; status: stri
     <summary>Biên bản · {s.label} · {time(s.countedAt)} · {statusName(status)}</summary>
     <div ref={ref} className="shift-report">
       <h3>{s.label} · {statusName(status)}</h3>
-      <p>Ca {s.shiftId} · {time(s.openedAt)} – {time(s.countedAt)}</p>
-      <p>Người mở {s.openedBy} · Người chốt {s.closedBy}</p>
+      <p>Mở ca {time(s.openedAt)} · Chốt ca {time(s.countedAt)}</p>
       <p>Tổng đơn {s.orders} · Đơn hủy {s.cancelled}</p>
       <p>{s.dineInOrders != null && s.takeawayOrders != null
         ? `Tại bàn ${s.dineInOrders} · Mang đi ${s.takeawayOrders}`
@@ -108,7 +107,7 @@ export function BranchShifts({ disabled }: { disabled: boolean }) {
           <strong>{row.label} · {statusName(row.status)}</strong>
           <span className={row.status === "OPEN" ? "shift-pill is-open" : row.status === "VARIANCE_REVIEW" ? "shift-pill is-warning" : "shift-pill is-locked"}>{statusName(row.status)}</span>
         </div>
-        <p style={{ margin: 0, color: "#64748b", fontSize: 13 }}>{time(row.openedAt)} · Ca {row.shiftId} · Người mở {row.openedBy}</p>
+        <p style={{ margin: 0, color: "#64748b", fontSize: 13 }}>Mở ca lúc {time(row.openedAt)}</p>
         {row.statement && <ShiftReport data={row.statement} status={row.status} />}
         {row.approvedBy && <p style={{ margin: 0, fontSize: 13 }}>Đã duyệt bởi {row.approvedBy} · {row.approvalReason}</p>}
         {((row.status === "OPEN" && row.openedBy !== actor) ||
@@ -120,7 +119,7 @@ export function BranchShifts({ disabled }: { disabled: boolean }) {
       </article>)}
     </>}
     {selected && <Dialog title={(approve ? "Duyệt chênh lệch · " : "Chốt thay · ") + selected.label} busy={busy} onClose={() => select(undefined)}>
-      <p>Ca {selected.shiftId}</p>
+      <p>{selected.label} · Mở lúc {time(selected.openedAt)}</p>
       {approve && selected.statement && <p>Chênh lệch {dong(selected.statement.variance)} · {selected.statement.note}</p>}
       <form onSubmit={submit}>
         <fieldset disabled={busy}>

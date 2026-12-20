@@ -39,7 +39,7 @@ export function StationFormModal({
     printer.active && (printer.role === "KITCHEN" || printer.role === "BAR"),
   );
   const selectedPrinter = printers.find((printer) => printer.id === printerChoice);
-  const [kdsDeviceId, setKdsDeviceId] = useState(initial?.kdsDeviceId ?? "");
+  const [kdsDeviceId, setKdsDeviceId] = useState("");
   const [sortOrder, setSortOrder] = useState(String(initial?.sortOrder ?? defaultSortOrder));
   const [isDefault, setIsDefault] = useState(Boolean(initial?.isDefault));
   const [isActive, setIsActive] = useState(initial?.isActive !== false);
@@ -55,7 +55,7 @@ export function StationFormModal({
 
     const trimmedDevice = kdsDeviceId.trim();
     if (trimmedDevice && !UUID_REGEX.test(trimmedDevice)) {
-      setFormError("Mã thiết bị KDS (kdsDeviceId) phải đúng định dạng UUID hoặc để trống.");
+      setFormError("Mã ghép thiết bị không hợp lệ.");
       return;
     }
 
@@ -96,7 +96,7 @@ export function StationFormModal({
         className="w-full max-w-md bg-white rounded-2xl p-6 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto"
       >
         <h3 className="text-base font-semibold text-slate-900">
-          {mode === "edit" ? `Chỉnh sửa trạm — ${initial?.areaName ?? ""}` : "Thêm trạm chế biến mới (US-39)"}
+          {mode === "edit" ? `Chỉnh sửa trạm — ${initial?.areaName ?? ""}` : "Thêm trạm chế biến"}
         </h3>
 
         {formError && (
@@ -152,13 +152,17 @@ export function StationFormModal({
           />
         </div>
 
-        <Input
-          id="st-device"
-          label="Mã thiết bị KDS (UUID — tùy chọn)"
-          placeholder="Để trống nếu chưa gán thiết bị cố định"
-          value={kdsDeviceId}
-          onChange={(e) => setKdsDeviceId(e.target.value)}
-        />
+        <details>
+          <summary className="cursor-pointer text-sm font-medium">Ghép thiết bị KDS cố định</summary>
+          <p className="my-2 text-xs text-slate-600">{initial?.kdsDeviceId ? "Trạm đã ghép thiết bị. Dán mã mới để đổi thiết bị." : "Có thể bỏ qua nếu trạm dùng trình duyệt thông thường."}</p>
+          <Input
+            id="st-device"
+            label="Mã ghép thiết bị (tùy chọn)"
+            placeholder="Dán mã ghép"
+            value={kdsDeviceId}
+            onChange={(e) => setKdsDeviceId(e.target.value)}
+          />
+        </details>
 
         <div className="space-y-2 pt-1">
           <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">

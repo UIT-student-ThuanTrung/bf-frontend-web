@@ -36,7 +36,7 @@ export function VietQrReconciliationPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Đối soát Giao dịch VietQR Cần Kiểm duyệt (US-09)</h1>
+          <h1 className="text-2xl font-bold text-slate-900">Đối soát Giao dịch VietQR Cần Kiểm duyệt</h1>
           <p className="text-sm text-slate-600">
             Phân loại tự động các callback ngân hàng bất thường (thiếu/thừa tiền, quá hạn 10 phút, ca đã đóng)
           </p>

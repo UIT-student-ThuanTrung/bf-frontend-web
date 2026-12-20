@@ -6,7 +6,9 @@ import { getSessionEpoch } from "@/shared/auth/session";
 import { useAction } from "@/shared/lib/use-action";
 import { formatDateTime, vietnamLocalTimeToIso } from "@/shared/lib/date-time";
 import { ReadError } from "@/shared/ui/ReadFeedback";
-import { actions, posActions, authActions, priceActions, actionLabels, activity, display, downloadActivity, unavailable, type Filters } from "./activity";
+import { actions, posActions, authActions, priceActions, actionLabels, activity, display, downloadActivity, type Filters } from "./activity";
+import { CopyReference } from "@/shared/ui/CopyReference";
+import { useActivityStaff } from "./use-activity-staff";
 
 import { CancellationHistory } from "./CancellationHistory";
 
@@ -46,6 +48,7 @@ function Sources() {
 }
 
 function History({ prices, auth, pos }: { prices: boolean; auth: boolean; pos: boolean }) {
+  const staff = useActivityStaff();
   const [filters, filter] = useState<Filters>({ prices, auth, pos });
   const [page, turn] = useState(0);
   const action = useAction();
@@ -89,7 +92,9 @@ function History({ prices, auth, pos }: { prices: boolean; auth: boolean; pos: b
       turn(0);
     }}>
       <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 items-end border-0 p-0">
-        <label>Mã nhân viên<input name="actor" placeholder="UUID nhân viên" pattern="[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}" /></label>
+        <label>Nhân viên<select name="actor"><option value="">Tất cả</option>
+          {[...staff.names].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </select>{staff.isError && <small>Chưa tải được danh sách nhân viên.</small>}</label>
         <label>Thao tác<select name="action"><option value="">Tất cả</option>
           {Object.entries(prices ? priceActions : auth ? authActions : pos ? posActions : actions).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
         </select></label>
@@ -106,14 +111,14 @@ function History({ prices, auth, pos }: { prices: boolean; auth: boolean; pos: b
         <div className="space-y-2.5">
           {data.entries.map(row => <details className="break-all rounded-xl border border-slate-200 bg-white p-4 shadow-sm" key={row.eventKey}>
             <summary className="cursor-pointer text-sm font-medium text-slate-800">
-              {formatDateTime(row.occurredAt, true)} · {actionLabels[row.action]} · Nhân viên {row.actorId}
+              {formatDateTime(row.occurredAt, true)} · {actionLabels[row.action]} · {staff.names.get(row.actorId) ?? "Chưa xác định nhân viên"}
             </summary>
             <div className="mt-3 grid gap-2 border-t border-slate-100 pt-3 text-sm text-slate-700 sm:grid-cols-2">
-              <p>Đối tượng {row.resourceId}</p>
-              {row.detailId && <p>Dòng {row.detailId}</p>}
-              {row.requesterId && <p>Người yêu cầu · {row.requesterId}</p>}
+              <CopyReference value={row.resourceId} label="Sao chép mã đối tượng" />
+              {row.detailId && <CopyReference value={row.detailId} label="Sao chép mã dòng" />}
+              {row.requesterId && <p>Người yêu cầu · {staff.names.get(row.requesterId) ?? "Chưa xác định"}</p>}
               {row.amount != null && <p>Số tiền hoàn · {row.amount.toLocaleString("vi-VN")} đ</p>}
-              <p>Thiết bị · {row.deviceId ?? unavailable}</p>
+              {row.deviceId ? <CopyReference value={row.deviceId} label="Sao chép mã thiết bị" /> : <p>Thiết bị · Chưa có dữ liệu</p>}
               <p className="sm:col-span-2 rounded-lg bg-slate-50 p-2.5">Trước · {display(row.beforeValue)}</p>
               <p className="sm:col-span-2 rounded-lg bg-emerald-50/60 p-2.5">Sau · {display(row.afterValue)}</p>
             </div>

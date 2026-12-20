@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 
 export interface PosPinLockModalProps {
@@ -48,7 +47,6 @@ export function PosPinLockModal({ open, branchLabel, onUnlock, onLogout }: PosPi
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="w-full max-w-[390px] bg-white border-2 border-[var(--color-border-strong,#cbd5e1)] rounded-[var(--radius-xl,16px)] px-6 pt-10 pb-8 flex flex-col items-center gap-5 shadow-2xl">
-        <Badge status="info">US-21 • Chuyển nhân viên nhanh</Badge>
         <div className="text-center space-y-1">
           <h2 className="text-xl font-semibold text-slate-900">Nhập mã PIN nhân viên</h2>
           <p className="text-sm text-slate-500">{branchLabel}</p>

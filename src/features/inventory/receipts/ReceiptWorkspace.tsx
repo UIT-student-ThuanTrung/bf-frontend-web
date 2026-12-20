@@ -68,7 +68,7 @@ function ReceiptList({ open, copy }: { open: (id: string) => void; copy: (id: st
             const shortId = row.receiptId.slice(0, 8);
             const openLabel = row.status === "DRAFT" ? "Tiếp tục nháp" : "Mở phiếu";
             return <tr key={row.receiptId}>
-              <td data-label="Phiếu"><strong>Phiếu {shortId}</strong><details><summary>Xem mã đầy đủ</summary><code>{row.receiptId}</code></details></td>
+              <td data-label="Phiếu"><strong>Phiếu {shortId}</strong></td>
               <td data-label="Trạng thái"><FinancialStatus receipt={row} /></td>
               <td data-label="Tạo lúc">{context.branch && branchDate(row.createdAt, context.branch.timezone)}</td>
               <td data-label="Tổng tiền" className="inventory-number">{row.status === "DRAFT" ? "Chưa chốt" : formatVnd(row.totalAmount)}</td>

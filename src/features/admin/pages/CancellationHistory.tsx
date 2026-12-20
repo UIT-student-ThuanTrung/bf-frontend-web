@@ -6,9 +6,12 @@ import { formatDateTime, vietnamLocalTimeToIso } from "@/shared/lib/date-time";
 import { ReadError } from "@/shared/ui/ReadFeedback";
 import { reasonLabels } from "@/shared/lib/cancellation-reasons";
 import { unavailable } from "./activity";
+import { CopyReference } from "@/shared/ui/CopyReference";
+import { useActivityStaff } from "./use-activity-staff";
 import { cancellations, delivery, downloadCancellations, reasonText, type ReportFilters } from "./cancellations";
 
 export function CancellationHistory() {
+  const staff = useActivityStaff();
   const [filters, filter] = useState<ReportFilters>({});
   const [page, turn] = useState(0);
   const action = useAction();
@@ -40,7 +43,9 @@ export function CancellationHistory() {
       turn(0);
     }}>
       <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">
-        <label>Mã nhân viên<input name="actor" placeholder="UUID nhân viên" pattern="[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}" /></label>
+        <label>Nhân viên<select name="actor"><option value="">Tất cả</option>
+          {[...staff.names].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </select>{staff.isError && <small>Chưa tải được danh sách nhân viên.</small>}</label>
         <label>Lý do<select name="reason"><option value="">Tất cả</option>
           {Array.from(reasonLabels).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
         </select></label>
@@ -60,10 +65,10 @@ export function CancellationHistory() {
         {!data.entries.length && <p>Không có bản ghi phù hợp.</p>}
         {data.entries.map(row => <details className="break-all rounded-lg border p-3" key={row.eventId}>
           <summary className="cursor-pointer">
-            {formatDateTime(row.occurredAt, true)} · {reasonText(row.reason)} · Nhân viên {row.actorId}
+            {formatDateTime(row.occurredAt, true)} · {reasonText(row.reason)} · {staff.names.get(row.actorId) ?? "Chưa xác định nhân viên"}
           </summary>
-          <p>Đơn {row.orderId}</p>
-          <p>Dòng {row.itemId ?? unavailable}</p>
+          <CopyReference value={row.orderId} label="Sao chép mã tra cứu đơn" />
+          {row.itemId && <CopyReference value={row.itemId} label="Sao chép mã dòng món" />}
           <p>{delivery(row.kitchenAcknowledged)}</p>
           <p>Trước · {unavailable}</p>
           <p>Sau · Đã ghi nhận hủy</p>
