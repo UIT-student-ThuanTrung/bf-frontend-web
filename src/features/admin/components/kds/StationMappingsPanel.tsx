@@ -13,6 +13,7 @@ import { ApiError } from "@/shared/api/client";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { RequiredMark } from "@/shared/ui/RequiredMark";
+import { ReadError } from "@/shared/ui/ReadFeedback";
 
 export interface StationMappingsPanelProps {
   station: PrepAreaResponse;
@@ -125,6 +126,8 @@ export function StationMappingsPanel({ station, branchId, onError, onNotice }: S
 
         {mappingsQuery.isLoading ? (
           <p className="text-xs text-slate-500 py-4 text-center">Đang tải danh sách ánh xạ...</p>
+        ) : mappingsQuery.isError ? (
+          <ReadError error={mappingsQuery.error} busy={mappingsQuery.isFetching} retry={() => void mappingsQuery.refetch()} />
         ) : mappings.length === 0 ? (
           <div className="border border-dashed border-slate-200 rounded-xl p-5 text-center text-xs text-slate-500">
             Chưa có nhóm món hoặc món ăn nào được gán riêng vào trạm này.
@@ -226,6 +229,12 @@ export function StationMappingsPanel({ station, branchId, onError, onNotice }: S
         <div role="group" aria-labelledby="station-mapping-choices" className="max-h-48 overflow-y-auto rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
           {categoriesQuery.isLoading || productsQuery.isLoading ? (
             <p className="text-xs text-slate-500 py-4 text-center">Đang tải danh mục thực đơn...</p>
+          ) : (targetType === "CATEGORY" ? categoriesQuery.isError : productsQuery.isError) ? (
+            <div className="p-3 text-sm">
+              {targetType === "CATEGORY"
+                ? <ReadError error={categoriesQuery.error} busy={categoriesQuery.isFetching} retry={() => void categoriesQuery.refetch()} />
+                : <ReadError error={productsQuery.error} busy={productsQuery.isFetching} retry={() => void productsQuery.refetch()} />}
+            </div>
           ) : candidateOptions.length === 0 ? (
             <p className="text-xs text-slate-500 py-4 text-center">
               Không còn {targetType === "CATEGORY" ? "nhóm món" : "món lẻ"} nào chưa được gán.
@@ -256,7 +265,7 @@ export function StationMappingsPanel({ station, branchId, onError, onNotice }: S
 
         <div className="flex items-center justify-between pt-1">
           <span className="text-xs text-slate-500">Đã chọn: {selectedIds.length} mục</span>
-          <Button size="sm" disabled={selectedIds.length === 0 || assignMut.isPending} onClick={() => assignMut.mutate()}>
+          <Button size="sm" disabled={selectedIds.length === 0 || assignMut.isPending || mappingsQuery.isError || (targetType === "CATEGORY" ? categoriesQuery.isError : productsQuery.isError)} onClick={() => assignMut.mutate()}>
             <Plus className="w-3.5 h-3.5" /> {assignMut.isPending ? "Đang gán..." : "Gán vào trạm"}
           </Button>
         </div>

@@ -19,6 +19,7 @@ import { ApiError } from "@/shared/api/client";
 import { useActiveBranch } from "@/shared/auth/branch-context";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
+import { ReadError } from "@/shared/ui/ReadFeedback";
 
 /**
  * Figma WEB-06 — Cấu hình Khu vực Chế biến, Định tuyến Món & Phân công Nhân viên KDS (US-39 / QĐ-11).
@@ -39,6 +40,7 @@ export function KitchenStationsPage() {
   const prepAreasQuery = useQuery({
     queryKey: ["kitchen", "prep-areas", branch?.branchId],
     queryFn: () => listPrepAreas(branch?.branchId),
+    retry: false,
   });
 
   const stations = prepAreasQuery.data ?? [];
@@ -97,10 +99,10 @@ export function KitchenStationsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">
-            Cấu hình Khu vực Chế biến &amp; Định tuyến Món Bếp/Bar (US-39)
+            Trạm chế biến &amp; Định tuyến món
           </h1>
           <p className="text-sm text-slate-600">
-            Tách phiếu đa khu vực, chỉnh sửa trạm/máy in, ánh xạ nhóm món và phân công nhân viên theo từng trạm bếp/bar
+            Chọn trạm để xem món được gán, máy in và trạng thái món.
           </p>
         </div>
 
@@ -137,7 +139,12 @@ export function KitchenStationsPage() {
       )}
 
       {prepAreasQuery.isLoading ? (
-        <p className="text-sm text-slate-500 py-8 text-center">Đang tải danh sách trạm chế biến...</p>
+        <p role="status" className="text-sm text-slate-500 py-8 text-center">Đang tải danh sách trạm chế biến...</p>
+      ) : prepAreasQuery.isError ? (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
+          <h2 className="mb-2 font-semibold">Không tải được danh sách trạm</h2>
+          <ReadError error={prepAreasQuery.error} busy={prepAreasQuery.isFetching} retry={() => void prepAreasQuery.refetch()} />
+        </div>
       ) : stations.length === 0 ? (
         <div className="bg-white border border-dashed border-slate-200 rounded-2xl p-12 text-center space-y-1">
           <p className="text-sm font-medium text-slate-700">Chưa có khu vực chế biến nào.</p>
@@ -146,13 +153,13 @@ export function KitchenStationsPage() {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left: Station cards */}
-          <section aria-label="Danh sách trạm chế biến" className="min-w-0 lg:col-span-5 space-y-3">
+          <section aria-label="Danh sách trạm chế biến" className="flex min-w-0 snap-x gap-3 overflow-x-auto p-1 lg:col-span-5 lg:block lg:space-y-3 lg:overflow-visible lg:p-0">
             {stations.map((st) => {
               const isSelected = selectedStation?.id === st.id;
               return (
                 <article
                   key={st.id}
-                  className={`relative overflow-hidden rounded-[var(--radius-xl,16px)] border shadow-sm transition-colors ${
+                  className={`relative w-[min(82vw,22rem)] shrink-0 snap-start overflow-hidden rounded-[var(--radius-xl,16px)] border shadow-sm transition-colors lg:w-full ${
                     isSelected
                       ? "border-[var(--color-bg-primary,#0070f4)] bg-blue-50/50 ring-1 ring-blue-100"
                       : "border-[var(--color-border-default,#e2e8f0)] bg-white hover:border-slate-300"
@@ -160,7 +167,7 @@ export function KitchenStationsPage() {
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-200 px-4 py-3">
                     <h2 className="min-w-0">
-                      <button type="button" aria-pressed={isSelected} onClick={() => setSelectedStationId(st.id)}
+                      <button type="button" aria-pressed={isSelected} aria-controls="station-detail" onClick={() => setSelectedStationId(st.id)}
                         className="rounded text-left text-base font-semibold text-slate-900 hover:text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 after:absolute after:inset-0 after:cursor-pointer after:content-['']">
                         <span className="block break-words">{st.areaName}</span>
                         <span className="block text-xs font-normal font-mono text-slate-600">{st.areaCode}</span>
@@ -181,7 +188,7 @@ export function KitchenStationsPage() {
                     </div>
                     <div className="min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2">
                       <dt className="flex items-center gap-1.5 text-xs text-slate-600"><Printer className="h-3.5 w-3.5" aria-hidden="true" /> Máy in trạm</dt>
-                      <dd className="mt-1 break-words font-medium text-slate-900">{st.printerName || "Chưa gán"}</dd>
+                      <dd className="mt-1 break-words font-medium text-slate-900">{st.printerName || <Badge status="warning">Chưa gán máy in</Badge>}</dd>
                       {st.printerIp && <dd className="break-all text-xs text-slate-600">{st.printerIp}:{st.printerPort ?? 9100}</dd>}
                     </div>
                     {st.kdsDeviceId && (
@@ -215,7 +222,7 @@ export function KitchenStationsPage() {
           </section>
 
           {/* Right: Selected Station Detail Workspace */}
-          <section aria-label="Chi tiết trạm" className="min-w-0 lg:col-span-7 bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-4 sm:p-5 space-y-4">
+          <section id="station-detail" aria-label="Chi tiết trạm" className="min-w-0 lg:col-span-7 bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-4 sm:p-5 space-y-4">
             {selectedStation ? (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
