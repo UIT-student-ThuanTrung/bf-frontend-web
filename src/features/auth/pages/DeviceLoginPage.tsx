@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
-import { Eye, EyeOff } from "lucide-react";
+import { ArrowRight, ChefHat, Eye, EyeOff, Store, Tablet, Warehouse } from "lucide-react";
 import { loginStaff } from "@/features/auth/api/auth-api";
 import { decodeJwtClaims } from "@/shared/auth/jwt";
 import { useAction } from "@/shared/lib/use-action";
@@ -9,6 +9,12 @@ import { getSessionNotice, isSessionActive, startStaffSession } from "@/shared/a
 import { useSession, useSessionBootstrapping } from "@/shared/auth/useSession";
 import { useLogout } from "@/shared/auth/useLogout";
 import { getDeviceConfig } from "@/shared/device/device-config";
+
+const WORKSPACES = [
+  { id: "pos", Icon: Tablet, detail: "Thu ngân và phục vụ" },
+  { id: "kds", Icon: ChefHat, detail: "Nhân viên bếp và bar" },
+  { id: "warehouse", Icon: Warehouse, detail: "Nhân viên thủ kho" },
+] as const;
 
 export function DeviceLoginPage() {
   const session = useSession();
@@ -71,88 +77,97 @@ export function DeviceLoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col justify-center py-12 px-4">
-      <div className="mx-auto w-full max-w-md bg-white border border-slate-200 rounded-xl p-8 shadow-sm">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Gian hàng</p>
-        <h1 className="text-xl font-bold text-slate-900">{device.tenantName}</h1>
-        <p className="mt-1 text-sm text-slate-600">{areaLabel ? `Đăng nhập vào ${areaLabel} bằng tên đăng nhập và mã PIN.` : "Đăng nhập ca làm việc bằng tài khoản và mã PIN của bạn."}</p>
-
-        <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
-          {getSessionNotice() && <p role="status" className="text-sm text-slate-600">{getSessionNotice()}</p>}
-          <div>
-            <label htmlFor="username" className="block text-sm font-medium text-slate-700">
-              Tên đăng nhập
-            </label>
-            <input
-              id="username"
-              name="username"
-              required
-              autoComplete="off"
-              autoCapitalize="none"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              className="mt-1 block w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
+    <main className="grid min-h-screen place-items-center bg-[var(--color-bg-canvas,#f5f7fa)] px-4 py-6 sm:py-12">
+      <div className="grid w-full max-w-4xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg md:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)]">
+        <aside className="bg-slate-950 p-4 text-white sm:p-6 lg:p-8">
+          <div className="flex items-center gap-3">
+            <Store aria-hidden="true" className="h-10 w-10 shrink-0 rounded-xl bg-blue-600 p-2.5" />
+            <div className="min-w-0"><strong className="block">{device.tenantName}</strong><span className="text-xs text-slate-300">BF F&amp;B</span></div>
           </div>
-
-          <div>
-            <label htmlFor="pin" className="block text-sm font-medium text-slate-700">
-              Mã PIN
-            </label>
-            <div className="relative mt-1">
-              <input
-                id="pin"
-                name="pin"
-                type={showPin ? "text" : "password"}
-                inputMode="numeric"
-                pattern="[0-9]{4,6}"
-                maxLength={6}
-                required
-                autoComplete="off"
-                value={pin}
-                onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
-                className="block w-full pl-3 pr-10 py-2 border border-slate-300 rounded-lg text-base tracking-widest focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-              <button
-                type="button"
-                tabIndex={-1}
-                onClick={() => setShowPin((prev) => !prev)}
-                aria-label={showPin ? "Ẩn mã PIN" : "Hiện mã PIN"}
-                className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-700"
-              >
-                {showPin ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
-          </div>
-
-          {action.message && (
-            <p role="alert" className="text-sm text-rose-600">
-              {action.message}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={action.busy}
-            className="w-full py-2.5 rounded-lg text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60"
-          >
-            {action.busy ? "Đang đăng nhập…" : "Đăng nhập ca"}
-          </button>
-        </form>
-
-        <div className="mt-6 border-t border-slate-200 pt-4 text-center">
-          <nav aria-label="Khu vực làm việc" className="mb-3 flex flex-wrap justify-center gap-3 text-xs font-semibold text-blue-700">
-            {(["pos", "kds", "warehouse"] as const).map((item) => (
-              <Link key={item} to={deviceLoginPath(item)} aria-current={item === area ? "page" : undefined} className="hover:underline aria-[current=page]:underline">
-                {deviceAreaLabel(item)}
+          <nav aria-label="Khu vực làm việc" className="mt-4 grid grid-cols-3 gap-1.5 md:mt-8 md:grid-cols-1 md:gap-2">
+            {WORKSPACES.map(({ id, Icon, detail }) => (
+              <Link key={id} to={deviceLoginPath(id)} aria-current={id === area ? "page" : undefined}
+                className={`flex min-w-0 items-center gap-2 rounded-xl border px-2 py-2.5 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-blue-300 md:gap-3 md:px-3 ${id === area ? "border-blue-400 bg-blue-600 text-white" : "border-slate-700 bg-white/5 hover:bg-white/15"}`}>
+                <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+                <span className="min-w-0 md:flex-1">{deviceAreaLabel(id)}<span className="hidden text-xs font-normal text-slate-100 md:block">{detail}</span></span>
+                <ArrowRight aria-hidden="true" className="hidden h-4 w-4 md:block" />
               </Link>
             ))}
           </nav>
-          <Link to={setupPath} className="text-xs font-medium text-slate-500 hover:text-slate-800">
-            Đổi gian hàng trên thiết bị này
-          </Link>
-        </div>
+        </aside>
+        <section className="p-5 sm:p-8 lg:p-10">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">{areaLabel ? `Đăng nhập ${areaLabel}` : "Đăng nhập nhân viên"}</h1>
+          <p className="mt-2 text-sm text-slate-600">{areaLabel ? `Đăng nhập vào ${areaLabel} bằng tên đăng nhập và mã PIN.` : "Đăng nhập ca làm việc bằng tài khoản và mã PIN của bạn."}</p>
+
+          <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
+            {getSessionNotice() && <p role="status" className="text-sm text-slate-600">{getSessionNotice()}</p>}
+            <div>
+              <label htmlFor="username" className="block text-sm font-medium text-slate-700">
+                Tên đăng nhập
+              </label>
+              <input
+                id="username"
+                name="username"
+                required
+                autoComplete="off"
+                autoCapitalize="none"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                className="mt-1 block min-h-12 w-full rounded-lg border border-slate-300 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="pin" className="block text-sm font-medium text-slate-700">
+                Mã PIN
+              </label>
+              <div className="relative mt-1">
+                <input
+                  id="pin"
+                  name="pin"
+                  type={showPin ? "text" : "password"}
+                  inputMode="numeric"
+                  pattern="[0-9]{4,6}"
+                  maxLength={6}
+                  required
+                  autoComplete="off"
+                  value={pin}
+                  onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+                  className="block min-h-12 w-full rounded-lg border border-slate-300 pl-3 pr-12 text-base tracking-widest focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPin((prev) => !prev)}
+                  aria-label={showPin ? "Ẩn mã PIN" : "Hiện mã PIN"}
+                  className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-lg text-slate-500 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500"
+                >
+                  {showPin ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+
+            {action.message && (
+              <p role="alert" className="text-sm text-rose-600">
+                {action.message}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={action.busy}
+              className="min-h-12 w-full rounded-lg bg-blue-700 px-3 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60"
+            >
+              {action.busy ? "Đang đăng nhập…" : "Đăng nhập ca"}
+            </button>
+          </form>
+
+          <div className="mt-6 border-t border-slate-200 pt-4 text-center">
+            <Link to={setupPath} className="text-xs font-medium text-slate-500 hover:text-slate-800">
+              Đổi gian hàng trên thiết bị này
+            </Link>
+          </div>
+        </section>
       </div>
-    </div>
+    </main>
   );
 }
