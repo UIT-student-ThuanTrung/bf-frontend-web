@@ -7,9 +7,11 @@ const GATEWAY_TARGET = process.env.VITE_GATEWAY_PROXY_TARGET ?? "https://localho
 export default defineConfig({
   plugins: [react()],
   resolve: {
-    alias: {
-      "@": fileURLToPath(new URL("./src", import.meta.url)),
-    },
+    alias: [
+      // The published browser bundle includes the shims needed by SockJS transports.
+      { find: /^sockjs-client$/, replacement: "sockjs-client/dist/sockjs.js" },
+      { find: "@", replacement: fileURLToPath(new URL("./src", import.meta.url)) },
+    ],
   },
   server: {
     // Giữ cổng 3000 như trước khi chuyển từ Next.js để tài liệu và bookmark không thay đổi.
