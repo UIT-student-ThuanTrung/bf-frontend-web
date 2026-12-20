@@ -19,7 +19,8 @@ function setup(mode = "cash") {
   startSession(token({ role: mode === "waiter" ? "WAITER" : mode.startsWith("manager") ? "MANAGER" : "CASHIER", branch_id: branchA, sub: otherId }));
   const pos = { deviceId: receiptId, label: "Quầy A", tenantId, branchId: branchA, deviceType: "POS", status: "ACTIVE" };
   const table = { id: ingredientId, tableName: "Bàn A", areaName: "Sảnh", tenantId, branchId: branchA,
-    capacity: 4, status: "OCCUPIED", currentOrderId: branchB, currentAmount: 15000 };
+    capacity: 4, status: mode === "noDrawer" ? "BILLING" : "OCCUPIED", currentOrderId: branchB,
+    currentOrderCode: "BAN-A-01", currentAmount: 15000 };
   const free = { ...table, id: receiptId, tableName: "Bàn B", currentOrderId: null, status: "AVAILABLE" };
   const busy = { ...table, id: otherId, tableName: "Bàn C", currentOrderId: receiptId };
   const rows = [{ orderItemId: otherId, quantity: 1, status: mode === "bank" || mode === "paidQueue" ? "DRAFT" : "QUEUED", quote: { productName: "Cà phê", variantId: receiptId, options: [], unitPriceSnapshot: 12500 } }];
@@ -54,7 +55,7 @@ function setup(mode = "cash") {
       });
     }
     if (path.endsWith("/overview")) return json({ tenantId, branchId: mode === "branch" ? branchB : branchA, areas: [{ id: otherId, areaName: "Sảnh", branchId: branchA, tenantId, tables: mode === "transfer" ? [table, free, busy] : [table] }] });
-    if (path.endsWith("/current")) return json({ tenantId, branchId: branchA, actorId: otherId, device: pos });
+    if (path.endsWith("/current")) return json({ tenantId, branchId: branchA, actorId: otherId, device: mode === "noDrawer" ? null : pos });
     if (path.endsWith("/pos-devices")) return json([pos, { ...pos, deviceId: branchB, status: mode === "managerActive" ? "ACTIVE" : "REVOKED" }]);
     if (path.endsWith("/order-counters")) return json([{ shiftId: receiptId, label: "Quầy A" }]);
     if (path.endsWith("/branch-shifts")) return json([{ shiftId: receiptId, label: "Quầy cũ", openedBy: otherId,
@@ -209,6 +210,21 @@ it("never fabricates a QR code or payment on an unavailable provider", async () 
   await screen.findByText(/Ngân hàng chưa phản hồi/);
   expect(screen.queryByRole("img")).toBeNull(); expect(writes).toHaveLength(0);
 });
+it("shows the current bill without a register and guides the cashier to shift setup", async () => {
+  setup("noDrawer");
+  fireEvent.click(await screen.findByRole("button", { name: "VietQR / Thanh toán" }));
+  expect(await screen.findByText(/1 × Cà phê/)).toBeVisible();
+  expect(screen.getByText(/Còn phải thu 12.500 đ/)).toBeVisible();
+  expect(screen.getByRole("link", { name: "Chọn quầy hoặc mở ca" })).toHaveAttribute("href", "/pos/shift");
+  expect(screen.queryByRole("region", { name: "Thanh toán đơn" })).toBeNull();
+});
+
+it("focuses the payment section from the table shortcut after register and shift are verified", async () => {
+  setup();
+  fireEvent.click(await screen.findByRole("button", { name: "VietQR / Thanh toán" }));
+  expect(await screen.findByRole("region", { name: "Thanh toán đơn" })).toHaveFocus();
+});
+
 it.each([["closed",/Cần ca đang mở/],["foreign",/Đơn không thuộc bàn/]] as const)("blocks checkout with %s shift", async (mode, error) => {
   setup(mode); await open(); await screen.findByText(error);
   expect(screen.queryByLabelText(/Khách đưa/)).toBeNull();

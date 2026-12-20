@@ -102,6 +102,16 @@ export async function readTicket(sale: Sale, signal: AbortSignal) {
   if (!signal.aborted && order.status === "PAID") codes.delete(order.orderId);
   return order;
 }
+
+export async function readTableOrder(tableId: string, orderId: string, signal: AbortSignal) {
+  const { tenantId, branchId } = scope();
+  const order = ticket.parse(await apiClient(path(orderId), { signal, cache: "no-store" }));
+  if (order.tenantId !== tenantId || order.branchId !== branchId || order.orderId !== orderId ||
+      order.tableId !== tableId || order.orderType === "TAKEAWAY" || !order.holdsTable) {
+    throw new ApiError("Đơn không còn thuộc bàn này. Hãy cập nhật sơ đồ bàn.", 409);
+  }
+  return order;
+}
 const breakdown = z.object({
   version: money, total: money, people: money.max(2147483647),
   paid: z.record(z.string(), money),
