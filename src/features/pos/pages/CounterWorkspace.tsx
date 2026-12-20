@@ -1,3 +1,4 @@
+import { shortCode } from "@/shared/auth/useStaffNames";
 import { useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { closing, counter, reports, settle, type Opening, type Count } from "@/features/pos/api/shift";
@@ -88,7 +89,7 @@ export function CounterWorkspace({ device, disabled }: { device: string; disable
         {row.status === "CLOSED" && (last && last.closedBy === getSessionSnapshot()?.claims.subject ?
           <button disabled={blocked} onClick={() => void submit({ shiftId: last.shiftId, counted: last.counted, note: last.note })}>Tiếp tục khóa ca</button> : <p>Chờ quản lý hoàn tất khóa ca.</p>)}
         {row.status === "OPEN" && row.shiftId && <>
-          <p>Đang mở · Ca {row.shiftId}</p>
+          <p>Đang mở · Ca {row.shiftId ? shortCode(row.shiftId) : "chưa xác định"}</p>
           {checking !== row.shiftId ? <button className="primary" disabled={blocked} onClick={() => { check(row.shiftId ?? ""); warn(""); notify(""); }}>Chốt ca / Bàn giao</button> : <>
             {preview.isError ? <ReadError error={preview.error} retry={() => void preview.refetch()} /> : !preview.data ? <p>Đang kiểm tra đơn treo…</p> : <>
               <p>{preview.data.blind ? "Chốt mù · Nhập số đếm trước khi xem đối soát." : preview.data.expectedCash != null && "Kỳ vọng " + dong(preview.data.expectedCash)}</p>

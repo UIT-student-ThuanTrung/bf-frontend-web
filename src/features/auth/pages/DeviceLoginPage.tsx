@@ -29,6 +29,8 @@ export function DeviceLoginPage() {
   const device = getDeviceConfig();
 
   const [username, setUsername] = useState("");
+  const [changePin, setChangePin] = useState(false);
+  const [newPin, setNewPin] = useState("");
   const [pin, setPin] = useState("");
   const [showPin, setShowPin] = useState(false);
 
@@ -58,7 +60,7 @@ export function DeviceLoginPage() {
     if (!device) return;
     void action.run(async signal => {
       try {
-        const data = await loginStaff(device.tenantId, { username: username.trim(), pin }, signal);
+        const data = await loginStaff(device.tenantId, { username: username.trim(), pin, ...(changePin ? { newPin } : {}) }, signal);
         const claims = decodeJwtClaims(data.accessToken);
         if (claims.tenantId !== device.tenantId || data.tenantId !== device.tenantId
             || claims.subject !== data.userId || claims.role !== data.roleCode || data.status !== "ACTIVE"
@@ -71,7 +73,7 @@ export function DeviceLoginPage() {
         });
         if (!area || canAccessArea(claims.role, area)) navigate(deviceLanding(area, claims.role), { replace: true });
       } finally {
-        setPin("");
+        setPin(""); setNewPin("");
       }
     });
   }
@@ -146,6 +148,14 @@ export function DeviceLoginPage() {
               </div>
             </div>
 
+            <label className="flex items-center gap-2"><input type="checkbox" checked={changePin}
+              onChange={e => { setChangePin(e.target.checked); setNewPin(""); }} /> Đổi PIN hoặc đăng nhập bằng PIN tạm</label>
+            {changePin && <label className="block">PIN mới (quản lý 6 số, nhân viên 4 số)
+              <input type="password" required inputMode="numeric" autoComplete="new-password"
+                maxLength={6} pattern="[0-9]{4}|[0-9]{6}" value={newPin} onChange={e => setNewPin(e.target.value)}
+                className="mt-1 block min-h-12 w-full rounded-lg border px-3" />
+              <span className="text-sm">Nhập PIN cũ hoặc PIN tạm ở ô trên. Sau khi đổi, các phiên cũ sẽ kết thúc.</span>
+            </label>}
             {action.message && (
               <p role="alert" className="text-sm text-rose-600">
                 {action.message}

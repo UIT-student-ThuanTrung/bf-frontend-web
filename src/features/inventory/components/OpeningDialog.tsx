@@ -1,3 +1,4 @@
+import { shortCode } from "@/shared/auth/useStaffNames";
 import { useState } from "react";
 import { ApiError } from "@/shared/api/client";
 import { Dialog } from "@/shared/ui/Dialog";
@@ -23,13 +24,13 @@ export function OpeningDialog({ ingredient, close, confirmed }: { ingredient: In
     <p>Chi nhánh: <strong>{context.branch?.name ?? "Chưa xác thực"}</strong></p>
     <p>Ghi phiếu đầu kỳ đúng một lần. Không tạo thanh toán tiền mặt; không sửa tồn đã có giao dịch.</p>
     {action.message && <p role="alert" className="cp4-error">{action.message}</p>}
-    {receipt ? <section className="cp4-success" role="status"><h3>Đã xác nhận phiếu đầu kỳ</h3><p>Phiếu: {receipt.receiptId}</p><p>{formatQuantity(receipt.quantity)} {ingredient.baseUnit} · Đơn giá {formatCost(receipt.unitCost)}</p><p>Chi nhánh: {receipt.branchId}</p></section> : review ? <>
+    {receipt ? <section className="cp4-success" role="status"><h3>Đã xác nhận phiếu đầu kỳ</h3><p>Phiếu: {shortCode(receipt.receiptId)}</p><p>{formatQuantity(receipt.quantity)} {ingredient.baseUnit} · Đơn giá {formatCost(receipt.unitCost)}</p><p>Chi nhánh: {context.branch?.name}</p></section> : review ? <>
       <h3>Xác nhận tồn đầu kỳ</h3><p>Số lượng: {quantity} {ingredient.baseUnit} · Đơn giá: {cost} đ/{ingredient.baseUnit}</p>
       {attempt && <div className="inventory-warning"><p>Chưa có xác nhận thành công. Không suy rằng chưa ghi chỉ vì lỗi hoặc mất phản hồi.</p><p>Mã xác nhận giữ nguyên: <code>{attempt.body.confirmKey}</code></p><p>Có thể đóng để kiểm tra tồn/thẻ kho, hoặc chủ động thử lại cùng mã và nội dung. Không tự tạo lần ghi mới.</p></div>}
       <div className="cp4-actions"><button className="primary" disabled={context.busy || !context.ready || !context.online || !context.canWrite} onClick={() => void action.run(async signal => {
         const data = values(); const pending = prepareOpeningAttempt(slot, data.quantity, data.unitCost); setAttempt(pending);
         const result = await openingStock(ingredient.ingredientId, pending.body, signal);
-        confirmOpeningAttempt(slot, result); setReceipt(result); await confirmed(`Đã xác nhận hoặc nhận lại phiếu đầu kỳ ${result.receiptId}.`);
+        confirmOpeningAttempt(slot, result); setReceipt(result); await confirmed(`Đã xác nhận hoặc nhận lại phiếu đầu kỳ ${shortCode(result.receiptId)}.`);
       })}>{action.busy ? "Đang xác nhận…" : attempt ? "Thử lại cùng mã và nội dung" : "Xác nhận tồn đầu kỳ"}</button>
       {!attempt && <button type="button" disabled={context.busy} onClick={() => setReview(false)}>Sửa nội dung trước gửi</button>}</div>
     </> : <form aria-label="Nhập tồn đầu kỳ" onSubmit={event => {

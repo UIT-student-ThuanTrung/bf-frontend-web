@@ -10,7 +10,7 @@ export function roleName(code: string) {
 }
 
 export function shortCode(id: string) {
-  return id.length > 12 ? "#" + id.slice(0, 8).toUpperCase() : id;
+  return /^[a-f0-9]{8}-[a-f0-9-]{27}$/i.test(id) ? "#" + id.slice(0, 8).toUpperCase() : id;
 }
 
 export function useStaffNames() {
@@ -18,11 +18,11 @@ export function useStaffNames() {
   const claims = session?.claims;
   const { data } = useQuery({
     queryKey: ["staff-names", getSessionEpoch(), claims?.tenantId, claims?.branchId],
-    enabled: claims?.role === "OWNER",
+    enabled: claims?.role === "OWNER" || claims?.role === "MANAGER",
     retry: false, gcTime: 0, staleTime: 60000,
     queryFn: async ({ signal }) => {
       const rows = await listStaffs(signal);
-      return rows.filter(row => row.tenantId === claims?.tenantId);
+      return rows.filter(row => row.tenantId === claims?.tenantId && (claims?.role === "OWNER" || row.branchId === claims?.branchId));
     },
   });
   const names = new Map((data ?? []).map(row => [row.userId, row.fullName || row.username]));

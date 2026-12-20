@@ -1,3 +1,5 @@
+import { StaffName } from "@/shared/ui/StaffName";
+import { shortCode } from "@/shared/auth/useStaffNames";
 import { useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { branchShifts, settle, type BranchShift, type Statement } from "@/features/pos/api/shift";
@@ -31,8 +33,8 @@ export function ShiftReport({ data: s, status }: { data: Statement; status: stri
     <summary>Biên bản · {s.label} · {time(s.countedAt)} · {statusName(status)}</summary>
     <div ref={ref} className="shift-report">
       <h3>{s.label} · {statusName(status)}</h3>
-      <p>Ca {s.shiftId} · {time(s.openedAt)} – {time(s.countedAt)}</p>
-      <p>Người mở {s.openedBy} · Người chốt {s.closedBy}</p>
+      <p>Ca {shortCode(s.shiftId)} · {time(s.openedAt)} – {time(s.countedAt)}</p>
+      <p>Người mở <StaffName id={s.openedBy} /> · Người chốt <StaffName id={s.closedBy} /></p>
       <p>Tổng đơn {s.orders} · Đơn hủy {s.cancelled}</p>
       <p>{s.dineInOrders != null && s.takeawayOrders != null
         ? `Tại bàn ${s.dineInOrders} · Mang đi ${s.takeawayOrders}`
@@ -103,14 +105,14 @@ export function BranchShifts({ disabled }: { disabled: boolean }) {
       </div>
       {!!pending && <p role="alert" className="cp4-error">{pending} ca cần duyệt chênh lệch</p>}
       {!query.data.length && <p style={{ color: "#64748b" }}>Chưa có ca tại chi nhánh.</p>}
-      {query.data.map(row => <article key={row.shiftId} className="shift-item-card">
+      {query.data.map(row => <article key={shortCode(row.shiftId)} className="shift-item-card">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
           <strong>{row.label} · {statusName(row.status)}</strong>
           <span className={row.status === "OPEN" ? "shift-pill is-open" : row.status === "VARIANCE_REVIEW" ? "shift-pill is-warning" : "shift-pill is-locked"}>{statusName(row.status)}</span>
         </div>
-        <p style={{ margin: 0, color: "#64748b", fontSize: 13 }}>{time(row.openedAt)} · Ca {row.shiftId} · Người mở {row.openedBy}</p>
+        <p style={{ margin: 0, color: "#64748b", fontSize: 13 }}>{time(row.openedAt)} · Ca {shortCode(row.shiftId)} · Người mở <StaffName id={row.openedBy} /></p>
         {row.statement && <ShiftReport data={row.statement} status={row.status} />}
-        {row.approvedBy && <p style={{ margin: 0, fontSize: 13 }}>Đã duyệt bởi {row.approvedBy} · {row.approvalReason}</p>}
+        {row.approvedBy && <p style={{ margin: 0, fontSize: 13 }}>Đã duyệt bởi <StaffName id={row.approvedBy} /> · {row.approvalReason}</p>}
         {((row.status === "OPEN" && row.openedBy !== actor) ||
           (row.status === "VARIANCE_REVIEW" && row.statement && row.statement.closedBy !== actor) ||
           (row.status === "CLOSED" && (row.approvedBy ?? row.statement?.closedBy) === actor)) &&
@@ -120,7 +122,7 @@ export function BranchShifts({ disabled }: { disabled: boolean }) {
       </article>)}
     </>}
     {selected && <Dialog title={(approve ? "Duyệt chênh lệch · " : "Chốt thay · ") + selected.label} busy={busy} onClose={() => select(undefined)}>
-      <p>Ca {selected.shiftId}</p>
+      <p>Ca {shortCode(selected.shiftId)}</p>
       {approve && selected.statement && <p>Chênh lệch {dong(selected.statement.variance)} · {selected.statement.note}</p>}
       <form onSubmit={submit}>
         <fieldset disabled={busy}>

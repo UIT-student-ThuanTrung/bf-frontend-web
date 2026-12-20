@@ -1,3 +1,4 @@
+import { shortCode } from "@/shared/auth/useStaffNames";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, errorMessage } from "@/shared/api/client";
@@ -151,7 +152,7 @@ export function OfflineCash({ tables }: { tables: PosTable[] }) {
         {online && !!lines.length && <p role="alert">Mạng đã trở lại. Đơn chưa thu tiền cần nhập tại POS trực tuyến.
           <button onClick={() => { setLines([]); choose(""); }}>Bỏ lựa chọn</button></p>}
         {pending.map(row => <article key={row.orderId}>
-          <strong>{row.label} · {formatVnd(row.paid)}</strong> · {row.orderId}
+          <strong>{row.label} · {formatVnd(row.paid)}</strong> · {shortCode(row.orderId)}
           {row.conflict && <p role="alert">Bàn đã có đơn khác, ca hoặc giá đã đổi. Giữ nguyên đơn trên máy chủ, không gộp.
             Đối soát tại quầy trước khi xử lý. Không thu thêm tiền.</p>}
           <button onClick={() => { if (!print(row)) notify("Cần cho phép mở cửa sổ in."); }}>In phiếu tạm</button>

@@ -1,3 +1,4 @@
+import { businessLabel } from "@/shared/lib/business-labels";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, Download, LayoutGrid, Map, Minus, Plus, Printer, QrCode, RefreshCw, RotateCw, Trash2 } from "lucide-react";
@@ -207,7 +208,7 @@ export function TableLayoutPage() {
     const targetTable = areaTables.find((t) => t.id === targetTableId);
     if (!sourceTable || !targetTable) return;
     if (sourceTable.status !== "AVAILABLE") {
-      setPageError(`Không thể kéo ghế từ ${sourceTable.tableName} khi bàn đang ${sourceTable.status}.`);
+      setPageError(`Không thể kéo ghế từ ${sourceTable.tableName} khi bàn ở trạng thái ${businessLabel(sourceTable.status)}.`);
       return;
     }
 
@@ -254,7 +255,7 @@ export function TableLayoutPage() {
   function handleAdjustSelectedCapacity(delta: number) {
     if (!selectedTable || !isEditMode) return;
     if (delta < 0 && selectedTable.status !== "AVAILABLE") {
-      setPageError(`Không thể giảm ghế khi bàn ${selectedTable.tableName} đang ${selectedTable.status}.`);
+      setPageError(`Không thể giảm ghế khi bàn ${selectedTable.tableName} ở trạng thái ${businessLabel(selectedTable.status)}.`);
       return;
     }
     setDrafts((prev) => {

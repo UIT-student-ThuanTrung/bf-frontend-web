@@ -1,3 +1,4 @@
+import { shortCode } from "@/shared/auth/useStaffNames";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -194,7 +195,7 @@ export function KitchenStationsPage() {
                     {st.kdsDeviceId && (
                       <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 sm:col-span-2">
                         <dt className="text-xs text-slate-600">Thiết bị KDS</dt>
-                        <dd className="mt-1 break-all font-mono text-xs text-slate-800">{st.kdsDeviceId}</dd>
+                        <dd className="mt-1 break-all font-mono text-xs text-slate-800">{shortCode(st.kdsDeviceId)}</dd>
                       </div>
                     )}
                   </dl>
@@ -246,7 +247,7 @@ export function KitchenStationsPage() {
                           : "text-slate-600 hover:text-slate-900"
                       }`}
                     >
-                      <Layers className="w-3.5 h-3.5" /> Ánh xạ món ({selectedStation.mappingCount ?? 0})
+                      <Layers className="w-3.5 h-3.5" /> Phân món ({selectedStation.mappingCount ?? 0})
                     </button>
                     <button
                       type="button"
