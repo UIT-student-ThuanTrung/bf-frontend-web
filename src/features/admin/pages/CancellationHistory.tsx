@@ -1,3 +1,4 @@
+import { useRefundOrder } from "@/features/pos/api/refund";
 import { useStaffNames, shortCode } from "@/shared/auth/useStaffNames";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -9,7 +10,16 @@ import { reasonLabels } from "@/shared/lib/cancellation-reasons";
 import { unavailable } from "./activity";
 import { cancellations, delivery, downloadCancellations, reasonText, type ReportFilters } from "./cancellations";
 
+function CancelledDish({ orderId, itemId }: { orderId: string; itemId: string }) {
+  const order = useRefundOrder(orderId);
+  const quote = order.data?.items?.find(item => item.orderItemId === itemId)?.quote;
+  if (order.isPending) return <p role="status">Đang tra tên món…</p>;
+  if (order.isError) return <p>Không tra được tên món. <button type="button" onClick={() => void order.refetch()}>Thử lại</button></p>;
+  return <p>Món · {[quote?.productName, quote?.variantName].filter(Boolean).join(" · ") || unavailable}</p>;
+}
+
 export function CancellationHistory() {
+  const [expanded, expand] = useState<Record<string, boolean>>({});
   const { names, person } = useStaffNames();
   const [filters, filter] = useState<ReportFilters>({});
   const [page, turn] = useState(0);
@@ -60,11 +70,16 @@ export function CancellationHistory() {
           action.setMessage("Đã xuất " + count + " bản ghi.");
         })}>{action.busy ? "Đang xuất…" : "Xuất CSV theo bộ lọc đã áp dụng"}</button>
         {!data.entries.length && <p>Không có bản ghi phù hợp.</p>}
-        {data.entries.map(row => <details className="break-all rounded-lg border p-3" key={row.eventId}>
+        {data.entries.map(row => <details className="break-all rounded-lg border p-3" key={row.eventId}
+          onToggle={event => {
+            const open = event.currentTarget.open;
+            expand(current => ({ ...current, [row.eventId]: open }));
+          }}>
           <summary className="cursor-pointer">
             {formatDateTime(row.occurredAt, true)} · {reasonText(row.reason)} · {person(row.actorId)}
           </summary>
           <p>Đơn {shortCode(row.orderId)}</p>
+          {expanded[row.eventId] && row.itemId && <CancelledDish orderId={row.orderId} itemId={row.itemId} />}
           <p>Dòng {row.itemId ? shortCode(row.itemId) : unavailable}</p>
           <p>{delivery(row.kitchenAcknowledged)}</p>
           <p>Trước · {unavailable}</p>

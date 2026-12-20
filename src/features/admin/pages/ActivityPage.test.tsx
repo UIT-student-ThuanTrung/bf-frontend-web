@@ -184,3 +184,25 @@ it("keeps old and new variant prices in the owner export", async () => {
   const result = await activity({ prices: true }, 0, new AbortController().signal);
   expect(activityCsv(result.entries)).toContain('"25000","27000"');
 });
+
+it.each([branchA, branchB])("tra tên món đã hủy khi mở chi tiết, kiểm tra phạm vi %s", async branchId => {
+  login();
+  const calls = mockInventory(async url => {
+    if (url.endsWith("/orders/" + receiptId)) return json({
+      orderId: receiptId, tenantId, branchId, version: 1, createdAt: row.occurredAt, status: "CANCELLED",
+      items: [{ orderItemId: cancelled.itemId, quantity: 1, quote: { productName: "Trà sen" } }],
+      paidTotal: 0, finalPayable: 0, balanceDue: 0, payments: [],
+    });
+    return json(url.includes("/orders/cancellations") ? { ...response, entries: [cancelled] } : response);
+  });
+  inventoryView(<ActivityPage />);
+  fireEvent.click(screen.getByText("Hủy món"));
+  const event = await screen.findByText(/Nhập sai · Nhân viên/);
+  expect(calls.mock.calls.some(([url]) => url.endsWith("/orders/" + receiptId))).toBe(false);
+  fireEvent.click(event);
+  if (branchId === branchA) expect(await screen.findByText("Món · Trà sen")).toBeVisible();
+  else {
+    await screen.findByText(/Không tra được tên món/);
+    expect(screen.queryByText(/Trà sen/)).toBeNull();
+  }
+});
