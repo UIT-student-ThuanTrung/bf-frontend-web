@@ -40,7 +40,7 @@ function Report({ branch }: { branch: string }) {
     </form>
     <p>Chọn tối đa 366 ngày theo giờ Việt Nam. Đơn được tính vào ngày tất toán.</p>
     {query.isError ? <ReadError error={query.error} retry={() => void query.refetch()} /> :
-      query.isPaused ? <p role="alert">Chưa kết nối.</p> : !query.data ? <p role="status">Đang tải…</p> :
+      query.isPaused ? <p role="alert">Đang ngoại tuyến. Báo cáo bán hàng sẽ tải khi có mạng trở lại.</p> : !query.data ? <p role="status">Đang tải…</p> :
         <Results rows={query.data[0]} before={query.data[1]} period={period} branch={branch} />}
   </section>;
 }
