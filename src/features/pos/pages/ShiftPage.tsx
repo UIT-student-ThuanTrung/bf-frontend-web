@@ -91,7 +91,11 @@ function Registers({ branch, manager, inAdmin }: { branch: string; manager: bool
           </div>
           {current && <span className="shift-pill is-info">Đã gắn quầy</span>}
         </div>
-        {!devices.data.all.some(d => d.status === "ACTIVE") && <p style={{ color: "#64748b" }}>Chưa có quầy hoạt động.</p>}
+        {!devices.data.all.some(d => d.status === "ACTIVE") ? (
+          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            {manager ? "Chưa có quầy hoạt động. Đăng ký quầy bên dưới để thu ngân mở ca." : "Chưa có quầy hoạt động. Nhờ quản lý đăng ký quầy để mở ca."}
+          </p>
+        ) : !current && !manager && <p className="text-sm text-slate-600">Chọn một quầy bên dưới để mở ca.</p>}
         <div className="shift-register-grid">
           {devices.data.all.map(d => <div className={current?.deviceId === d.deviceId ? "shift-register-card is-current" : "shift-register-card"} key={d.deviceId}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
