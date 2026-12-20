@@ -109,6 +109,7 @@ function History({ prices, auth, pos }: { prices: boolean; auth: boolean; pos: b
           {data.entries.map(row => <details className="break-all rounded-xl border border-slate-200 bg-white p-4 shadow-sm" key={row.eventKey}>
             <summary className="cursor-pointer text-sm font-medium text-slate-800">
               {formatDateTime(row.occurredAt, true)} · {actionLabels[row.action]} · {person(row.actorId)}
+              {names.has(row.resourceId) && <> · Đối tượng: {names.get(row.resourceId)}</>}
             </summary>
             <div className="mt-3 grid gap-2 border-t border-slate-100 pt-3 text-sm text-slate-700 sm:grid-cols-2">
               <p>Đối tượng · {names.get(row.resourceId) ?? shortCode(row.resourceId)}</p>

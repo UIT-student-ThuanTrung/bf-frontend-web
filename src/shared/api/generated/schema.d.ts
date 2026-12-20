@@ -4081,6 +4081,11 @@ export interface components {
             /** @description Original cost or reconciled projection; null while pending */
             effectiveCostAtMoment?: number | null;
             valuationAdjustment?: number;
+            /**
+             * Format: uuid
+             * @description Parent document in this branch, when available. Reversal of a receipt links to the original receipt.
+             */
+            sourceDocumentId?: string;
         };
         PageMovement: {
             content?: components["schemas"]["Movement"][];

@@ -21,6 +21,7 @@ export const balanceSchema = z.object({
 export type Balance = z.infer<typeof balanceSchema>;
 export const movementSchema = z.object({
   movementId: z.string().regex(/^\d+$/), tenantId: id, branchId: id, ingredientId: id, qtyChange: number, balanceAfter: number,
+  sourceDocumentId: id.nullish().transform(value => value ?? undefined),
   reason: z.string(), refType: metadata, refId: id.nullish().transform(value => value ?? undefined),
   costAtMoment: number.nullable(), effectiveCostAtMoment: number.nullable(), valuationAdjustment: number,
   createdAt: z.string().datetime({ offset: true }), createdBy: id.nullish().transform(value => value ?? undefined),
