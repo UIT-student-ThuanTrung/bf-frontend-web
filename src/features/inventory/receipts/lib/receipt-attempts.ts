@@ -1,8 +1,9 @@
 import { ApiError } from "@/shared/api/client";
 import { getSessionEpoch, getSessionSnapshot, registerSessionCleanup } from "@/shared/auth/session";
-import type { DraftInput, ConfirmInput, AdjustmentInput } from "@/features/inventory/receipts/api/receipt-api";
+import type { PaymentRequest, DraftInput, ConfirmInput, AdjustmentInput } from "@/features/inventory/receipts/api/receipt-api";
 
 export type ReceiptAttempt =
+  | { kind: "payment"; target: string; body: PaymentRequest }
   | { kind: "create"; key: string; body: DraftInput }
   | { kind: "copy"; key: string; target: string }
   | { kind: "save"; target: string; etag: string; body: DraftInput }

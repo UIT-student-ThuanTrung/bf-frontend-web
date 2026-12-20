@@ -11,3 +11,15 @@ describe("CP4 API admission", () => {
   it("late response from tenantA cannot be consumed by tenantB", async () => { startSession(token()); let complete: ((response: Response) => void) | undefined; vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(resolve => { complete = resolve; }))); const pending = apiClient("/api/v1/platform/tenants"); await Promise.resolve(); startSession(token({ tenant_id: otherId })); complete?.(response({ tenantId })); await expect(pending).rejects.toMatchObject({ name: "AbortError" }); });
   it("explicit false envelope cannot be mistaken for success", async () => { vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ success: false, data: {} })))); await expect(apiClient("/api/v1/auth/login", { skipAuth: true })).rejects.toThrow(); });
 });
+
+it("keeps support references but hides internal details and never retries a write", async () => {
+  const fetch = vi.fn(async () => Response.json({ message: "SQLException", requestId: "qa-id" }, { status: 503 }));
+  vi.stubGlobal("fetch", fetch);
+  try {
+    await expect(apiClient("/api/v1/example", { method: "POST", skipAuth: true }))
+      .rejects.toMatchObject({ message: expect.stringContaining("trạng thái giao dịch"), requestId: "qa-id" });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await expect(apiClient("/api/v1/example", { skipAuth: true }))
+      .rejects.toMatchObject({ message: expect.stringContaining("tải lại") });
+  } finally { vi.unstubAllGlobals(); }
+});

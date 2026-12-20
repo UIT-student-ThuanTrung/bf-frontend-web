@@ -12,7 +12,7 @@ export async function branches(signal: AbortSignal) {
   const read = () => apiClient("/api/v1/auth/branches", { signal });
   const result = await read().catch(async (error: unknown) => {
     // Only the initial, read-only branch lookup can recover from this Gateway admission failure.
-    if (!(error instanceof ApiError) || error.status !== 503 || error.message !== "Access authority unavailable" ||
+    if (!(error instanceof ApiError) || error.status !== 503 || !error.authorityUnavailable ||
         error.retryAfter != null || signal.aborted || getSessionEpoch() !== epoch) throw error;
     await new Promise(resolve => setTimeout(resolve, 250));
     if (signal.aborted || getSessionEpoch() !== epoch || getSessionSnapshot()?.accessToken !== session.accessToken) throw error;
