@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Users } from "lucide-react";
 import { listStaffs } from "@/features/auth/api/auth-api";
@@ -26,7 +26,11 @@ function searchable(text: string) {
 
 export function StaffAssignmentModal({ stations, branchId, onClose, onNotice }: StaffAssignmentModalProps) {
   const tenantId = useSession()?.claims.tenantId;
+  const staffInputId = useId();
+  const listId = staffInputId + "-options";
   const [search, setSearch] = useState("");
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const [userId, setUserId] = useState("");
   const [selectedStationIds, setSelectedStationIds] = useState<string[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -37,9 +41,9 @@ export function StaffAssignmentModal({ stations, branchId, onClose, onNotice }: 
   });
   const staff = (staffQuery.data ?? []).filter((member) => member.roleCode === "KITCHEN" && member.status === "ACTIVE");
   const selectedStaff = staff.find((member) => member.userId === userId);
-  const searchTerm = searchable(search);
+  const searchTerm = selectedStaff ? "" : searchable(search);
   const matches = staff.filter((member) =>
-    member.userId === userId || searchable(member.fullName + " " + member.username).includes(searchTerm),
+    searchable(member.fullName + " " + member.username).includes(searchTerm),
   );
 
   const lookupMut = useMutation({
@@ -59,12 +63,42 @@ export function StaffAssignmentModal({ stations, branchId, onClose, onNotice }: 
   const lookupDone = lookupMut.isSuccess;
   const canSave = Boolean(selectedStaff && lookupDone && selectedStationIds.length && !assignMut.isPending);
 
+  useEffect(() => {
+    if (open && activeIndex >= 0) {
+      document.getElementById(`${listId}-${activeIndex}`)?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [open, activeIndex, listId]);
+
   function selectStaff(id: string) {
     setUserId(id);
     setErrorMsg(null);
     setSelectedStationIds([]);
     lookupMut.reset();
     if (id) lookupMut.mutate(id);
+  }
+
+  function chooseStaff(id: string) {
+    selectStaff(id);
+    setSearch("");
+    setOpen(false);
+    setActiveIndex(-1);
+  }
+
+  function handleStaffKeys(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Escape") {
+      setOpen(false);
+      setActiveIndex(-1);
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      setOpen(true);
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      setActiveIndex(index => !matches.length ? -1 : index < 0 && step < 0
+        ? matches.length - 1 : (index + step + matches.length) % matches.length);
+    } else if (event.key === "Enter" && open) {
+      event.preventDefault();
+      const match = matches[activeIndex] ?? (matches.length === 1 ? matches[0] : undefined);
+      if (match) chooseStaff(match.userId);
+    }
   }
 
   function toggleStation(id: string) {
@@ -92,26 +126,44 @@ export function StaffAssignmentModal({ stations, branchId, onClose, onNotice }: 
         {errorMsg && <p role="alert" className="text-sm text-red-700">{errorMsg}</p>}
         {staffQuery.isError && <p role="alert" className="text-sm text-red-700">Không tải được danh sách nhân viên.</p>}
 
-        <Input
-          id="kds-staff-search"
-          label="Tìm nhân viên bếp"
-          placeholder="Nhập họ tên hoặc tên đăng nhập"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-        <label htmlFor="kds-staff" className="block text-sm font-medium text-slate-700">Nhân viên<RequiredMark /></label>
-        <select
-          id="kds-staff"
-          required
-          value={userId}
-          onChange={(event) => selectStaff(event.target.value)}
-          disabled={staffQuery.isPending || staffQuery.isError || lookupMut.isPending || assignMut.isPending}
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-        >
-          <option value="">{staffQuery.isPending ? "Đang tải nhân viên…" : "Chọn nhân viên"}</option>
-          {matches.map((member) => <option key={member.userId} value={member.userId}>{member.fullName} ({member.username})</option>)}
-        </select>
-        {staffQuery.isSuccess && matches.length === 0 && <p className="text-sm text-slate-500">Không tìm thấy nhân viên bếp đang hoạt động.</p>}
+        <div className="relative">
+          <Input
+            id={staffInputId}
+            label="Nhân viên"
+            required
+            autoComplete="off"
+            placeholder={staffQuery.isPending ? "Đang tải nhân viên…" : "Tìm theo họ tên hoặc tên đăng nhập"}
+            value={selectedStaff ? `${selectedStaff.fullName} (${selectedStaff.username})` : search}
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={open}
+            aria-controls={open ? listId : undefined}
+            aria-activedescendant={open && matches[activeIndex] ? `${listId}-${activeIndex}` : undefined}
+            disabled={staffQuery.isPending || staffQuery.isError || lookupMut.isPending || assignMut.isPending}
+            onClick={() => setOpen(true)}
+            onFocus={() => setOpen(true)}
+            onBlur={() => { setOpen(false); setActiveIndex(-1); }}
+            onChange={(event) => {
+              if (userId) selectStaff("");
+              setSearch(event.target.value);
+              setOpen(true);
+              setActiveIndex(-1);
+            }}
+            onKeyDown={handleStaffKeys}
+          />
+          {open && <ul id={listId} role="listbox" aria-label="Nhân viên bếp đang hoạt động"
+            className="absolute z-10 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+            {matches.map((member, index) => <li key={member.userId} id={`${listId}-${index}`}
+              role="option" aria-selected={member.userId === userId}
+              className={`cursor-pointer px-3 py-2.5 text-sm hover:bg-blue-50 ${index === activeIndex ? "bg-blue-50 text-blue-800" : "text-slate-700"}`}
+              onPointerDown={event => event.preventDefault()} onClick={() => chooseStaff(member.userId)}>
+              {member.fullName} ({member.username})
+            </li>)}
+            {!matches.length && <li role="presentation" className="px-3 py-2 text-sm text-slate-600">
+              Không tìm thấy nhân viên bếp đang hoạt động.
+            </li>}
+          </ul>}
+        </div>
         {lookupMut.isPending && <p role="status" className="text-sm text-slate-500">Đang tải phân công hiện tại…</p>}
         {lookupMut.isError && selectedStaff && <Button type="button" variant="secondary" onClick={() => selectStaff(userId)}>Tải lại phân công</Button>}
 
