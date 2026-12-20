@@ -444,6 +444,8 @@ export function KitchenPage() {
             </Link>
           )}
 
+          {layoutCtx && session?.claims.role !== "OWNER" &&
+            <Link to="/device/setup?area=kds" className="text-xs text-white">Đổi gian hàng</Link>}
           {layoutCtx && (
             <button
               type="button"
