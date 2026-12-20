@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
-import { ChevronDown, LogOut, UserCircle2 } from "lucide-react";
+import { ChevronDown, LogOut, Menu, UserCircle2 } from "lucide-react";
 import { useLogout } from "@/shared/auth/useLogout";
 import { useSession } from "@/shared/auth/useSession";
 import { selectBranch } from "@/features/inventory/api/branch-api";
@@ -79,15 +79,17 @@ export function AdminLayout() {
   const session = useSession();
   const location = useLocation();
   const { logout, pending: loggingOut } = useLogout("/login");
-  const { branchId, branches } = useActiveBranch();
+  const { branchId, branch, branches } = useActiveBranch();
   const branchAction = useAction();
   const role = session?.claims.role;
 
   const [openGroupId, setOpenGroupId] = useState<string | null>(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const navRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     setOpenGroupId(null);
+    setMobileOpen(false);
   }, [location.pathname]);
 
   useEffect(() => {
@@ -109,18 +111,18 @@ export function AdminLayout() {
 
   return (
     <div className="min-h-screen bg-[var(--color-bg-canvas,#f8fafc)] flex flex-col">
-      {/* Single-Row Figma Primary Header Bar (#0070F4) */}
-      <header className="sticky top-0 z-40 bg-[var(--color-bg-primary,#0070f4)] text-white px-4 lg:px-6 h-14 shadow-sm flex items-center">
-        <div className="mx-auto max-w-[1440px] w-full flex items-center justify-between gap-4">
-          <div className="flex items-center gap-5 min-w-0">
+      <header className="sticky top-0 z-40 bg-[var(--color-bg-primary,#0070f4)] px-3 py-2 text-white shadow-sm sm:px-5">
+        <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <div className="contents">
             <NavLink
               to="/admin/dashboard"
-              className="shrink-0 whitespace-nowrap text-base font-bold tracking-tight text-white hover:opacity-95"
+              className="min-w-0 text-sm font-bold tracking-tight text-white hover:opacity-95"
             >
-              BF F&amp;B Admin
+              BF · Quản trị cửa hàng
+              {session?.tenantName && <span className="block max-w-48 truncate text-xs font-medium text-blue-100">{session.tenantName}</span>}
             </NavLink>
 
-            <nav ref={navRef} aria-label="Điều hướng quản trị" className="flex items-center gap-1">
+            <nav ref={navRef} id="store-admin-navigation" aria-label="Điều hướng quản trị" className={cn("order-last w-full flex-wrap items-center gap-1 lg:order-none lg:flex lg:w-auto", mobileOpen ? "flex" : "hidden")}>
               {NAV_GROUPS.map((group) => {
                 if (group.to) {
                   return (
@@ -165,7 +167,7 @@ export function AdminLayout() {
                     </button>
 
                     {isOpen && (
-                      <div className="absolute left-0 top-full mt-2 w-56 rounded-xl bg-white border border-slate-200 shadow-lg py-1.5 z-50">
+                      <div className="mt-1 max-w-[calc(100vw-2rem)] rounded-xl border border-slate-200 bg-white py-1.5 shadow-lg lg:absolute lg:left-0 lg:top-full lg:w-56">
                         {visibleChildren.map((child) => (
                           <NavLink
                             key={child.to}
@@ -191,7 +193,7 @@ export function AdminLayout() {
             </nav>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {role === "OWNER" && branches.length > 0 && (
               <select
                 aria-label="Chọn chi nhánh làm việc"
@@ -203,7 +205,7 @@ export function AdminLayout() {
                     void branchAction.run((signal) => selectBranch(selected, signal));
                   }
                 }}
-                className="max-w-[210px] bg-[var(--color-bg-subtle,#f1f5f9)] text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-full outline-none cursor-pointer truncate"
+                className="max-w-[42vw] cursor-pointer truncate rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-800 focus-visible:ring-2 focus-visible:ring-white sm:max-w-[210px]"
               >
                 {!branchId && <option value="">Chọn chi nhánh</option>}
                 {branches.map((b) => (
@@ -213,6 +215,7 @@ export function AdminLayout() {
                 ))}
               </select>
             )}
+            {role === "MANAGER" && branch && <span className="max-w-44 truncate rounded-full bg-white/15 px-2.5 py-1.5 text-xs" title={branch.branchName}>{branch.branchName}</span>}
             {role && (
               <NavLink
                 to="/admin/profile"
@@ -227,11 +230,12 @@ export function AdminLayout() {
                 title="Xem hồ sơ tài khoản đang đăng nhập"
               >
                 <UserCircle2 className="w-4 h-4 shrink-0" />
-                <span className="truncate">{session?.profile?.fullName?.trim() || ROLE_LABELS[role]}</span>
+                <span className="truncate">{ROLE_LABELS[role]}</span>
               </NavLink>
             )}
             <button
               type="button"
+              aria-label="Đăng xuất"
               disabled={loggingOut}
               onClick={() => void logout()}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white/15 hover:bg-white/25 transition-colors whitespace-nowrap"
@@ -239,11 +243,14 @@ export function AdminLayout() {
               <LogOut className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden xl:inline">Đăng xuất</span>
             </button>
+            <button type="button" aria-label="Menu quản trị" aria-controls="store-admin-navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(!mobileOpen)} className="rounded-lg bg-white/15 p-2 lg:hidden">
+              <Menu aria-hidden="true" className="h-4 w-4" />
+            </button>
           </div>
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-[1440px] mx-auto p-6">
+      <main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 p-3 sm:p-6">
         {branchAction.message && <p role="alert" className="mb-4 text-sm text-red-700">{branchAction.message}</p>}
         <Outlet />
       </main>
