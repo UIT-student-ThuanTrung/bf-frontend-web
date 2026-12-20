@@ -82,6 +82,18 @@ describe("KDS serving destinations", () => {
     expect(await screen.findByText(/Chưa tìm thấy máy in phù hợp cho trạm/)).toBeVisible();
   });
 
+  it("formats preparation durations in minutes in the ready list and history", async () => {
+    const user = renderKitchen({ ...ticket, items: [
+      { ...line("Phở", "Bàn 12", "DONE"), prepDurationSeconds: 420 },
+      { ...line("Trà", "Bàn 12", "DONE"), prepDurationSeconds: 15 },
+      { ...line("Bánh", "Bàn 12", "SERVED"), prepDurationSeconds: 773 },
+    ] });
+    expect(await screen.findByText(/Chế biến: 7 phút$/)).toBeVisible();
+    expect(screen.getByText(/Chế biến: Dưới 1 phút/)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: /Đã ra món/ }));
+    expect(screen.getByText(/Chế biến: 12 phút 53 giây/)).toBeVisible();
+  });
+
   it("shows line destinations across views and keeps the cancellation notice", async () => {
     const user = renderKitchen({ ...ticket, items: [
       line("Cơm", "Bàn 12"),

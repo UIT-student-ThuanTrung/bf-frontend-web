@@ -117,6 +117,15 @@ function finishHint(quantity: number) {
   return `Chuyển cả ${quantity} phần của dòng món này sang Chờ cung ứng.`;
 }
 
+function formatPrepDuration(seconds: number) {
+  const total = Math.max(0, Math.floor(seconds));
+  const minutes = Math.floor(total / 60);
+  const remaining = total % 60;
+  if (total === 0) return "0 phút";
+  if (minutes === 0) return "Dưới 1 phút";
+  return remaining ? `${minutes} phút ${remaining} giây` : `${minutes} phút`;
+}
+
 /**
  * KDS Bếp / Pha Chế — Giao diện 2 cột phong cách KiotViet (Chờ chế biến | Đã xong / Chờ cung ứng).
  */
@@ -862,8 +871,8 @@ export function KitchenPage() {
                         <span>•</span>
                         <span className="font-mono">{ticket.orderCode}</span>
                         {item.prepDurationSeconds != null && (
-                          <span className="text-emerald-700 font-semibold">
-                            • Chế biến: {item.prepDurationSeconds}s
+                          <span className="text-emerald-700 font-semibold" title="Thời gian từ lúc bắt đầu chế biến đến khi món làm xong">
+                            • Chế biến: {formatPrepDuration(item.prepDurationSeconds)}
                           </span>
                         )}
                       </div>
@@ -943,7 +952,11 @@ export function KitchenPage() {
                       </p>
                       <p className="text-slate-500">
                         {location} • {ticket.orderCode}
-                        {item.prepDurationSeconds != null ? ` • Chế biến: ${item.prepDurationSeconds}s` : ""}
+                        {item.prepDurationSeconds != null && (
+                          <span title="Thời gian từ lúc bắt đầu chế biến đến khi món làm xong">
+                            {" • Chế biến: "}{formatPrepDuration(item.prepDurationSeconds)}
+                          </span>
+                        )}
                       </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
