@@ -10,6 +10,7 @@ const styles = {
   success: { title: "Hoàn tất", Icon: CircleCheck },
 };
 const stacks = new WeakMap<HTMLElement, { element: HTMLDivElement; count: number }>();
+const DISPLAY_MS = 6000;
 
 export function MessageBox({ children, tone = "info", id, action, details, onDismiss }: {
   children: ReactNode;
@@ -24,7 +25,13 @@ export function MessageBox({ children, tone = "info", id, action, details, onDis
   const [dismissed, setDismissed] = useState<ReactNode>();
   const { title, Icon } = styles[tone];
   const hasMessage = children != null && children !== "" && children !== false;
+  const visible = hasMessage && children !== dismissed;
   useEffect(() => setDismissed(undefined), [children, tone]);
+  useEffect(() => {
+    if (!visible) return;
+    const timer = window.setTimeout(() => setDismissed(children), DISPLAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [children, tone, visible]);
   useLayoutEffect(() => {
     const parent = marker.current?.closest("dialog") ?? document.body;
     let stack = stacks.get(parent);
@@ -48,7 +55,7 @@ export function MessageBox({ children, tone = "info", id, action, details, onDis
   return <>
     <span ref={marker} hidden />
     {hasMessage && action && children === dismissed && <button type="button" onClick={() => setDismissed(undefined)}>Xem lại thông báo</button>}
-    {hasMessage && host && children !== dismissed && createPortal(
+    {visible && host && createPortal(
       <section className="bf-message" data-tone={tone} aria-label={title}>
         <Icon className="bf-message-icon" size={21} aria-hidden="true" />
         <div className="bf-message-body">

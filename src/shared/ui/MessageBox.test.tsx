@@ -1,8 +1,25 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { MessageBox } from "./MessageBox";
 
 afterEach(cleanup);
+
+it("closes automatically after six seconds and keeps retry available", () => {
+  vi.useFakeTimers();
+  try {
+    const retry = vi.fn();
+    render(<MessageBox tone="error" action={{ label: "Thử tải lại", run: retry }}>Không tải được ca.</MessageBox>);
+    act(() => vi.advanceTimersByTime(5999));
+    expect(screen.getByRole("alert")).toBeVisible();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Xem lại thông báo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Thử tải lại" }));
+    expect(retry).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 it("lets the user close and reopen a retryable notification inside a dialog", () => {
   const retry = vi.fn();
