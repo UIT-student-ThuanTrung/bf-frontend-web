@@ -34,6 +34,12 @@ describe("US44/14 ba approved screens — client behavior, API fixtures MOCK", (
     await screen.findByText("Nguyễn An");
     expect(calls).toHaveBeenCalledTimes(1);
   });
+  it("keeps out-of-directory identifiers off the receipt summary", async () => {
+    mockInventory(async () => json([]));
+    inventoryView(<StaffName id={otherId} fallback="Chưa có tên trong danh bạ" />);
+    await screen.findByText("Chưa có tên trong danh bạ");
+    expect(screen.queryByText(/Nhân viên #/)).not.toBeInTheDocument();
+  });
   it("US46 checks the amount, requires review and reuses the same key after an uncertain result", async () => {
     const keys: unknown[] = [];
     mockInventory(async (url, options) => {

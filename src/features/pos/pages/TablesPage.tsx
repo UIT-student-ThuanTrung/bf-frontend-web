@@ -45,7 +45,7 @@ export function TablesPage() {
 }
 
 function Tables() {
-  const { person } = useStaffNames();
+  const { names } = useStaffNames();
   const queryClient = useQueryClient();
   const user = useSession()?.claims;
   const [queue, showQueue] = useState(false);
@@ -245,7 +245,7 @@ function Tables() {
             const state = toTileState(tb);
             const tileState = held && state === "AVAILABLE" ? "RESERVED" : state;
             const subtitle = tb.isLocked
-              ? `Đang khóa bởi ${tb.lockedBy ? person(tb.lockedBy) : "nhân viên"}`
+              ? `Đang khóa bởi ${(tb.lockedBy && names.get(tb.lockedBy)) || "nhân viên chưa rõ tên"}`
               : tb.status === "OCCUPIED"
                 ? `${tb.areaName} • ${tb.occupiedMinutes ?? 0}p`
                 : `${tb.areaName} • ${tb.capacity} chỗ`;
