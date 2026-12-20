@@ -8,7 +8,17 @@ import { branchListSchema, branchSchema, branchSelectionSchema } from "@/feature
 export async function branches(signal: AbortSignal) {
   const session = getSessionSnapshot();
   if (!session || session.claims.profile !== "tenant") throw new ApiError("Cần đăng nhập gian hàng.", 401);
-  const data = branchListSchema.parse(await apiClient("/api/v1/auth/branches", { signal }));
+  const epoch = getSessionEpoch();
+  const read = () => apiClient("/api/v1/auth/branches", { signal });
+  const result = await read().catch(async (error: unknown) => {
+    // Only the initial, read-only branch lookup can recover from this Gateway admission failure.
+    if (!(error instanceof ApiError) || error.status !== 503 || error.message !== "Access authority unavailable" ||
+        error.retryAfter != null || signal.aborted || getSessionEpoch() !== epoch) throw error;
+    await new Promise(resolve => setTimeout(resolve, 250));
+    if (signal.aborted || getSessionEpoch() !== epoch || getSessionSnapshot()?.accessToken !== session.accessToken) throw error;
+    return read();
+  });
+  const data = branchListSchema.parse(result);
   const ids = data.branches.map(b => b.branchId);
   const owner = canSelectInventoryBranch(session.claims.role);
   if (data.tenantId !== session.claims.tenantId || data.canSwitch !== (owner && ids.length > 0) || new Set(ids).size !== ids.length || (data.currentBranchId !== null && (data.currentBranchId !== session.claims.branchId || !ids.includes(data.currentBranchId))) || (!owner && (ids.length > 1 || ids.some(id => id !== session.claims.branchId)))) throw new ApiError("Ngữ cảnh chi nhánh từ máy chủ không khớp phiên. Hãy đăng nhập lại hoặc tải lại.", 502);
