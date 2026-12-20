@@ -343,6 +343,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+@media (min-width: 1024px) {
+  .inventory-screen .inventory-stock-table th:nth-child(n+2):nth-child(-n+5),
+  .inventory-screen .inventory-stock-table td.inventory-number {
+    text-align: right;
+  }
+}
+
 .inventory-screen .inventory-filters {
   display: flex;
   flex-wrap: wrap;
