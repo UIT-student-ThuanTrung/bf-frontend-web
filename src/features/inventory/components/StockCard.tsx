@@ -1,4 +1,5 @@
-import { useStaffNames, shortCode } from "@/shared/auth/useStaffNames";
+import { MovementDocument } from "./MovementDocument";
+import { useStaffNames } from "@/shared/auth/useStaffNames";
 import { useState } from "react";
 import { ApiError, errorMessage } from "@/shared/api/client";
 import { formatVnd } from "@/shared/lib/format";
@@ -59,11 +60,8 @@ export function StockCard({ id, close }: { id: string; close: () => void }) {
         const delta = Number(row.qtyChange);
         const deltaClass = delta > 0 ? "inventory-pill is-active" : delta < 0 ? "inventory-pill is-danger" : "inventory-pill is-inactive";
         return <tr key={row.movementId}>
-          <td><code className="inventory-code-chip">{row.movementId}</code></td><td>{timezone ? branchDate(row.createdAt, timezone) : "Chưa xác thực múi giờ"}</td><td className="inventory-number"><span className={deltaClass}>{delta > 0 ? "+" : ""}{formatQuantity(row.qtyChange)}</span></td><td className="inventory-number">{formatQuantity(row.balanceAfter)}</td><td><span className="inventory-pill is-info">{REASONS[row.reason as keyof typeof REASONS] ?? row.reason}</span></td><td>{row.refId ? <details><summary className="cursor-pointer text-blue-700">{REASONS[row.reason as keyof typeof REASONS] ?? "Chứng từ"} {shortCode(row.refId)}</summary>
-            <p>Mã tham chiếu · {row.refId}</p><p>Người ghi nhận · {person(row.createdBy)}</p>
-            <p>Biến động · {formatQuantity(row.qtyChange)} {current.data?.baseUnit}</p>
-            <p>Giá tại thời điểm ghi nhận · {formatCost(row.costAtMoment)}</p>
-          </details> : "Không có chứng từ"}</td><td>{person(row.createdBy)}</td><td>{formatCost(row.costAtMoment)}</td><td>{formatCost(row.effectiveCostAtMoment)}</td><td>{formatCost(row.valuationAdjustment)}</td>
+          <td><code className="inventory-code-chip">{row.movementId}</code></td><td>{timezone ? branchDate(row.createdAt, timezone) : "Chưa xác thực múi giờ"}</td><td className="inventory-number"><span className={deltaClass}>{delta > 0 ? "+" : ""}{formatQuantity(row.qtyChange)}</span></td><td className="inventory-number">{formatQuantity(row.balanceAfter)}</td><td><span className="inventory-pill is-info">{REASONS[row.reason as keyof typeof REASONS] ?? row.reason}</span></td><td>{row.refId ? <MovementDocument row={row} label={REASONS[row.reason as keyof typeof REASONS] ?? "Chứng từ"}
+            person={person(row.createdBy)} unit={current.data?.baseUnit} /> : "Không có chứng từ"}</td><td>{person(row.createdBy)}</td><td>{formatCost(row.costAtMoment)}</td><td>{formatCost(row.effectiveCostAtMoment)}</td><td>{formatCost(row.valuationAdjustment)}</td>
         </tr>;
       })}</tbody></table></div>}
       <InventoryPagination data={history.data} busy={history.isFetching || context.busy} change={setPage} />

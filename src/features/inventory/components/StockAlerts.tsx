@@ -9,7 +9,7 @@ import { formatQuantity } from "../lib/inventory-format";
 
 const lot = z.object({
   tenantId: z.uuid(), branchId: z.uuid(), ingredientId: z.uuid(), lotId: z.uuid(),
-  remainingQuantity: z.number().nonnegative(), expiresAt: z.iso.datetime({ offset: true }), blocked: z.boolean(),
+  producedAt: z.iso.datetime({ offset: true }).optional(), remainingQuantity: z.number().nonnegative(), expiresAt: z.iso.datetime({ offset: true }), blocked: z.boolean(),
 });
 export function expiryLabel(expiresAt: string, now: number) {
   const left = Date.parse(expiresAt) - now;
@@ -58,7 +58,8 @@ export function StockAlerts() {
             const status = expiryLabel(l.expiresAt, Date.now());
             if (!status || !l.remainingQuantity || l.blocked) continue;
             expiring.push({ time: Date.parse(l.expiresAt), text: status + " · " + i.name + " · Lô " +
-              l.lotId.slice(0, 8).toUpperCase() + " · " + formatQuantity(l.remainingQuantity) + " " + i.baseUnit + " · HSD " +
+              l.lotId.slice(0, 8).toUpperCase() + (l.producedAt ? " · Sản xuất " +
+              new Date(l.producedAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "") + " · " + formatQuantity(l.remainingQuantity) + " " + i.baseUnit + " · HSD " +
               new Date(l.expiresAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) });
           }
         }

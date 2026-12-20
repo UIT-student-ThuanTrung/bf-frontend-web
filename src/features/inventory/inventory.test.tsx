@@ -5,11 +5,32 @@ import { Route, Routes } from "react-router";
 import { AdminLayout } from "@/features/admin/AdminLayout";
 import { endSession, getSessionSnapshot, startSession } from "@/shared/auth/session";
 import { AdminIngredientsPage, AdminStockPage, WarehousePage } from "@/features/inventory/pages/InventoryPages";
-import { balanceRow, bodyOf, branchA, branchB, defaultInventoryResponse, failure, ingredient, ingredientId, inventoryView, json, mockInventory, page, receiptId, tenantId, token } from "@/test/inventory-fixtures";
+import { movement, balanceRow, bodyOf, branchA, branchB, defaultInventoryResponse, failure, ingredient, ingredientId, inventoryView, json, mockInventory, page, receiptId, tenantId, token } from "@/test/inventory-fixtures";
 
 describe("Inventory screens theo approved scope", () => {
   beforeEach(() => { onlineManager.setOnline(true); endSession(); localStorage.clear(); startSession(token({ branch_id: branchA }), Date.now(), "Gian hàng thử"); });
   afterEach(() => { cleanup(); endSession(); vi.unstubAllGlobals(); vi.restoreAllMocks(); onlineManager.setOnline(true); });
+  it.each([branchA, branchB])("chỉ mở phiếu nhập đúng chi nhánh %s", async branchId => {
+    const fetcher = mockInventory(async (url, options) => {
+      const path = new URL(url).pathname;
+      if (path === "/api/v1/stock-movements") return json(page([{ ...movement, refType: "PURCHASE_RECEIPT_LINE", sourceDocumentId: ingredientId }]));
+      if (path === "/api/v1/stock-receipts/" + ingredientId) return json({
+        tenantId, branchId, receiptId: ingredientId,
+        lines: [{ lineId: movement.refId, rawName: "Bột nguyên liệu", purchaseUnit: "kg", quantity: 5 }],
+      });
+      return defaultInventoryResponse(url, options);
+    });
+    inventoryView(<AdminStockPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Thẻ kho BOT" }, { timeout: 4000 }));
+    const summary = await screen.findByText(/Phiếu nhập #/);
+    expect(fetcher.mock.calls.some(([url]) => String(url).includes("/stock-receipts/"))).toBe(false);
+    fireEvent.click(summary);
+    if (branchId === branchA) expect(await screen.findByText("Bột nguyên liệu · 5 kg")).toBeInTheDocument();
+    else {
+      await screen.findByText(/Chứng từ không khớp/);
+      expect(screen.queryByText(/Bột nguyên liệu/)).toBeNull();
+    }
+  });
   it("loading/empty/error/manual retry giữ bộ lọc, không bịa data", async () => {
     let finish: ((value: Response) => void) | undefined; let first = true;
     const fetcher = mockInventory(async (url, options) => {
