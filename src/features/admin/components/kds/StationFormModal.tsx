@@ -1,3 +1,4 @@
+import { useSession } from "@/shared/auth/useSession";
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { listPrinters, type CreatePrepAreaRequest, type PrepAreaResponse, type UpdatePrepAreaRequest } from "@/features/kds/api/kds-api";
@@ -8,6 +9,7 @@ export interface StationFormModalProps {
   mode: "create" | "edit";
   initial?: PrepAreaResponse | null;
   branchId?: string;
+  stations?: PrepAreaResponse[];
   defaultSortOrder: number;
   isSubmitting: boolean;
   onClose: () => void;
@@ -22,6 +24,7 @@ export function StationFormModal({
   mode,
   initial,
   branchId,
+  stations = [],
   defaultSortOrder,
   isSubmitting,
   onClose,
@@ -39,7 +42,17 @@ export function StationFormModal({
     printer.active && (printer.role === "KITCHEN" || printer.role === "BAR"),
   );
   const selectedPrinter = printers.find((printer) => printer.id === printerChoice);
-  const [kdsDeviceId, setKdsDeviceId] = useState(initial?.kdsDeviceId ?? "");
+  const tenantId = useSession()?.claims.tenantId;
+  const screens = new Map<string, string[]>();
+  for (const station of stations) {
+    const id = station.kdsDeviceId;
+    if (id && tenantId && branchId && station.tenantId === tenantId && station.branchId === branchId &&
+        station.isActive !== false && UUID_REGEX.test(id)) {
+      screens.set(id, [...(screens.get(id) ?? []), station.areaName + " (" + station.areaCode + ")"]);
+    }
+  }
+  const [choice, setChoice] = useState("");
+  const [manualId, setManualId] = useState("");
   const [sortOrder, setSortOrder] = useState(String(initial?.sortOrder ?? defaultSortOrder));
   const [isDefault, setIsDefault] = useState(Boolean(initial?.isDefault));
   const [isActive, setIsActive] = useState(initial?.isActive !== false);
@@ -53,9 +66,13 @@ export function StationFormModal({
       return;
     }
 
-    const trimmedDevice = kdsDeviceId.trim();
+    const trimmedDevice = choice === "manual" ? manualId.trim() : choice;
+    if ((choice === "manual" && !trimmedDevice) || (choice && choice !== "manual" && !screens.has(choice))) {
+      setFormError("Chọn màn hình đang liên kết hoặc nhập mã màn hình mới.");
+      return;
+    }
     if (trimmedDevice && !UUID_REGEX.test(trimmedDevice)) {
-      setFormError("Hãy sao chép đầy đủ mã thiết bị màn hình bếp hoặc để trống.");
+      setFormError("Hãy sao chép đầy đủ mã liên kết của màn hình bếp.");
       return;
     }
 
@@ -152,13 +169,19 @@ export function StationFormModal({
           />
         </div>
 
-        <Input
-          id="st-device"
-          label="Mã liên kết màn hình bếp (không bắt buộc)"
-          placeholder="Để trống nếu chưa gán thiết bị cố định"
-          value={kdsDeviceId}
-          onChange={(e) => setKdsDeviceId(e.target.value)}
-        />
+        <div className="grid gap-1">
+          <label htmlFor="st-device" className="text-sm font-medium">Màn hình bếp (không bắt buộc)</label>
+          <select id="st-device" className="w-full rounded-lg border border-slate-300 p-2" value={choice}
+            onChange={e => { setChoice(e.target.value); setFormError(null); }}>
+            <option value="">{initial?.kdsDeviceId ? "Giữ màn hình hiện tại · " + initial.areaName : "Chưa gán màn hình"}</option>
+            {[...screens].filter(([id]) => id !== initial?.kdsDeviceId).map(([id, names]) =>
+              <option key={id} value={id}>Dùng chung với {names.join(", ")}</option>)}
+            <option value="manual">Liên kết màn hình khác bằng mã</option>
+          </select>
+          {choice === "manual" ? <Input id="st-link-code" label="Mã liên kết của màn hình bếp"
+            value={manualId} onChange={e => setManualId(e.target.value)} required /> :
+            <p className="text-xs text-slate-600">Chỉ liệt kê màn hình đã liên kết với trạm đang hoạt động tại chi nhánh này.</p>}
+        </div>
 
         <div className="space-y-2 pt-1">
           <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">

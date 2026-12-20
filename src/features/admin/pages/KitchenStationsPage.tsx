@@ -194,8 +194,12 @@ export function KitchenStationsPage() {
                     </div>
                     {st.kdsDeviceId && (
                       <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 sm:col-span-2">
-                        <dt className="text-xs text-slate-600">Thiết bị KDS</dt>
-                        <dd className="mt-1 break-all font-mono text-xs text-slate-800">{shortCode(st.kdsDeviceId)}</dd>
+                        <dt className="text-xs text-slate-600">Màn hình bếp</dt>
+                        <dd className="mt-1 text-sm">Đã liên kết · {st.areaName} ({st.areaCode})
+                          <details><summary className="cursor-pointer text-xs">Mã hỗ trợ {shortCode(st.kdsDeviceId)}</summary>
+                            <code className="break-all text-xs">{st.kdsDeviceId}</code>
+                          </details>
+                        </dd>
                       </div>
                     )}
                   </dl>
@@ -290,6 +294,7 @@ export function KitchenStationsPage() {
 
       {stationModal && (
         <StationFormModal
+          stations={stations}
           mode={stationModal.mode}
           branchId={branch?.branchId}
           initial={stationModal.station}
