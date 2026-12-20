@@ -14,12 +14,13 @@ const labels: Record<string, string> = {
   REVIEW_COUNTER_REVOKED: "Quầy bị thu hồi", REVIEW_MULTIPLE_CREDITS: "Nhiều lần chuyển tiền",
 };
 
-export function OrderList({ reviews = false, action }: {
+export function OrderList({ reviews = false, initialSearch = "", action }: {
   reviews?: boolean;
+  initialSearch?: string;
   action: (row: OrderRow, refresh: () => void) => ReactNode;
 }) {
   const [page, setPage] = useState(0);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
   const query = useOrderLookup(reviews, search, page);
   return <section className="my-4 grid gap-3 rounded-xl border bg-white p-4">
     <form className="flex flex-wrap gap-2" onSubmit={event => {
@@ -28,7 +29,7 @@ export function OrderList({ reviews = false, action }: {
       if (search === text && !page) void query.refetch();
       setSearch(text); setPage(0);
     }}>
-      <input className="min-w-0 flex-1 rounded-lg border px-3" name="search" aria-label="Tra cứu đơn"
+      <input className="min-w-0 flex-1 rounded-lg border px-3" name="search" defaultValue={initialSearch} aria-label="Tra cứu đơn"
         placeholder={reviews ? "Mã đơn hoặc tham chiếu VietQR" : "Đầu mã đơn hoặc số mang đi"}
         maxLength={37} pattern="#?[A-Za-z0-9_\\-]{0,36}" />
       <Button type="submit" disabled={query.isFetching}>Tra cứu</Button>

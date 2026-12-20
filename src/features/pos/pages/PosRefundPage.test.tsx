@@ -41,6 +41,9 @@ it("shows the original QR payment without enabling the cash refund action", asyn
   visit("MANAGER");
   findOrder();
   await screen.findByText(/VietQR ·/);
+  const code = "#" + receiptId.slice(0, 8).toUpperCase();
+  expect(screen.getByText("Đơn " + code)).toBeTruthy();
+  expect((screen.getByLabelText("Mã đơn") as HTMLInputElement).value).toBe(code);
   expect(screen.queryByRole("button", { name: "Hoàn toàn bộ tiền mặt" })).toBeNull();
 });
 
@@ -189,4 +192,15 @@ it("reports the Cashflow acknowledgement even while another service is pending",
   posted = true;
   fireEvent.click(screen.getByRole("button", { name: "Kiểm tra lại sổ quỹ" }));
   await screen.findByText("Đã ghi khoản chi vào sổ quỹ.");
+});
+
+it("asks for a selection before opening a short order code", async () => {
+  mockInventory(async () => json([paid]));
+  visit("MANAGER");
+  const prefix = receiptId.slice(0, 8).toUpperCase();
+  fireEvent.change(screen.getByLabelText("Mã đơn"), { target: { value: "#" + prefix } });
+  fireEvent.click(screen.getByRole("button", { name: "Tìm đơn" }));
+  await screen.findByRole("button", { name: "Xem đơn" });
+  expect((screen.getByLabelText("Tra cứu đơn") as HTMLInputElement).value).toBe(prefix);
+  expect(screen.queryByText(/Đã thu/)).toBeNull();
 });
