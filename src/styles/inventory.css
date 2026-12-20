@@ -451,8 +451,9 @@
 
 .inventory-warehouse {
   min-height: 100vh;
-  padding: 24px;
-  font-size: 15px;
+  max-width: 1280px;
+  margin-inline: auto;
+  padding: 20px 24px 36px;
   background: var(--color-bg-canvas, #f8fafc);
 }
 
@@ -462,16 +463,16 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
-  padding: 12px 16px;
-  margin-bottom: 20px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
   background: #fff;
   color: #0f172a;
   border: 1px solid #e2e8f0;
-  border-radius: var(--radius-xl, 16px);
+  border-radius: 12px;
 }
 
 .inventory-warehouse-header .inventory-brand {
-  font-size: 18px;
+  font-size: 16px;
   color: #0f172a;
   margin: 0;
 }
@@ -484,8 +485,11 @@
 }
 
 .inventory-warehouse .inventory-context-compact {
-  gap: 8px;
-  margin-bottom: 16px;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  margin-bottom: 22px;
+  box-shadow: none;
 }
 
 .inventory-context-compact p {
@@ -509,31 +513,105 @@
   background: #f8fafc;
 }
 
-.inventory-warehouse summary {
-  font-size: 16px;
+.inventory-warehouse main summary {
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 13px;
+  line-height: 22px;
 }
 
-.inventory-warehouse :is(input:not([type=checkbox]), select, textarea, button),
-.inventory-warehouse .inventory-number {
-  font-size: 16px;
-  min-height: 48px;
+.inventory-warehouse main .inventory-filters {
+  padding: 10px 12px;
+  border-radius: 10px;
+  box-shadow: none;
 }
 
-.inventory-warehouse :is(.cp4-dialog, table) {
-  font-size: 15px;
+.inventory-warehouse main .receipt-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
-.inventory-warehouse .cp4-dialog :is(input:not([type=checkbox]), select, textarea, button),
-.inventory-warehouse .cp4-error {
-  font-size: 16px;
+.inventory-warehouse main .receipt-filters label {
+  flex: 0 1 220px;
+  min-width: 0;
 }
 
-.inventory-warehouse h1 {
-  font-size: 22px;
+.inventory-warehouse .receipt-list td {
+  height: auto;
+  padding: 10px 12px;
 }
 
-.inventory-warehouse h2 {
-  font-size: 18px;
+.inventory-warehouse .receipt-list summary {
+  min-height: 32px;
+  padding: 4px 0;
+  border: none;
+  background: transparent;
+  color: #475569;
+  box-shadow: none;
+}
+
+.inventory-warehouse .receipt-list .receipt-financial {
+  border: none;
+  padding: 0;
+  background: transparent;
+}
+
+.inventory-warehouse .receipt-list .receipt-financial p {
+  margin: 4px 0 0;
+  color: #475569;
+  font-size: 13px;
+}
+
+.inventory-warehouse .receipt-list .cp4-actions {
+  gap: 6px;
+  margin: 0;
+}
+
+.inventory-warehouse .receipt-list .cp4-actions button {
+  min-height: 36px;
+  padding: 6px 10px;
+}
+
+.stocktake-workspace .inventory-title .cp4-actions {
+  margin: 0;
+}
+
+.stocktake-workspace form.stocktake-create {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  margin: 0;
+}
+
+.stocktake-create label {
+  flex: 0 1 340px;
+  min-width: 0;
+}
+
+.stocktake-list {
+  display: grid;
+  gap: 8px;
+}
+
+.stocktake-list > [role="status"] {
+  padding: 18px 12px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 8px;
+  color: #475569;
+  text-align: center;
+}
+
+.stocktake-list button.stocktake-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  text-align: left;
+}
+
+.stocktake-row span {
+  color: #475569;
 }
 
 .inventory-admin-shell main {
@@ -627,7 +705,13 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .inventory-warehouse {
-    padding: 16px;
+    padding: 12px;
+  }
+  .inventory-warehouse .receipt-list td {
+    padding: 6px 0;
+  }
+  .inventory-warehouse main :is(button, summary) {
+    min-height: 44px;
   }
   .inventory-screen .inventory-filters {
     display: grid;

@@ -89,8 +89,12 @@ function BranchHeader({ compact, branchInHeader }: { compact: boolean; branchInH
     ) : <>
       {!query.data.branches.length && <p role="status">{owner ? "Chưa có chi nhánh hoạt động đủ điều kiện." : "Chưa có chi nhánh được phân công đang hoạt động."} Danh mục dùng chung toàn gian hàng vẫn có thể sử dụng theo quyền.</p>}
       {branchInHeader && owner && query.data.canSwitch && !context.branch && <p className="inventory-meta">Chọn chi nhánh trên thanh điều hướng.</p>}
-      {compact && !branchInHeader ? <details><summary>{owner && query.data.canSwitch ? "Đổi chi nhánh" : "Thông tin phạm vi"}</summary><p className="inventory-meta">Gian hàng: {name}{context.branch && ` · ${context.branch.timezone}`}</p>{help}{owner && query.data.canSwitch && selector}</details> : null}
-      {!owner && <p className="inventory-meta">Nhân viên chỉ làm việc tại chi nhánh được phân công.</p>}
+      {compact && !branchInHeader && owner && query.data.canSwitch && <details>
+        <summary>Đổi chi nhánh</summary>
+        {help}
+        {selector}
+      </details>}
+      {!owner && !compact && <p className="inventory-meta">Nhân viên chỉ làm việc tại chi nhánh được phân công.</p>}
     </>}
     {action.message && <p role="alert" className="cp4-error">{action.message}</p>}
   </section>;
