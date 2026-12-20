@@ -9,6 +9,8 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
+      // Use the browser bundle so SockJS does not require Node's global in Vite dev.
+      "sockjs-client": "sockjs-client/dist/sockjs.js",
     },
   },
   server: {

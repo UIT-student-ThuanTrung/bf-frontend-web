@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { endSession, startSession } from "@/shared/auth/session";
 import { branchA, branchB, ingredientId, inventoryView, json, mockInventory, otherId, receiptId, tenantId, token } from "@/test/inventory-fixtures";
+import { lineProgress } from "../api/ready";
 import { WaiterReady } from "./WaiterReady";
 
 const realtime = vi.hoisted(() => ({
@@ -97,4 +98,17 @@ it("does not reuse the source table notice after moving the line away", async ()
   order.items.shift();
   realtime.connect.mock.calls.at(-1)?.[0].onConnect?.();
   await waitFor(() => expect(screen.queryByRole("button")).toBeNull());
+});
+
+it("shows kitchen progress only for a matching branch, sale, batch and line", () => {
+  const part = { ticketId: otherId, orderItemId: ingredientId };
+  const sale = { tenantId, branchId: branchA, orderId: receiptId, batches: [{ batchId: branchB, parts: [part] }] };
+  const row = { ...sale, id: otherId, batchId: branchB, orderType: "DINE_IN", status: "SERVED",
+    items: [{ ...part, productName: "Bánh", status: "SERVED" }] };
+  expect(lineProgress(sale, [row]).get(ingredientId)).toBe("SERVED");
+  expect(lineProgress(sale, [{ ...row, batchId: tenantId }]).size).toBe(0);
+  expect(lineProgress(sale, [row, row]).size).toBe(0);
+  expect(() => lineProgress(sale, [{ ...row, tenantId: otherId }])).toThrow();
+  expect(() => lineProgress(sale, [{ ...row, branchId: branchB }])).toThrow();
+  expect(() => lineProgress(sale, [{ ...row, orderId: otherId }])).toThrow();
 });
