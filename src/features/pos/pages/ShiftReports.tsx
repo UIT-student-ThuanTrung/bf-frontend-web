@@ -105,7 +105,7 @@ export function BranchShifts({ disabled }: { disabled: boolean }) {
       </div>
       {!!pending && <p role="alert" className="cp4-error">{pending} ca cần duyệt chênh lệch</p>}
       {!query.data.length && <p style={{ color: "#64748b" }}>Chưa có ca tại chi nhánh.</p>}
-      {query.data.map(row => <article key={shortCode(row.shiftId)} className="shift-item-card">
+      {query.data.map(row => <article key={row.shiftId} className="shift-item-card">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
           <strong>{row.label} · {statusName(row.status)}</strong>
           <span className={row.status === "OPEN" ? "shift-pill is-open" : row.status === "VARIANCE_REVIEW" ? "shift-pill is-warning" : "shift-pill is-locked"}>{statusName(row.status)}</span>

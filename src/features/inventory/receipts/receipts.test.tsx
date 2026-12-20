@@ -8,7 +8,7 @@ import { actorId, eventId, managerId, originalId, receipt, receiptService } from
 
 async function openReceipts() { inventoryView(<WarehousePage />); fireEvent.click(await screen.findByRole("button", { name: "Phiếu nhập" })); await screen.findByRole("heading", { name: "Phiếu nhập" }); }
 async function openDraft() { await openReceipts(); fireEvent.click(await screen.findByRole("button", { name: /Tiếp tục nháp/ })); await screen.findByLabelText("Tên theo chứng từ"); }
-async function review() { fireEvent.click(screen.getByRole("button", { name: "Lưu và đối soát" })); await screen.findByRole("region", { name: "Cảnh báo giá từ máy chủ" }); }
+async function review() { fireEvent.click(screen.getByRole("button", { name: "Lưu và đối soát" })); await screen.findByRole("region", { name: "Cảnh báo thay đổi giá" }); }
 async function approve(action: "giá" | "điều chỉnh") {
   fireEvent.click(screen.getByRole("button", { name: action === "giá" ? "Xin phê duyệt giá nhập" : "Xin phê duyệt điều chỉnh" }));
   const dialog = within(await screen.findByRole("dialog")); fireEvent.change(await dialog.findByLabelText("Người duyệt đủ điều kiện"), { target: { value: managerId } });

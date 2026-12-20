@@ -1,3 +1,4 @@
+import { shortCode } from "@/shared/auth/useStaffNames";
 import { businessLabel } from "@/shared/lib/business-labels";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -109,7 +110,7 @@ function RecipeDetail({ scope, target, variantId, graph, materials }: { scope: (
     {(owner.isPending || (!!owner.data && current.isPending)) && <p role="status">Đang tải công thức…</p>}
     {owner.isError && <ReadError error={owner.error} retry={() => void owner.refetch()} />}{current.isError && <ReadError error={current.error} retry={() => void current.refetch()} />}
     {current.data === null && <p role="alert" className="recipe-alert-box">Thiếu công thức hiệu lực. Bán hàng vẫn được phép; nguyên liệu chưa có công thức bị loại khỏi dự toán và được cảnh báo.</p>}
-    {current.data && <RecipeRead recipe={current.data} labels={labels} />}
+    {current.data && <RecipeRead graph={graph} recipe={current.data} labels={labels} />}
     {history.isError && <ReadError error={history.error} retry={() => void history.refetch()} />}
     {unknown && <div role="alert" className="recipe-alert-box"><p>Chưa xác định kết quả công bố. Không tự gửi lại. Hãy đọc lịch sử máy chủ; một phiên bản giống nội dung chưa chứng minh là lần gửi này.</p><button disabled={action.busy || history.isFetching} onClick={() => { void history.refetch().then(result => { setChecked(result.isSuccess); setHistoryOpen(result.isSuccess); }); }}>Kiểm tra lịch sử máy chủ</button>{checked && <><label><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} />Tôi đã đối chiếu lịch sử; lần tiếp theo là thao tác tạo mới có chủ ý, có thể tạo thêm phiên bản.</label><button disabled={!ack || action.busy} onClick={() => { finishPublish(attemptKey); setUnknown(false); setChecked(false); setAck(false); }}>Cho phép thao tác mới</button></>}</div>}
     {action.message && <p role="alert" className="cp4-error">{action.message}</p>}{validation && <p role="alert" id="recipe-validation" className="cp4-error">{validation}</p>}{success && <p role="status" className="cp4-success">{success}</p>}
@@ -120,24 +121,24 @@ function RecipeDetail({ scope, target, variantId, graph, materials }: { scope: (
       <h3 style={{ margin: 0 }}>Dự toán Size và tùy chọn đã chọn</h3>
       <p style={{ color: "#64748b", fontSize: 13 }}>Chỉ đọc; không giữ tồn kho. Không tự chọn tùy chọn bắt buộc.</p>
       <form onSubmit={e => { e.preventDefault(); try { setValidation(""); setPreviewInput({ quantity: api.previewQuantity(previewQuantity), options: [...selectedOptions], at: effectiveAt(previewAt) }); } catch (error) { setValidation(error instanceof Error ? error.message : "Kiểm tra dự toán."); } }}><fieldset disabled={action.busy}><div className="recipe-row"><label>Số lượng bán<input required inputMode="decimal" value={previewQuantity} onChange={e => { setPreviewQuantity(e.target.value); setPreviewInput(null); }} /></label><label>Thời điểm dự toán (giờ Việt Nam)<input type="datetime-local" value={previewAt} onChange={e => { setPreviewAt(e.target.value); setPreviewInput(null); }} /></label></div>{graph.optionGroups.map(group => <fieldset key={group.optionGroupId}><legend>{group.groupName} · chọn {group.minSelect}–{group.maxSelect}{group.required ? " · bắt buộc" : ""}</legend><div style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px" }}>{group.options.map(item => <label key={item.optionItemId} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><input type="checkbox" checked={selectedOptions.includes(item.optionItemId)} onChange={e => { setSelectedOptions(ids => e.target.checked ? [...ids, item.optionItemId] : ids.filter(id => id !== item.optionItemId)); setPreviewInput(null); }} />{item.itemName}{item.topping ? " · topping" : ""}</label>)}</div></fieldset>)}<div><button className="primary" disabled={preview.isFetching}>Xem dự toán</button></div></fieldset></form>
-      {preview.isFetching && <p role="status">Đang tính dự toán…</p>}{preview.isError && <ReadError error={preview.error instanceof ApiError ? preview.error : new Error("Dữ liệu dự toán không hợp lệ.")} retry={() => void preview.refetch()} />}{preview.data && <div aria-live="polite" style={{ display: "grid", gap: 8 }}><p style={{ fontSize: 13, color: "#64748b" }}>Máy chủ tính tại {date(preview.data.at)}</p>{preview.data.warnings.map((warning, i) => <p role="alert" className="recipe-alert-box" key={i}>{warning.message} · {warning.ownerId}</p>)}{!preview.data.deductions.length && <p>Không có lượng tiêu hao có thể tính từ công thức hiệu lực.</p>}<ul>{preview.data.deductions.map(row => <li key={row.ingredientId}>{labels.get(row.ingredientId) ?? row.ingredientId}: {row.totalStockDeduction} {row.stockUnit}</li>)}</ul><p style={{ fontSize: 13, color: "#64748b" }}>Phiên bản đã dùng: {preview.data.recipes.map(row => `${businessLabel(row.ownerType)} v${row.version}`).join(", ") || "Chưa có"}</p></div>}
+      {preview.isFetching && <p role="status">Đang tính dự toán…</p>}{preview.isError && <ReadError error={preview.error instanceof ApiError ? preview.error : new Error("Dữ liệu dự toán không hợp lệ.")} retry={() => void preview.refetch()} />}{preview.data && <div aria-live="polite" style={{ display: "grid", gap: 8 }}><p style={{ fontSize: 13, color: "#64748b" }}>Máy chủ tính tại {date(preview.data.at)}</p>{preview.data.warnings.map((warning, i) => <p role="alert" className="recipe-alert-box" key={i}>{warning.message} · {warning.ownerId === variantId ? "Công thức nền" : graph.optionGroups.flatMap(group => group.options).find(item => item.optionItemId === warning.ownerId)?.itemName ?? shortCode(warning.ownerId)}</p>)}{!preview.data.deductions.length && <p>Không có lượng tiêu hao có thể tính từ công thức hiệu lực.</p>}<ul>{preview.data.deductions.map(row => <li key={row.ingredientId}>{labels.get(row.ingredientId) ?? shortCode(row.ingredientId)}: {row.totalStockDeduction} {row.stockUnit}</li>)}</ul><p style={{ fontSize: 13, color: "#64748b" }}>Phiên bản đã dùng: {preview.data.recipes.map(row => `${businessLabel(row.ownerType)} v${row.version}`).join(", ") || "Chưa có"}</p></div>}
     </section>
-    {historyOpen && <Dialog title="Lịch sử công thức — chỉ đọc" busy={action.busy} onClose={() => setHistoryOpen(false)}>{history.data?.length ? history.data.map(recipe => <RecipeRead key={recipe.recipeId} recipe={recipe} labels={labels} />) : <p>Chưa có phiên bản.</p>}</Dialog>}
+    {historyOpen && <Dialog title="Lịch sử công thức — chỉ đọc" busy={action.busy} onClose={() => setHistoryOpen(false)}>{history.data?.length ? history.data.map(recipe => <RecipeRead graph={graph} key={recipe.recipeId} recipe={recipe} labels={labels} />) : <p>Chưa có phiên bản.</p>}</Dialog>}
   </section>;
 }
 function date(value: string) { return new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "medium", timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(value)); }
-function RecipeRead({ recipe, labels }: { recipe: api.Recipe; labels: Map<string, string> }) {
+function RecipeRead({ recipe, labels, graph }: { graph: api.Owner; recipe: api.Recipe; labels: Map<string, string> }) {
   return <article className="recipe-version">
     <div className="recipe-version-head">
-      <h3>Phiên bản {recipe.version} · {recipe.status}</h3>
-      <span style={{ fontSize: 12, color: "#64748b" }}>Hiệu lực {date(recipe.effectiveFrom)} · {recipe.recipeId}</span>
+      <h3>Phiên bản {recipe.version} · {businessLabel(recipe.status)}</h3>
+      <span style={{ fontSize: 12, color: "#64748b" }}>Hiệu lực {date(recipe.effectiveFrom)}</span>
     </div>
     <div className="recipe-table-wrap">
       <table>
         <thead><tr><th>Nguyên liệu</th><th>Định lượng</th><th>Hao hụt</th><th>Quy đổi kho</th></tr></thead>
         <tbody>
           {recipe.lines.map(row => <tr key={row.ingredientId}>
-            <td><strong>{labels.get(row.ingredientId) ?? row.ingredientId}</strong></td>
+            <td><strong>{labels.get(row.ingredientId) ?? shortCode(row.ingredientId)}</strong></td>
             <td>{row.quantity} {row.unit}</td>
             <td>hao hụt {row.wastePct}%</td>
             <td>quy đổi {row.conversionFactor} ({row.stockUnit})</td>
@@ -145,6 +146,6 @@ function RecipeRead({ recipe, labels }: { recipe: api.Recipe; labels: Map<string
         </tbody>
       </table>
     </div>
-    {recipe.optionPolicies.map(policy => <details key={policy.optionGroupId}><summary>Nhóm {policy.optionGroupId}: {policy.impact === "DISPLAY_ONLY" ? "Chỉ hiển thị" : "Thay định lượng"}</summary>{policy.options.map(option => <p key={option.optionItemId}>{option.optionItemId}: {option.action === "NO_CHANGE" ? "Không đổi" : option.replacements.map(row => `${labels.get(row.ingredientId) ?? row.ingredientId}: ${row.quantity} ${row.unit}`).join("; ")}</p>)}</details>)}
+    {recipe.optionPolicies.map(policy => <details key={policy.optionGroupId}><summary>Nhóm {graph.optionGroups.find(group => group.optionGroupId === policy.optionGroupId)?.groupName ?? shortCode(policy.optionGroupId)}: {policy.impact === "DISPLAY_ONLY" ? "Chỉ hiển thị" : "Thay định lượng"}</summary>{policy.options.map(option => <p key={option.optionItemId}>{graph.optionGroups.find(group => group.optionGroupId === policy.optionGroupId)?.options.find(item => item.optionItemId === option.optionItemId)?.itemName ?? shortCode(option.optionItemId)}: {option.action === "NO_CHANGE" ? "Không đổi" : option.replacements.map(row => `${labels.get(row.ingredientId) ?? shortCode(row.ingredientId)}: ${row.quantity} ${row.unit}`).join("; ")}</p>)}</details>)}
   </article>;
 }

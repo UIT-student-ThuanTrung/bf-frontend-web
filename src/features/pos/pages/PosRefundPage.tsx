@@ -174,7 +174,7 @@ function RefundWorkspace({ admin }: { admin: boolean }) {
     </div>}
     {receipt && <div className="mt-4 grid gap-2">
       <div role="status">
-        <p>Order đã xác nhận hoàn tiền.</p>
+        <p>Đã xác nhận hoàn tiền cho đơn hàng.</p>
         <p className="select-text break-all">Mã thao tác {receipt}</p>
         {posting.data === "ACKNOWLEDGED" && <p>Đã ghi khoản chi vào sổ quỹ.</p>}
         {posting.data === "PENDING" && <p>Đang chờ sổ quỹ ghi nhận khoản chi.</p>}
