@@ -23,6 +23,7 @@ export function AccountProfilePage() {
   const { branch } = useActiveBranch();
   const { logout, pending: loggingOut } = useLogout("/login");
 
+  const [copyNotice, setCopyNotice] = useState("");
   const [switchNotice, setSwitchNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [switchingId, setSwitchingId] = useState<string | null>(null);
 
@@ -199,6 +200,19 @@ export function AccountProfilePage() {
               <span className="text-slate-400">Chi nhánh:</span> {claims.branchId ?? "—"}
             </div>
           </div>
+          <button type="button" className="mt-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText([
+                  "Tài khoản: " + claims.subject, "Gian hàng: " + claims.tenantId,
+                  "Chi nhánh: " + (claims.branchId ?? "Chưa chọn"),
+                ].join("\n"));
+                setCopyNotice("Đã sao chép mã hỗ trợ.");
+              } catch {
+                setCopyNotice("Không thể sao chép tự động. Hãy chọn và sao chép các mã ở trên.");
+              }
+            }}>Sao chép mã hỗ trợ</button>
+          <p role="status" className="mt-1 text-sm">{copyNotice}</p>
         </details>
       </div>
 
