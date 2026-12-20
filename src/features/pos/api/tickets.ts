@@ -30,6 +30,7 @@ const ticket = z.object({
   holdsTable: z.boolean(), status: z.enum(["DRAFT","PENDING","PAID","PARTIALLY_REFUNDED","REFUNDED","CANCELLED"]),
   finalPayable: money, paidTotal: money, balanceDue: money, items: line.array(), payments: payment.array(),
   orderDiscount: discountInput.extend({ appliedAmount: money }).nullable().transform(value => value ?? undefined).optional(),
+  batches: z.array(z.object({ batchId: uuid, parts: z.array(z.object({ orderItemId: uuid, ticketId: uuid })) })).optional(),
   lineDiscounts: z.array(discountInput.extend({ orderItemId: uuid, totalDiscount: money })).optional(),
 }) satisfies z.ZodType<Schema["Order_View"]>;
 const session = z.object({ orderId: uuid, amount: money.positive(), reference: z.string().min(1),
@@ -42,6 +43,7 @@ export type QrSession = z.infer<typeof session>;
 export type Sale = { tableId: string | null; orderId: string; shiftId: string };
 export type Command = Sale & { key: string; version: number } & (
   | { kind: "discard" }
+  | { kind: "release-table" }
   | { kind: "move-table"; body: Schema["Order_MoveTableInput"] }
   | { kind: "move-items" | "split"; body: Schema["Order_SplitOrderInput"] }
   | { kind: "merge"; targetTable: string; body: Schema["Order_MergeOrderInput"] }
@@ -81,15 +83,15 @@ async function openDrawer(signal: AbortSignal) {
   if (!state.shiftId || state.status !== "OPEN") throw new ApiError("Cần ca đang mở tại quầy.", 409);
   return { label: current.label, shiftId: state.shiftId };
 }
-export function checked(data: unknown, sale: Sale, discarded = false) {
+export function checked(data: unknown, sale: Sale, closing?: "CANCELLED" | "PAID") {
   const value = ticket.parse(data);
   const c = scope();
   const takeaway = sale.tableId === null;
   const wrongKind = takeaway
     ? value.orderType !== "TAKEAWAY" || value.holdsTable || !/^\d{3,10}$/.test(value.queueNo ?? "")
-    : value.orderType === "TAKEAWAY" || (!discarded && !value.holdsTable);
+    : value.orderType === "TAKEAWAY" || (!closing && !value.holdsTable);
   if (wrongKind || value.orderId !== sale.orderId || value.branchId !== c.branchId || value.tenantId !== c.tenantId ||
-    value.tableId !== sale.tableId || value.shiftId !== sale.shiftId || (discarded && (value.holdsTable || value.status !== "CANCELLED")))
+    value.tableId !== sale.tableId || value.shiftId !== sale.shiftId || (closing && (value.holdsTable || value.status !== closing)))
     throw new ApiError("Đơn không thuộc bàn và ca hiện tại. Vui lòng kiểm tra quầy gốc.", 409);
   if (value.status === "PAID" && (value.balanceDue !== 0 || value.finalPayable !== value.paidTotal))
     throw new ApiError("Cần kiểm tra lại số tiền trên đơn.", 502);
@@ -150,7 +152,7 @@ export async function menu(signal: AbortSignal) {
 }
 export async function commit(command: Command, signal: AbortSignal) {
   const { role } = scope();
-  if ((role === "WAITER" && ["pay","vietqr","discard","equal-bills","merge","split"].includes(command.kind)) ||
+  if ((role === "WAITER" && ["pay","vietqr","discard","release-table","equal-bills","merge","split"].includes(command.kind)) ||
       ((role === "OWNER" || role === "MANAGER") && (command.kind !== "pay" || !command.body.substituteReason?.trim())))
     throw new ApiError("Không đủ quyền hoặc thiếu lý do xử lý thay.", 403);
   const { tableId, orderId, key, version, kind } = command;
@@ -161,7 +163,7 @@ export async function commit(command: Command, signal: AbortSignal) {
     const data = await apiClient(kind === "create" ? prefix : path(orderId) + "/" + kind, {
       method: "POST", signal, idempotencyKey: key,
       headers: kind === "create" || kind === "vietqr" ? {} : { "If-Match": '"' + version + '"' },
-      body: kind === "vietqr" || kind === "discard" ? undefined : command.body,
+      body: kind === "vietqr" || kind === "discard" || kind === "release-table" ? undefined : command.body,
     });
     if (kind === "vietqr") {
       const qr = session.parse(data);
@@ -172,7 +174,7 @@ export async function commit(command: Command, signal: AbortSignal) {
       const expected = command.kind === "merge"
         ? { ...command, tableId: command.targetTable, orderId: command.body.targetOrderId }
         : command.kind === "move-table" ? { ...command, tableId: command.body.targetTableId } : command;
-      checked(result.order, expected, kind === "discard");
+      checked(result.order, expected, kind === "discard" ? "CANCELLED" : kind === "release-table" ? "PAID" : undefined);
     }
     if (!signal.aborted && (kind === "items" || kind === "discard")) clearItem(command);
     if (pending.get(slot) === command) pending.delete(slot);
