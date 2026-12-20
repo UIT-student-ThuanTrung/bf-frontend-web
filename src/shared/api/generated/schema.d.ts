@@ -3276,6 +3276,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ingredients/pos-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** US-29 Active ingredient codes, names and units for recording actual usage */
+        get: operations["usage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -8385,6 +8402,25 @@ export interface components {
             code?: number;
             message?: string;
             data?: components["schemas"]["Order_OrderLookup"][];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        UsageIngredient: {
+            /** Format: uuid */
+            ingredientId?: string;
+            ingredientCode?: string;
+            name?: string;
+            baseUnit?: string;
+        };
+        ApiResponseListUsageIngredient: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["UsageIngredient"][];
             errors?: {
                 [key: string]: string;
             };
@@ -17614,6 +17650,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Order_ApiResponseListOrderLookup"];
+                };
+            };
+        };
+    };
+    usage: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListUsageIngredient"];
                 };
             };
         };

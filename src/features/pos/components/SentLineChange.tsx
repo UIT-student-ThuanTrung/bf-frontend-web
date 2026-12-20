@@ -1,3 +1,4 @@
+import { UsagePicker, usagePayload, type ActualUsage } from "./UsagePicker";
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
@@ -31,7 +32,7 @@ export function SentLineChange({ order, disabled, lock, done }: {
   const [note, setNote] = useState("");
   const [reviewer, review] = useState("");
   const [pin, setPin] = useState("");
-  const [usage, record] = useState<Record<string, string>>({});
+  const [usage, record] = useState<Record<string, ActualUsage>>({});
   const [notice, show] = useState("");
   const sending = useRef(false);
   const options = order.items.filter(i => ["QUEUED", "IN_PROGRESS", "DONE"].includes(i.status));
@@ -62,18 +63,10 @@ export function SentLineChange({ order, disabled, lock, done }: {
       }
       const actuals: Attempt["body"]["actuals"] = [];
       for (const part of parts.filter(row => row.state === "IN_PROGRESS")) {
-        const value = usage[part.partId]?.trim();
-        if (!value) { show("Xác nhận nguyên liệu đã dùng của từng phần."); return; }
-        const used = [];
-        if (value !== "0") {
-          for (const row of value.split("\n")) {
-            const [id, qty, more] = row.trim().split(/\s+/);
-            if (more || !z.uuid().safeParse(id).success || !/^\d+(?:[.,]\d{1,3})?$/.test(qty ?? "") ||
-                !(Number(qty.replace(",", ".")) > 0)) {
-              show("Mỗi dòng cần mã nguyên liệu và lượng thực dùng theo đơn vị kho."); return;
-            }
-            used.push({ ingredientId: id, quantity: Number(qty.replace(",", ".")) });
-          }
+        const used = usagePayload(usage[part.partId]);
+        if (!used) {
+          show("Chọn nguyên liệu và nhập lượng lớn hơn 0 (tối đa 3 số thập phân) hoặc xác nhận chưa dùng cho từng phần.");
+          return;
         }
         actuals.push({ partId: part.partId, used });
       }
@@ -136,9 +129,8 @@ export function SentLineChange({ order, disabled, lock, done }: {
     {item && !previous && read.isError && <button type="button" onClick={() => void read.refetch()}>Đọc lại trạng thái bếp</button>}
     {item && !previous && read.isSuccess && <>
       {parts.map((part, n) => <div key={part.partId}>Phần {n+1} · {labels[part.state]}
-        {part.state === "IN_PROGRESS" && <label>Nguyên liệu thực dùng · mã UUID và lượng theo đơn vị kho, mỗi dòng một loại. Nhập 0 nếu chưa dùng.
-          <textarea value={usage[part.partId] ?? ""} onChange={e => record({ ...usage, [part.partId]: e.target.value })} />
-        </label>}
+        {part.state === "IN_PROGRESS" && <UsagePicker value={usage[part.partId]}
+          change={value => record(current => ({ ...current, [part.partId]: value }))} />}
       </div>)}
       <label>Thao tác<select value={edit ? "edit" : "cancel"} onChange={e => replace(e.target.value === "edit")}>
         <option value="cancel">Hủy món</option><option value="edit">Thay bằng dòng nháp</option>
