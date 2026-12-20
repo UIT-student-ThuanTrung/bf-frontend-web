@@ -20,7 +20,7 @@ function setup(mode = "cash") {
   const pos = { deviceId: receiptId, label: "Quầy A", tenantId, branchId: branchA, deviceType: "POS", status: "ACTIVE" };
   const table = { id: ingredientId, tableName: "Bàn A", areaName: "Sảnh", tenantId, branchId: branchA,
     capacity: 4, status: mode === "noDrawer" ? "BILLING" : "OCCUPIED", currentOrderId: branchB,
-    currentOrderCode: "BAN-A-01", currentAmount: 15000 };
+    currentOrderCode: "BAN-A-01", currentAmount: mode === "zeroAmount" ? 0 : 15000 };
   const free = { ...table, id: receiptId, tableName: "Bàn B", currentOrderId: null, status: "AVAILABLE" };
   const busy = { ...table, id: otherId, tableName: "Bàn C", currentOrderId: receiptId };
   const rows = [{ orderItemId: otherId, quantity: 1, status: mode === "bank" || mode === "paidQueue" ? "DRAFT" : "QUEUED", quote: { productName: "Cà phê", variantId: receiptId, options: [], unitPriceSnapshot: 12500 } }];
@@ -210,6 +210,13 @@ it("never fabricates a QR code or payment on an unavailable provider", async () 
   await screen.findByText(/Ngân hàng chưa phản hồi/);
   expect(screen.queryByRole("img")).toBeNull(); expect(writes).toHaveLength(0);
 });
+it("keeps a zero-total table inspectable without offering quick checkout", async () => {
+  setup("zeroAmount");
+  fireEvent.click(await screen.findByText("Bàn A"));
+  expect(screen.queryByRole("button", { name: "VietQR / Thanh toán" })).toBeNull();
+  expect(await screen.findByRole("dialog", { name: "Bàn A · Sảnh" })).toBeVisible();
+});
+
 it("shows the current bill without a register and guides the cashier to shift setup", async () => {
   setup("noDrawer");
   fireEvent.click(await screen.findByRole("button", { name: "VietQR / Thanh toán" }));

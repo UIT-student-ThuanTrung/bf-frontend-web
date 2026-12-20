@@ -29,7 +29,22 @@ export function OrderModal({ table, reservationId, tables = [], onClose, onTable
   const substitute = role === "MANAGER" || role === "OWNER";
   const [selected, select] = useState("");
   const epoch = getSessionEpoch();
-  const drawer = useQuery({ queryKey: ["pos-drawer", epoch, table.id, table.orderId], enabled: cashier || waiter || substitute, queryFn: ({ signal }) => orderDrawers(signal, table.orderId), retry: false, staleTime: 0, gcTime: 0 });
+  const drawer = useQuery({
+    queryKey: ["pos-drawer", epoch, table.id, table.orderId],
+    enabled: cashier || waiter || substitute,
+    queryFn: async ({ signal }) => {
+      const timeout = AbortSignal.timeout(12_000);
+      try {
+        return await orderDrawers(AbortSignal.any([signal, timeout]), table.orderId);
+      } catch (error) {
+        if (timeout.aborted && !signal.aborted) {
+          throw new ApiError("Kiểm tra ca quá thời gian. Hãy thử tải lại.", 408);
+        }
+        throw error;
+      }
+    },
+    retry: false, staleTime: 0, gcTime: 0,
+  });
   const origin = waiter ? drawer.data?.find(d => d.shiftId === selected) : drawer.data?.[0];
   const shift = origin?.shiftId;
   const [orderId, opened] = useState(table.orderId ?? unresolved(table.id, table.orderId)?.orderId);
@@ -136,7 +151,8 @@ export function OrderModal({ table, reservationId, tables = [], onClose, onTable
             : <ReadError error={drawer.error} retry={() => void drawer.refetch()} />}
           {cashier && <Link className="font-semibold text-blue-700 underline" to="/pos/shift" onClick={onClose}>Chọn quầy hoặc mở ca</Link>}
         </> :
-        !drawer.data ? <p>Đang kiểm tra ca…</p> : <>
+        drawer.isPaused ? <p role="status">Đang chờ kết nối để kiểm tra ca.</p> :
+        !drawer.data ? <p role="status">Đang kiểm tra ca…</p> : <>
           {waiter && <label>Quầy và ca đang mở<select className="w-full min-h-12" value={selected} disabled={busy || !!retry && !!shift} onChange={e => {
               select(e.target.value);
               onWaiterShift?.(e.target.value);
@@ -209,7 +225,7 @@ function TableOrderPreview({ order }: { order: Ticket }) {
         {item.quantity} × {item.quote.productName ?? item.quote.variantName ?? "Món chưa có tên"}
         {item.status === "CANCELLED" && " (đã hủy)"}
       </li>)}
-    </ul> : <p>Đơn chưa có món.</p>}
+    </ul> : <p>Đơn chưa có món để thanh toán.</p>}
   </>;
 }
 

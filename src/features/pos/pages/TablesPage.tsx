@@ -261,7 +261,7 @@ function Tables() {
                   amountText={tb.currentAmount ? formatVnd(tb.currentAmount) : "—"}
                   onClick={() => setActiveTable(posTb)}
                 />
-                {user?.role === "CASHIER" && tb.currentOrderId && (
+                {user?.role === "CASHIER" && tb.currentOrderId && tb.currentAmount !== 0 && (
                   <button
                     type="button"
                     onClick={() => {
