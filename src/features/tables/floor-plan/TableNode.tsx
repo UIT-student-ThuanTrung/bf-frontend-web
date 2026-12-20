@@ -2,6 +2,7 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import type { DiningTableResponse } from "@/features/tables/api/table-api";
 import { computeTableGeometry, type TableDraftState } from "./geometry";
 import { formatVnd } from "@/shared/lib/format";
+import { tableStatusLabel } from "../table-status";
 
 export interface TableNodeProps {
   table: DiningTableResponse;
@@ -169,6 +170,7 @@ export function TableNode({
           <span className={`mt-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-semibold text-white/95 ${palette.badgeBg}`}>
             {draft.capacity} ghế
           </span>
+          {!isEditMode && <span className="text-[10px] font-semibold leading-tight text-white">{tableStatusLabel(table)}</span>}
           {showPosInfo && (table.status === "OCCUPIED" || table.status === "BILLING") && (
             <span className="mt-0.5 text-[10px] font-bold text-white bg-black/25 px-1.5 rounded">
               {table.currentAmount ? formatVnd(table.currentAmount) : `${table.occupiedMinutes ?? 0}p`}

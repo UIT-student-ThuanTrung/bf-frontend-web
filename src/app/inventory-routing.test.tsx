@@ -7,13 +7,14 @@ import { canAccessArea, canManageInventory, canSelectInventoryBranch, defaultRou
 import { endSession, getSessionSnapshot, startSession } from "@/shared/auth/session";
 import { saveDeviceConfig } from "@/shared/device/device-config";
 import { DeviceLoginPage } from "@/features/auth/pages/DeviceLoginPage";
-import { WarehousePage } from "@/features/inventory/pages/InventoryPages";
-import { branchA, json, mockInventory, tenantId, token } from "@/test/inventory-fixtures";
+import { AdminStockPage, WarehouseEntryPage } from "@/features/inventory/pages/InventoryPages";
+import { branchA, ingredientId, json, mockInventory, tenantId, token } from "@/test/inventory-fixtures";
 
 function route(path = "/warehouse", actual = false) {
   return render(<AppProviders><MemoryRouter initialEntries={[path]}><Routes>
-    <Route path="/warehouse" element={<RequireRole area="warehouse">{actual ? <WarehousePage /> : <p>Kho được phép</p>}</RequireRole>} />
+    <Route path="/warehouse" element={<RequireRole area="warehouse">{actual ? <WarehouseEntryPage /> : <p>Kho được phép</p>}</RequireRole>} />
     <Route path="/admin/ingredients" element={<RequireRole area="admin"><p>Admin được phép</p></RequireRole>} />
+    <Route path="/admin/stock" element={<RequireRole area="admin"><AdminStockPage /></RequireRole>} />
     <Route path="/device/login" element={actual ? <DeviceLoginPage /> : <p>Cần nhập PIN</p>} />
     <Route path="/login" element={<p>Cần OWNER login</p>} /><Route path="/pos/shift" element={<p>Ca làm việc</p>} /><Route path="/pos/tables" element={<p>POS được phép</p>} />
     <Route path="/kds/kitchen" element={<p>KDS được phép</p>} /><Route path="/platform/tenants" element={<p>Portal được phép</p>} />
@@ -30,6 +31,19 @@ describe("Warehouse approved roles/navigation", () => {
   it("unauthenticated warehouse về PIN; expired OWNER về owner login", () => { route(); expect(screen.getByText("Cần nhập PIN")).toBeInTheDocument(); cleanup(); startSession(token()); route(); act(() => endSession()); expect(screen.getByText("Cần OWNER login")).toBeInTheDocument(); });
   it("write và branch authorities không bị nâng cho staff", () => {
     expect(canManageInventory("MANAGER")).toBe(true); expect(canManageInventory("STOREKEEPER")).toBe(false); expect(canSelectInventoryBranch("MANAGER")).toBe(false); expect(canSelectInventoryBranch("OWNER")).toBe(true); expect(warehouseLoginPath("STOREKEEPER")).toBe("/device/login");
+  });
+  it.each<UserRole>(["OWNER", "MANAGER"])("%s mở link kho cũ sẽ đến tồn kho trong Admin", async role => {
+    startSession(token({ role, branch_id: branchA }));
+    mockInventory();
+    route("/warehouse", true);
+    expect(await screen.findByRole("table", { name: "Danh sách tồn kho" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Chức năng kho" })).not.toBeInTheDocument();
+  });
+  it("mở trực tiếp thẻ kho trong Admin khi phiếu nhập chuyển sang tồn kho", async () => {
+    startSession(token({ branch_id: branchA }));
+    mockInventory();
+    route(`/admin/stock?ingredientId=${ingredientId}`, true);
+    expect(await screen.findByRole("region", { name: "Thẻ kho" })).toBeInTheDocument();
   });
   it("STOREKEEPER PIN → warehouse giữ refresh lifecycle và cấu hình thiết bị", async () => {
     saveDeviceConfig({ tenantId, tenantCode: "test", tenantName: "Kho thử" });

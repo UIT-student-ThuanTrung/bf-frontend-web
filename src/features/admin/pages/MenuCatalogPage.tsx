@@ -114,6 +114,9 @@ export function MenuCatalogPage() {
   const saveProductMut = useMutation({
     mutationFn: async () => {
       const price = Math.max(0, Number(formPrice) || 0);
+      const variants = formVariants.map((variant) => variant.sizeCode.toUpperCase() === "DEFAULT"
+        ? { ...variant, basePrice: price }
+        : variant);
       if (editingProduct) {
         return updateProduct(editingProduct.id, {
           categoryId: formCatId,
@@ -121,7 +124,7 @@ export function MenuCatalogPage() {
           productName: formName.trim(),
           price,
           unit: formUnit.trim() || "Phần",
-          variants: formVariants.length > 0 ? formVariants : undefined,
+          variants: variants.length > 0 ? variants : undefined,
           isTopping: formIsTopping,
           status: editingProduct.status,
         });
@@ -132,7 +135,7 @@ export function MenuCatalogPage() {
         productName: formName.trim(),
         price,
         unit: formUnit.trim() || "Phần",
-        variants: formVariants.length > 0 ? formVariants : undefined,
+        variants: variants.length > 0 ? variants : undefined,
         isTopping: formIsTopping,
         status: "ACTIVE",
       });
@@ -589,7 +592,9 @@ export function MenuCatalogPage() {
                   <span className="font-medium text-slate-900">
                     {v.sizeName} <span className="text-xs text-slate-500">({v.sizeCode})</span>
                   </span>
-                  <span className="font-semibold text-[var(--color-bg-primary,#0070f4)]">{formatVnd(v.basePrice)}</span>
+                  <span className="font-semibold text-[var(--color-bg-primary,#0070f4)]">
+                    {formatVnd(v.sizeCode.toUpperCase() === "DEFAULT" ? Math.max(0, Number(formPrice) || 0) : v.basePrice)}
+                  </span>
                   <button
                     type="button"
                     onClick={() => setFormVariants((prev) => prev.filter((_, i) => i !== idx))}

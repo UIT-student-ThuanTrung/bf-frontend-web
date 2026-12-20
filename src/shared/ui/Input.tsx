@@ -1,6 +1,7 @@
 import { useState, type InputHTMLAttributes } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
+import { RequiredMark } from "@/shared/ui/RequiredMark";
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
@@ -17,7 +18,7 @@ export function Input({ label, error, hint, className, id, type, ...props }: Inp
     <div className="space-y-1.5 w-full">
       {label && (
         <label htmlFor={id} className="block text-sm font-medium text-[var(--color-text-primary,#0f172a)]">
-          {label}
+          {label}{props.required && !props.readOnly && <RequiredMark />}
         </label>
       )}
       <div className="relative">

@@ -1,6 +1,6 @@
 import { apiClient } from "@/shared/api/client";
 
-export type BackendTableStatus = "AVAILABLE" | "OCCUPIED" | "BILLING" | "RESERVED" | "CLEANING" | "INACTIVE";
+export type BackendTableStatus = "AVAILABLE" | "OCCUPIED" | "BILLING" | "RESERVED";
 export type TableShape = "SQUARE" | "RECTANGLE" | "ROUND";
 
 export interface DiningTableResponse {

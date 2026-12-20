@@ -351,32 +351,31 @@ export function KitchenPage() {
 
   return (
     <div className="h-full flex flex-col bg-[#eef2f6]">
-      {/* Single Unified KiotViet Blue Header */}
-      <header className="h-14 bg-[#00468c] text-white px-4 flex items-center justify-between gap-3 shrink-0 shadow-sm">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="h-8 w-8 rounded-lg bg-amber-500 flex items-center justify-center shrink-0 shadow-sm">
-            <UtensilsCrossed className="w-4 h-4 text-white" />
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-700 bg-slate-950 px-3 py-2 text-white sm:px-5">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-400 text-slate-950">
+            <UtensilsCrossed aria-hidden="true" className="h-5 w-5" />
           </div>
 
-          <div className="hidden sm:block shrink-0">
-            <div className="text-sm font-bold leading-tight">Bếp / Bar KDS</div>
-            <div className="flex items-center gap-1.5 text-[11px] text-blue-200">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span>Tự đồng bộ 8s</span>
-            </div>
+          <div className="shrink-0">
+            <h1 className="font-bold leading-tight">Bếp &amp; Bar</h1>
+            <p className={ticketsQuery.isError ? "text-xs text-rose-300" : "text-xs text-slate-300"}>
+              {ticketsQuery.isError ? "Lỗi đồng bộ phiếu" : ticketsQuery.isFetching ? "Đang đồng bộ phiếu…" : activeStation ? "Đồng bộ mỗi 8 giây" : "Chưa chọn trạm"}
+            </p>
           </div>
 
           {stations.length > 0 && (
-            <div className="flex items-center bg-[#00346b] rounded-lg p-1 gap-1 overflow-x-auto">
+            <div role="group" aria-label="Trạm chế biến" className="flex w-full min-w-0 items-center gap-1 overflow-x-auto rounded-lg bg-slate-800 p-1 lg:w-auto lg:flex-1">
               {stations.map((st) => (
                 <button
                   key={st.id}
                   type="button"
+                  aria-pressed={st.id === activeStation?.id}
                   onClick={() => setSelectedStationId(st.id)}
-                  className={`px-3 py-1 rounded-md text-xs font-semibold whitespace-nowrap transition-colors ${
+                  className={`min-h-11 shrink-0 rounded-md px-3 text-sm font-semibold transition-colors ${
                     st.id === activeStation?.id
-                      ? "bg-white text-[#00468c] shadow-sm"
-                      : "text-blue-100 hover:bg-white/10"
+                      ? "bg-amber-100 text-amber-950"
+                      : "text-slate-100 hover:bg-white/10"
                   }`}
                 >
                   {st.areaName}
@@ -386,10 +385,12 @@ export function KitchenPage() {
           )}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 [&_button]:min-h-11 [&_button]:min-w-11 [&_button]:justify-center [&_a]:min-h-11 [&_a]:min-w-11 [&_a]:justify-center">
           <button
             type="button"
             onClick={() => setSoundEnabled((prev) => !prev)}
+            aria-label="Chuông khi có món mới"
+            aria-pressed={soundEnabled}
             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
               soundEnabled ? "bg-white/15 text-white hover:bg-white/25" : "bg-slate-900/40 text-blue-200 hover:bg-slate-900/60"
             }`}
@@ -402,6 +403,7 @@ export function KitchenPage() {
           <button
             type="button"
             onClick={() => setShowHistoryModal(true)}
+            aria-label={"Đã ra món " + servedItems.length}
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold transition-colors"
           >
             <History className="w-3.5 h-3.5" />
@@ -466,7 +468,6 @@ export function KitchenPage() {
         </div>
       )}
 
-      {/* Main 2-Column KiotViet Split-Screen */}
       {ticketsQuery.isLoading ? (
         <div className="flex-1 flex items-center justify-center text-sm text-slate-500">
           Đang tải phiếu chế biến...
@@ -481,7 +482,7 @@ export function KitchenPage() {
           </Button>
         </div>
       ) : (
-        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-2 gap-3 p-3">
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-3 lg:grid-cols-2 lg:overflow-hidden [&>section]:min-h-72 lg:[&>section]:min-h-0">
           {/* LEFT COLUMN: Chờ chế biến */}
           <section className="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col min-h-0 overflow-hidden">
             <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/80 flex flex-wrap items-center justify-between gap-2 shrink-0">

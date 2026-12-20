@@ -2,14 +2,14 @@ import { useRef, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router";
 import { isSessionActive } from "@/shared/auth/session";
 import { useSession, useSessionBootstrapping } from "@/shared/auth/useSession";
-import { canAccessArea, defaultRouteForRole, warehouseLoginPath, type AppArea } from "@/shared/auth/roles";
+import { canAccessArea, defaultRouteForRole, deviceLoginPath, warehouseLoginPath, type AppArea } from "@/shared/auth/roles";
 
 const LOGIN_PATH: Record<AppArea, string> = {
   warehouse: "/device/login",
   platform: "/platform/login",
   admin: "/login",
   pos: "/device/login",
-  kds: "/device/login",
+  kds: deviceLoginPath("kds"),
 };
 
 interface RequireRoleProps {
@@ -35,6 +35,7 @@ export function RequireRole({ area, children }: RequireRoleProps) {
   }
 
   if (!canAccessArea(session.claims.role, area)) {
+    if (area === "kds" && session.claims.profile === "tenant") return <Navigate to={deviceLoginPath("kds")} replace />;
     return <Navigate to={defaultRouteForRole(session.claims.role)} replace />;
   }
 

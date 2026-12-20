@@ -22,7 +22,9 @@ export function useInventoryAction() {
   const gate = useInventoryContext(); const action = useAction();
   return { ...action, run: (task: (signal: AbortSignal) => Promise<void>) => action.run(signal => gate.run(() => task(signal))) };
 }
-export function InventoryProvider({ children, compact = false, header }: { children: ReactNode; compact?: boolean; header?: ReactNode }) {
+export function InventoryProvider({ children, compact = false, header, branchInHeader = false }: {
+  children: ReactNode; compact?: boolean; header?: ReactNode; branchInHeader?: boolean;
+}) {
   const scope = useInventoryScope(); const query = useBranches();
   const [busy, setBusy] = useState(false); const [online, setOnline] = useState(navigator.onLine);
   const lock = useRef(false); const mounted = useRef(true);
@@ -43,10 +45,12 @@ export function InventoryProvider({ children, compact = false, header }: { child
   const canWrite = !!scope.session && canManageInventory(scope.session.claims.role);
   return <InventoryContext.Provider value={{ branch, ready: !!branch, canWrite, busy, online, run }}>
     {!online && <p role="alert" className="inventory-warning">Mất kết nối. Không có hàng đợi ghi ngoại tuyến; kiểm tra kết quả thao tác đã gửi trước khi thử lại.</p>}
-    {header}<BranchHeader compact={compact} />{children}
+    {header}
+    {(!branchInHeader || !branch) && <BranchHeader compact={compact} branchInHeader={branchInHeader} />}
+    {children}
   </InventoryContext.Provider>;
 }
-function BranchHeader({ compact }: { compact: boolean }) {
+function BranchHeader({ compact, branchInHeader }: { compact: boolean; branchInHeader: boolean }) {
   const scope = useInventoryScope(); const query = useBranches(); const context = useInventoryContext();
   const action = useInventoryAction(); const [selected, setSelected] = useState("");
   const device = getDeviceConfig();
@@ -61,6 +65,9 @@ function BranchHeader({ compact }: { compact: boolean }) {
     });
   }}><label>Chi nhánh làm việc<select value={choice} disabled={context.busy || !context.online} onChange={event => setSelected(event.target.value)}><option value="">Chọn chi nhánh</option>{choices.map(branch => <option key={branch.branchId} value={branch.branchId}>{branch.name} ({branch.branchCode})</option>)}</select></label><button className="primary" disabled={context.busy || !context.online || !choice || choice === context.branch?.branchId}>{action.busy ? "Đang chuyển chi nhánh…" : "Sử dụng chi nhánh"}</button></form>;
   const help = <p className="inventory-meta">Danh mục dùng chung toàn gian hàng. Tồn kho, thẻ kho và tồn đầu kỳ thuộc chi nhánh được xác thực ở trên.</p>;
+  const branchError = query.error;
+  const accessServiceUnavailable = compact && branchError instanceof ApiError
+    && branchError.message === "Access authority unavailable";
   return <section className={compact ? "inventory-context inventory-context-compact" : "inventory-context"} aria-label="Phạm vi gian hàng và chi nhánh">
     <div className="inventory-context-bar">
       <div className="inventory-context-info">
@@ -70,12 +77,24 @@ function BranchHeader({ compact }: { compact: boolean }) {
           {context.branch && !compact && <span> · {context.branch.timezone}</span>}
         </span>
       </div>
-      {!query.isPending && !query.isError && !compact && owner && query.data.canSwitch ? selector : null}
+      {!query.isPending && !query.isError && !compact && !branchInHeader && owner && query.data.canSwitch ? selector : null}
     </div>
-    {query.isPending ? <p role="status">Đang xác thực chi nhánh…</p> : query.isError ? <ReadError error={query.error} busy={query.isFetching || context.busy} retry={() => void query.refetch()} /> : <>
+    {query.isPending ? <p role="status">Đang xác thực chi nhánh…</p> : query.isError ? (
+      accessServiceUnavailable ? <div className="inventory-warning space-y-2">
+        <p role="alert">Chưa thể kiểm tra quyền truy cập chi nhánh. Hãy thử tải lại.
+          {branchError.requestId && <span className="block text-sm">Mã hỗ trợ {branchError.requestId}</span>}
+        </p>
+        <button type="button" disabled={query.isFetching || context.busy} onClick={() => void query.refetch()}>Thử tải lại</button>
+      </div> : <ReadError error={branchError} busy={query.isFetching || context.busy} retry={() => void query.refetch()} />
+    ) : <>
       {!query.data.branches.length && <p role="status">{owner ? "Chưa có chi nhánh hoạt động đủ điều kiện." : "Chưa có chi nhánh được phân công đang hoạt động."} Danh mục dùng chung toàn gian hàng vẫn có thể sử dụng theo quyền.</p>}
-      {compact ? <details><summary>{owner && query.data.canSwitch ? "Đổi chi nhánh" : "Thông tin phạm vi"}</summary><p className="inventory-meta">Gian hàng: {scope.tenantId} · {context.branch?.timezone}</p>{help}{owner && query.data.canSwitch && selector}</details> : null}
-      {!owner && <p className="inventory-meta">Nhân viên chỉ làm việc tại chi nhánh được phân công.</p>}
+      {branchInHeader && owner && query.data.canSwitch && !context.branch && <p className="inventory-meta">Chọn chi nhánh trên thanh điều hướng.</p>}
+      {compact && !branchInHeader && owner && query.data.canSwitch && <details>
+        <summary>Đổi chi nhánh</summary>
+        {help}
+        {selector}
+      </details>}
+      {!owner && !compact && <p className="inventory-meta">Nhân viên chỉ làm việc tại chi nhánh được phân công.</p>}
     </>}
     {action.message && <p role="alert" className="cp4-error">{action.message}</p>}
   </section>;

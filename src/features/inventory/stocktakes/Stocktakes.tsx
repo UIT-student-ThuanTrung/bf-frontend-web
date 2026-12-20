@@ -105,33 +105,44 @@ export function Stocktakes() {
       }
     });
   }
-  return <section className="space-y-3">
-    <h2 className="font-semibold">Kiểm kê nguyên liệu</h2>
-    <p>Chỉ áp dụng tại kho đã chứng nhận Inventory-only. Chưa đặt ngưỡng, mọi kỳ đều cần duyệt.</p>
-    <div className="cp4-actions">
-      {current && <button disabled={context.busy} onClick={() => navigate("")}>Danh sách kỳ</button>}
-      <button disabled={context.busy || active.isFetching || !context.online}
-        onClick={async () => { const result = await active.refetch(); if (result.isSuccess) { navigate(current); setRevision(n => n + 1); } }}>Tải lại</button>
-    </div>
+  return <section className="stocktake-workspace space-y-3">
+    <header className="inventory-title">
+      <div>
+        <h1>Kiểm kê nguyên liệu</h1>
+        <p className="inventory-meta">Dành cho kho đã chứng nhận Inventory-only. Khi chưa đặt ngưỡng, mọi kỳ đều cần duyệt.</p>
+      </div>
+      <div className="cp4-actions">
+        {current && <button disabled={context.busy} onClick={() => navigate("")}>Danh sách kỳ</button>}
+        <button disabled={context.busy || active.isFetching || !context.online}
+          onClick={async () => { const result = await active.refetch(); if (result.isSuccess) { navigate(current); setRevision(n => n + 1); } }}>Tải lại</button>
+      </div>
+    </header>
     {action.message && <p role="alert">{action.message}</p>}
     {notice && <p role="status">{notice}</p>}
     {active.isError ? <ReadError error={active.error} retry={() => void active.refetch()} /> :
       active.isLoading ? <p role="status">Đang tải kỳ…</p> :
       <fieldset disabled={context.busy || !context.online || stale || active.isFetching} className="min-w-0 space-y-3">
         {current ? query.data && <Details key={[current, query.data.version, revision].join(":")} period={query.data} write={write} /> : <>
-          <form className="cp4-actions" onSubmit={e => {
+          <form className="cp4-actions stocktake-create" onSubmit={e => {
             e.preventDefault();
             const groupName = String(new FormData(e.currentTarget).get("group")).trim();
             write({ kind: "create", body: groupName ? { scope: "GROUP", groupName } : { scope: "ALL" } });
           }}>
-            <label>Nhóm nguyên liệu (để trống để đếm tất cả)<input name="group" maxLength={60} /></label>
+            <label>Nhóm nguyên liệu (để trống để đếm tất cả)<input name="group" maxLength={60} placeholder="Ví dụ: Rau củ" /></label>
             <button className="primary">Tạo kỳ kiểm kê</button>
           </form>
-          {!list.data?.rows.length && <p>Chưa có kỳ kiểm kê.</p>}
-          {list.data?.rows.map(row => <button className="block w-full text-left" key={row.stocktakeId}
-            onClick={() => navigate(row.stocktakeId)}>{new Date(row.snapshotAt).toLocaleString("vi-VN")} · {row.groupName ?? "Tất cả"} · {states[row.status]}</button>)}
-          <div className="cp4-actions"><button disabled={!page} onClick={() => turn(page - 1)}>Trang trước</button>
-            <span>Trang {page + 1}</span><button disabled={page + 1 >= (list.data?.pages ?? 0)} onClick={() => turn(page + 1)}>Trang sau</button></div>
+          <div className="stocktake-list">
+            {!list.data?.rows.length && <p role="status">Chưa có kỳ kiểm kê.</p>}
+            {list.data?.rows.map(row => <button className="stocktake-row" key={row.stocktakeId} onClick={() => navigate(row.stocktakeId)}>
+              <strong>{row.groupName ?? "Tất cả"} · {states[row.status]}</strong>
+              <span>{new Date(row.snapshotAt).toLocaleString("vi-VN")}</span>
+            </button>)}
+          </div>
+          {list.data && (page > 0 || list.data.pages > 1) && <nav className="cp4-actions" aria-label="Phân trang kỳ kiểm kê">
+            <button disabled={!page} onClick={() => turn(page - 1)}>Trang trước</button>
+            <span>Trang {page + 1}</span>
+            <button disabled={page + 1 >= list.data.pages} onClick={() => turn(page + 1)}>Trang sau</button>
+          </nav>}
         </>}
       </fieldset>}
   </section>;

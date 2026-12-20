@@ -14,8 +14,8 @@ export function PlatformLayout() {
       <aside className="w-full md:w-64 shrink-0 bg-slate-900 text-slate-100 p-4 flex flex-col gap-4" data-open={open}>
         <div className="flex items-center justify-between gap-2 px-1">
           <div>
-            <strong className="text-lg font-bold tracking-tight text-white">BF Portal</strong>
-            <p className="text-xs text-slate-400">Platform Super Admin</p>
+            <strong className="text-lg font-bold tracking-tight text-white">BF · Quản trị nền tảng</strong>
+            <p className="text-xs text-slate-400">Toàn bộ gian hàng</p>
           </div>
           <button
             type="button"
@@ -34,7 +34,7 @@ export function PlatformLayout() {
       </aside>
       <div className="flex-1 flex flex-col min-w-0">
         <header className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-6 py-3.5 shadow-xs">
-          <span className="text-sm font-semibold text-slate-700">Quản trị nền tảng · SUPER_ADMIN</span>
+          <span className="text-sm font-semibold text-slate-700">Quản trị viên nền tảng</span>
           <button
             type="button"
             className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"

@@ -5,6 +5,7 @@ import { errorMessage } from "@/shared/api/client";
 import { getSessionEpoch, getSessionSignal, getSessionSnapshot } from "@/shared/auth/session";
 import { Dialog } from "@/shared/ui/Dialog";
 import { ReadError } from "@/shared/ui/ReadFeedback";
+import { RequiredMark } from "@/shared/ui/RequiredMark";
 
 export function dong(amount: string) {
   return BigInt(amount).toLocaleString("vi-VN") + " ₫";
@@ -49,7 +50,7 @@ export function ShiftReport({ data: s, status }: { data: Statement; status: stri
 }
 
 export function CountField({ value }: { value?: string }) {
-  return <label>Thực đếm (₫)<input required name="counted" inputMode="numeric" pattern="0|[1-9][0-9]{0,13}" maxLength={14} defaultValue={value} readOnly={value !== undefined} /></label>;
+  return <label><span>Thực đếm (₫){value === undefined && <RequiredMark />}</span><input required name="counted" inputMode="numeric" pattern="0|[1-9][0-9]{0,13}" maxLength={14} defaultValue={value} readOnly={value !== undefined} /></label>;
 }
 
 export function BranchShifts({ disabled }: { disabled: boolean }) {
@@ -124,8 +125,8 @@ export function BranchShifts({ disabled }: { disabled: boolean }) {
       <form onSubmit={submit}>
         <fieldset disabled={busy}>
           {!approve && <CountField value={selected.statement?.counted} />}
-          <label>Lý do<input name="reason" required maxLength={1000} defaultValue={selected.status === "CLOSED" ? selected.approvalReason ?? selected.statement?.note : ""} readOnly={selected.status === "CLOSED"} /></label>
-          <label>PIN đã đăng ký<input type="password" name="pin" required inputMode="numeric" pattern="[0-9]{4}" maxLength={4} autoComplete="off" /></label>
+          <label><span>Lý do{selected.status !== "CLOSED" && <RequiredMark />}</span><input name="reason" required maxLength={1000} defaultValue={selected.status === "CLOSED" ? selected.approvalReason ?? selected.statement?.note : ""} readOnly={selected.status === "CLOSED"} /></label>
+          <label><span>PIN đã đăng ký<RequiredMark /></span><input type="password" name="pin" required inputMode="numeric" pattern="[0-9]{4}" maxLength={4} autoComplete="off" /></label>
         </fieldset>
         {problem && <p role="alert">{problem}</p>}
         <button className="primary" disabled={blocked}>Xác nhận bằng PIN</button>

@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from "react";
-import type { CreatePrepAreaRequest, PrepAreaResponse, UpdatePrepAreaRequest } from "@/features/kds/api/kds-api";
+import { useQuery } from "@tanstack/react-query";
+import { listPrinters, type CreatePrepAreaRequest, type PrepAreaResponse, type UpdatePrepAreaRequest } from "@/features/kds/api/kds-api";
 import { Button } from "@/shared/ui/Button";
 import { Input } from "@/shared/ui/Input";
 
 export interface StationFormModalProps {
   mode: "create" | "edit";
   initial?: PrepAreaResponse | null;
+  branchId?: string;
   defaultSortOrder: number;
   isSubmitting: boolean;
   onClose: () => void;
@@ -14,10 +16,12 @@ export interface StationFormModalProps {
 }
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const LEGACY_PRINTER = "legacy";
 
 export function StationFormModal({
   mode,
   initial,
+  branchId,
   defaultSortOrder,
   isSubmitting,
   onClose,
@@ -25,9 +29,16 @@ export function StationFormModal({
   onSubmitEdit,
 }: StationFormModalProps) {
   const [areaName, setAreaName] = useState(initial?.areaName ?? "");
-  const [printerName, setPrinterName] = useState(initial?.printerName ?? "");
-  const [printerIp, setPrinterIp] = useState(initial?.printerIp ?? "");
-  const [printerPort, setPrinterPort] = useState(initial?.printerPort ? String(initial.printerPort) : "9100");
+  const originalPrinter = initial?.printerId ?? (initial?.printerName || initial?.printerIp ? LEGACY_PRINTER : "");
+  const [printerChoice, setPrinterChoice] = useState(originalPrinter);
+  const printersQuery = useQuery({
+    queryKey: ["print", "printers", branchId],
+    queryFn: () => listPrinters(branchId),
+  });
+  const printers = (printersQuery.data ?? []).filter((printer) =>
+    printer.active && (printer.role === "KITCHEN" || printer.role === "BAR"),
+  );
+  const selectedPrinter = printers.find((printer) => printer.id === printerChoice);
   const [kdsDeviceId, setKdsDeviceId] = useState(initial?.kdsDeviceId ?? "");
   const [sortOrder, setSortOrder] = useState(String(initial?.sortOrder ?? defaultSortOrder));
   const [isDefault, setIsDefault] = useState(Boolean(initial?.isDefault));
@@ -37,7 +48,10 @@ export function StationFormModal({
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const trimmedName = areaName.trim();
-    if (!trimmedName) return;
+    if (!trimmedName) {
+      setFormError("Nhập tên khu vực chế biến.");
+      return;
+    }
 
     const trimmedDevice = kdsDeviceId.trim();
     if (trimmedDevice && !UUID_REGEX.test(trimmedDevice)) {
@@ -45,7 +59,11 @@ export function StationFormModal({
       return;
     }
 
-    const parsedPort = printerIp.trim() ? Math.max(1, Number(printerPort) || 9100) : undefined;
+    const printerId = printerChoice !== originalPrinter ? selectedPrinter?.id : undefined;
+    if (printerChoice && printerChoice !== originalPrinter && !printerId) {
+      setFormError("Máy in đã chọn không còn khả dụng. Vui lòng chọn lại.");
+      return;
+    }
     const parsedSort = Math.max(0, Number(sortOrder) || 0);
     setFormError(null);
 
@@ -53,9 +71,8 @@ export function StationFormModal({
       onSubmitEdit(initial.id, {
         areaCode: initial.areaCode,
         areaName: trimmedName,
-        printerName: printerName.trim() || undefined,
-        printerIp: printerIp.trim() || undefined,
-        printerPort: parsedPort,
+        printerId,
+        clearPrinter: Boolean(originalPrinter && !printerChoice) || undefined,
         kdsDeviceId: trimmedDevice || undefined,
         isDefault,
         isActive,
@@ -64,9 +81,7 @@ export function StationFormModal({
     } else {
       onSubmitCreate({
         areaName: trimmedName,
-        printerName: printerName.trim() || undefined,
-        printerIp: printerIp.trim() || undefined,
-        printerPort: parsedPort,
+        printerId,
         kdsDeviceId: trimmedDevice || undefined,
         isDefault,
         sortOrder: parsedSort,
@@ -78,7 +93,6 @@ export function StationFormModal({
     <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
       <form
         onSubmit={handleSubmit}
-        noValidate
         className="w-full max-w-md bg-white rounded-2xl p-6 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto"
       >
         <h3 className="text-base font-semibold text-slate-900">
@@ -86,7 +100,7 @@ export function StationFormModal({
         </h3>
 
         {formError && (
-          <div className="bg-red-50 border border-red-200 text-red-700 text-xs font-medium px-3 py-2 rounded-lg">
+          <div role="alert" className="bg-red-50 border border-red-200 text-red-700 text-xs font-medium px-3 py-2 rounded-lg">
             {formError}
           </div>
         )}
@@ -110,13 +124,24 @@ export function StationFormModal({
         />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Input
-            id="st-printer"
-            label="Tên máy in (tùy chọn)"
-            placeholder="Epson TM-T82"
-            value={printerName}
-            onChange={(e) => setPrinterName(e.target.value)}
-          />
+          <div>
+            <label htmlFor="st-printer" className="mb-1 block text-sm text-slate-700">Máy in (tùy chọn)</label>
+            <select id="st-printer" value={printerChoice} onChange={(event) => setPrinterChoice(event.target.value)}
+              disabled={printersQuery.isPending || printersQuery.isError || isSubmitting}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+              <option value="">{printersQuery.isPending ? "Đang tải máy in…" : "Không gán máy in riêng"}</option>
+              {originalPrinter && !printers.some((printer) => printer.id === originalPrinter) && (
+                <option value={originalPrinter}>{initial?.printerName || "Máy in đã lưu"} (cấu hình hiện tại)</option>
+              )}
+              {printers.map((printer) => <option key={printer.id} value={printer.id}>
+                {printer.name} — {printer.role === "BAR" ? "Bar" : "Bếp"} ({printer.connectionType})
+              </option>)}
+            </select>
+            {printersQuery.isError && <p role="alert" className="mt-1 text-xs text-red-700">Không tải được máy in của chi nhánh.</p>}
+            {printersQuery.isSuccess && printers.length === 0 && (
+              <p className="mt-1 text-xs text-slate-600">Thêm máy in Bếp hoặc Bar ở mục Máy in để chọn.</p>
+            )}
+          </div>
           <Input
             id="st-sort"
             label="Thứ tự hiển thị"
@@ -124,27 +149,6 @@ export function StationFormModal({
             min={0}
             value={sortOrder}
             onChange={(e) => setSortOrder(e.target.value)}
-          />
-        </div>
-
-        <div className="grid grid-cols-3 gap-3">
-          <div className="col-span-2">
-            <Input
-              id="st-ip"
-              label="IP máy in (tùy chọn)"
-              placeholder="192.168.1.101"
-              value={printerIp}
-              onChange={(e) => setPrinterIp(e.target.value)}
-            />
-          </div>
-          <Input
-            id="st-port"
-            label="Cổng"
-            type="number"
-            min={1}
-            value={printerPort}
-            onChange={(e) => setPrinterPort(e.target.value)}
-            disabled={!printerIp.trim()}
           />
         </div>
 

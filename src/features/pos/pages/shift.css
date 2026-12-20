@@ -1,5 +1,6 @@
 /* Figma CRUD-08 / CF-01 POS Shift Workspace aligned to BF Design System v1.0 */
 .cp4-screen.shift-workspace {
+  --shift-workspace-width: 1200px;
   height: 100%;
   overflow: auto;
   overflow-wrap: anywhere;
@@ -8,8 +9,15 @@
   background: var(--color-bg-canvas, #f8fafc);
 }
 
+.cp4-screen.shift-workspace.is-admin {
+  --shift-workspace-width: 100%;
+  height: auto;
+  overflow: visible;
+  padding: 0;
+}
+
 .shift-header {
-  max-width: 1200px;
+  max-width: var(--shift-workspace-width);
   margin: 0 auto 16px;
   display: flex;
   flex-wrap: wrap;
@@ -18,11 +26,22 @@
   gap: 12px 16px;
 }
 
-.shift-header h2 {
+.shift-header h1 {
   margin: 0;
   font-size: 22px;
   font-weight: 700;
   color: #0f172a;
+}
+
+.shift-branch-name {
+  margin: 4px 0 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.shift-feedback {
+  max-width: var(--shift-workspace-width);
+  margin: 0 auto 12px;
 }
 
 .shift-nav-links {
@@ -50,7 +69,7 @@
 
 .shift-workspace .cp4-panel {
   margin: 16px auto;
-  max-width: 1200px;
+  max-width: var(--shift-workspace-width);
   background: #ffffff;
   border: 1px solid var(--color-border-default, #e2e8f0);
   border-radius: 16px;
@@ -114,7 +133,7 @@
 
 .shift-register-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: 12px;
   margin: 12px 0 16px;
 }

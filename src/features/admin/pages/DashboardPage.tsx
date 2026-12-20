@@ -1,6 +1,5 @@
-import { TrendingUp, Users, DollarSign, Utensils } from "lucide-react";
+import { Clock, Receipt, TrendingUp, Utensils } from "lucide-react";
 import { formatVnd } from "@/shared/lib/format";
-import { dashboardStats } from "@/mocks/dashboard";
 
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -12,6 +11,7 @@ import { useSession } from "@/shared/auth/useSession";
 import { ReadError } from "@/shared/ui/ReadFeedback";
 import { branchShifts } from "@/features/pos/api/shift";
 import { getTableOverview } from "@/features/tables/api/table-api";
+import { DashboardCharts } from "../components/DashboardCharts";
 import { sales, sum } from "./sales";
 
 const digest = "/api/v1/cashbook/owner-digest";
@@ -19,27 +19,26 @@ const schedule = z.object({ daily: z.boolean(), alerts: z.boolean(), time: z.str
 
 export function DashboardPage() {
   const claims = useSession()?.claims;
-  if (claims?.role !== "OWNER") return <IllustrativeDashboard />;
-  if (!claims.branchId) return <p>Chọn chi nhánh để xem tổng quan.</p>;
-  return <Today key={getSessionEpoch()} tenant={claims.tenantId} branch={claims.branchId} />;
+  if (!claims?.branchId) return <p>Chọn chi nhánh để xem tổng quan.</p>;
+  return <Today key={getSessionEpoch()} tenant={claims.tenantId} branch={claims.branchId} owner={claims.role === "OWNER"} />;
 }
 
-function Today({ tenant, branch }: { tenant: string; branch: string }) {
+function Today({ tenant, branch, owner }: { tenant: string; branch: string; owner: boolean }) {
   const epoch = getSessionEpoch();
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const notified = useRef("");
   const settings = useQuery({
-    queryKey: ["owner-digest", epoch, tenant, branch], retry: false, gcTime: 0,
+    queryKey: ["owner-digest", epoch, tenant, branch], enabled: owner, retry: false, gcTime: 0,
     queryFn: async ({signal}) => schedule.parse(await apiClient(digest, { signal, cache: "no-store" })),
   });
   const query = useQuery({
-    queryKey: ["owner-today", epoch, tenant, branch], retry: false, gcTime: 0,
+    queryKey: ["dashboard-today", epoch, tenant, branch, owner], retry: false, gcTime: 0,
     refetchInterval: 30000, refetchIntervalInBackground: true,
     queryFn: async ({signal}) => {
       const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
       const [rows, tables, shifts] = await Promise.all([
-        sales({ from: today, to: today }, signal), getTableOverview(branch), branchShifts(signal),
+        owner ? sales({ from: today, to: today }, signal) : Promise.resolve([]), getTableOverview(branch), branchShifts(signal),
       ]);
       if (tables.tenantId !== tenant || tables.branchId !== branch) throw new ApiError("Sai phạm vi bàn.", 403);
       const count = (key: string) => rows.reduce((n,r) => n + (r.dimension === key ? r.units : 0), 0);
@@ -50,7 +49,14 @@ function Today({ tenant, branch }: { tenant: string; branch: string }) {
         .filter(Boolean).join(" · ");
       return { today, revenue: sum(rows,"DAY") - sum(rows,"REFUND"), orders: count("DAY"),
         tables: tables.occupiedCount + tables.billingCount, alerts,
-        pending: shifts.some(s => ["OPEN","VARIANCE_REVIEW"].includes(s.status)) };
+        rows, tableCounts: {
+          availableCount: tables.availableCount,
+          occupiedCount: tables.occupiedCount,
+          billingCount: tables.billingCount,
+          reservedCount: tables.reservedCount,
+        },
+        openShifts: shifts.filter(s => s.status === "OPEN").length,
+        reviewShifts: shifts.filter(s => s.status === "VARIANCE_REVIEW").length };
     },
   });
   const data = query.data;
@@ -83,15 +89,32 @@ function Today({ tenant, branch }: { tenant: string; branch: string }) {
     <h1 className="text-2xl font-bold">Tổng quan hôm nay</h1>
     {query.isError ? <ReadError error={query.error} retry={() => void query.refetch()} /> :
       !data ? <p role="status">Đang tải tổng quan…</p> : <>
-        <div className="grid gap-4 sm:grid-cols-3">
-          {[["Doanh thu sau hoàn",formatVnd(data.revenue)],["Đơn đã thanh toán",data.orders],["Bàn đang mở",data.tables]]
-            .map(([title,value]) => <div className="rounded-xl border bg-white p-5" key={title}>
-              {title}<strong className="block text-2xl">{value}</strong></div>)}
+        <dl className={`grid gap-4 ${owner ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+          {[
+            ...(owner ? [
+              { title: "Doanh thu sau hoàn", value: formatVnd(data.revenue), detail: "Đã trừ các khoản hoàn tiền", Icon: TrendingUp, color: "bg-blue-100 text-blue-800", surface: "border-blue-200 bg-blue-50" },
+              { title: "Đơn đã thanh toán", value: data.orders, detail: "Trong ngày kinh doanh", Icon: Receipt, color: "bg-emerald-50 text-emerald-700", surface: "border-slate-200 bg-white" },
+            ] : [{ title: "Ca đang mở", value: data.openShifts, detail: `${data.reviewShifts} ca chờ duyệt lệch`, Icon: Clock, color: "bg-blue-100 text-blue-800", surface: "border-blue-200 bg-blue-50" }]),
+            { title: "Bàn đang mở", value: data.tables, detail: `${data.tableCounts.occupiedCount} có khách · ${data.tableCounts.billingCount} đang thanh toán`, Icon: Utensils, color: "bg-violet-50 text-violet-700", surface: "border-slate-200 bg-white" },
+          ].map(({ title, value, detail, Icon, color, surface }) => (
+            <div className={`flex items-start justify-between gap-3 rounded-xl border p-5 shadow-sm ${surface}`} key={title}>
+              <div>
+                <dt className="text-sm font-medium text-slate-600">{title}</dt>
+                <dd className="mt-1 text-2xl font-bold text-slate-900 tabular-nums">{value}</dd>
+                <dd className="mt-1 text-xs text-slate-600">{detail}</dd>
+              </div>
+              <span aria-hidden="true" className={`rounded-lg p-2.5 ${color}`}><Icon className="h-5 w-5" /></span>
+            </div>
+          ))}
+        </dl>
+        <DashboardCharts rows={owner ? data.rows : undefined} counts={data.tableCounts} />
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm">
+          <span className="font-medium text-slate-800">{data.openShifts || data.reviewShifts ? `${data.openShifts} ca đang mở · ${data.reviewShifts} ca chờ duyệt lệch` : "Không có ca đang mở hoặc chờ duyệt"}</span>
+          <span className="text-slate-600">Cập nhật mỗi 30 giây</span>
         </div>
-        <p>{data.pending ? "Chưa chốt hết ca" : "Không có ca đang mở"} · Cập nhật mỗi 30 giây</p>
-        {config?.alerts && data.alerts && <p role="alert">{data.alerts}</p>}
+        {config?.alerts && data.alerts && <p role="alert" className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">{data.alerts}</p>}
       </>}
-    {config ? <form key={JSON.stringify(config)} onSubmit={e => {
+    {owner && (config ? <form className="rounded-xl border border-slate-200 bg-white p-5" key={JSON.stringify(config)} onSubmit={e => {
       e.preventDefault();
       void save(new FormData(e.currentTarget));
     }}>
@@ -105,61 +128,6 @@ function Today({ tenant, branch }: { tenant: string; branch: string }) {
         <button>Lưu lịch</button>
       </fieldset>
       <p role="status">{message}</p>
-    </form> : settings.isError && <p>Chưa kết nối hộp thư thử nghiệm.</p>}
+    </form> : settings.isError && <p className="text-sm text-slate-600">Chưa kết nối hộp thư thử nghiệm.</p>)}
   </section>;
-}
-
-function IllustrativeDashboard() {
-  const stats = dashboardStats;
-
-  return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold tracking-tight text-slate-900">Tổng quan hoạt động kinh doanh</h2>
-        <p className="text-sm text-slate-500 mt-1">Số liệu minh họa, chưa lấy từ backend</p>
-      </div>
-
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-slate-500">Doanh thu hôm nay</span>
-            <DollarSign className="w-5 h-5 text-indigo-600" />
-          </div>
-          <div className="mt-2 text-2xl font-bold text-slate-900">{formatVnd(stats.revenueToday)}</div>
-          <div className="mt-1 flex items-center text-xs text-emerald-600">
-            <TrendingUp className="w-3.5 h-3.5 mr-1" /> +{stats.revenueChangePct}% so với hôm qua
-          </div>
-        </div>
-
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-slate-500">Đơn hàng POS</span>
-            <Utensils className="w-5 h-5 text-emerald-600" />
-          </div>
-          <div className="mt-2 text-2xl font-bold text-slate-900">{stats.posOrders} đơn</div>
-          <div className="mt-1 text-xs text-slate-500">Đang phục vụ: {stats.tablesServing} bàn</div>
-        </div>
-
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-slate-500">Nhân viên trực ca</span>
-            <Users className="w-5 h-5 text-amber-600" />
-          </div>
-          <div className="mt-2 text-2xl font-bold text-slate-900">{stats.staffOnShift} nhân sự</div>
-          <div className="mt-1 text-xs text-slate-500">
-            {stats.cashiersOnShift} Thu ngân / {stats.kitchenOnShift} Bếp
-          </div>
-        </div>
-
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-slate-500">Cảnh báo nguyên liệu</span>
-            <span className="px-2 py-0.5 rounded text-xs font-semibold bg-rose-100 text-rose-700">Cần nhập</span>
-          </div>
-          <div className="mt-2 text-2xl font-bold text-slate-900">{stats.lowStockItems.length} mặt hàng</div>
-          <div className="mt-1 text-xs text-rose-600">{stats.lowStockItems.join(", ")} chạm ngưỡng an toàn</div>
-        </div>
-      </div>
-    </div>
-  );
 }

@@ -21,10 +21,7 @@ import { TableTile, type TableTileState } from "@/shared/ui/TableTile";
 import { Button } from "@/shared/ui/Button";
 
 function toTileState(tb: DiningTableResponse): TableTileState {
-  if (tb.isLocked) return "LOCKED";
-  if (tb.status === "OCCUPIED" || tb.status === "BILLING") return "OCCUPIED";
-  if (tb.status === "RESERVED") return "RESERVED";
-  return "AVAILABLE";
+  return tb.isLocked ? "LOCKED" : tb.status;
 }
 
 function toPosTable(tb: DiningTableResponse): PosTable {
@@ -104,7 +101,8 @@ function Tables() {
   if (canQueue && queue) return <TakeawayQueue back={() => showQueue(false)} />;
 
   return (
-    <div className="pos-tables h-full flex flex-col p-4 space-y-4">
+    <div className="pos-tables flex h-full flex-col space-y-4 overflow-y-auto p-3 sm:p-5">
+      <h1 className="shrink-0 text-2xl font-bold tracking-tight text-slate-900">Sơ đồ bàn</h1>
       <TableSync />
       {user?.role === "CASHIER" && user.branchId && <><OfflineCash tables={allTables.map(toPosTable)} /><GuestInvite tables={allTables.map(toPosTable)} /></>}
       {book && overviewQuery.isSuccess && <Reservations tables={allTables} rows={holds.data ?? []}
@@ -115,14 +113,15 @@ function Tables() {
       {book && holds.isError && <p role="status">Không tải được lịch đặt bàn.</p>}
       {user?.role === "WAITER" && waiterShift && !overviewQuery.isError && !overviewQuery.isPaused &&
         <WaiterReady shift={waiterShift} tables={allTables} open={table => setActiveTable(toPosTable(table))} />}
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-1 shrink-0">
-        <div className="flex items-center gap-2 overflow-x-auto">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2">
+        <div className="flex min-w-0 items-center gap-2 overflow-x-auto" role="group" aria-label="Khu vực bàn">
           {canQueue && <button type="button" className="min-h-12 shrink-0 rounded-lg border px-4 font-semibold"
             onClick={() => showQueue(true)}>Mang đi</button>}
           {areaNames.map((area) => (
             <button
               key={area}
               type="button"
+              aria-pressed={selectedArea === area}
               onClick={() => {
                 setSelectedArea(area);
                 setPan({ x: 0, y: 0 });
@@ -130,10 +129,10 @@ function Tables() {
                   setViewMode("grid");
                 }
               }}
-              className={`px-4 py-2 rounded-[var(--radius-md,8px)] text-sm font-semibold transition-all whitespace-nowrap ${
+              className={`min-h-11 rounded-lg px-3 text-sm font-semibold transition-colors whitespace-nowrap ${
                 selectedArea === area
-                  ? "bg-[var(--color-bg-primary,#0070f4)] text-white shadow-sm"
-                  : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
+                  ? "bg-blue-100 text-blue-900"
+                  : "text-slate-700 hover:bg-slate-100"
               }`}
             >
               {area}
@@ -145,6 +144,7 @@ function Tables() {
           <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
             <button
               type="button"
+              aria-pressed={viewMode === "grid"}
               onClick={() => setViewMode("grid")}
               className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors ${
                 viewMode === "grid" ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
@@ -154,6 +154,7 @@ function Tables() {
             </button>
             <button
               type="button"
+              aria-pressed={viewMode === "map"}
               onClick={handleSwitchToMap}
               disabled={areas.length === 0}
               className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors disabled:opacity-40 ${
@@ -207,7 +208,7 @@ function Tables() {
 
       {!user?.branchId ? <p role="alert">Chưa có chi nhánh được xác thực.</p> :
         overviewQuery.isError ? <ReadError error={overviewQuery.error} retry={() => void overviewQuery.refetch()} /> : overviewQuery.isLoading ? (
-        <p className="text-sm text-slate-500 py-12 text-center">Đang tải sơ đồ bàn từ table-service...</p>
+        <p role="status" className="py-12 text-center text-sm text-slate-600">Đang tải sơ đồ bàn…</p>
       ) : filteredTables.length === 0 ? (
         <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-12 text-center space-y-1">
           <p className="text-sm font-semibold text-slate-700">Chưa có bàn ăn nào được cấu hình.</p>
@@ -236,10 +237,11 @@ function Tables() {
           />
         </div>
       ) : (
-        <div className="flex-1 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 content-start">
+        <div className="grid shrink-0 content-start grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
           {filteredTables.map((tb) => {
             const held = holds.data?.some(r => r.holding && r.tableId === tb.id);
-            const tileState = held && tb.status === "AVAILABLE" ? "RESERVED" : toTileState(tb);
+            const state = toTileState(tb);
+            const tileState = held && state === "AVAILABLE" ? "RESERVED" : state;
             const subtitle = tb.isLocked
               ? `Đang khóa bởi ${tb.lockedBy ?? "nhân viên"}`
               : tb.status === "OCCUPIED"

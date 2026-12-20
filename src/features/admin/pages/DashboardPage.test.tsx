@@ -1,0 +1,63 @@
+import { cleanup, screen, within } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { DashboardPage } from "@/features/admin/pages/DashboardPage";
+import type { Row } from "@/features/admin/pages/sales";
+import { endSession, startSession } from "@/shared/auth/session";
+import { branchA, inventoryView, json, mockInventory, tenantId, token } from "@/test/inventory-fixtures";
+
+function renderDashboard(rows: Row[], counts = { availableCount: 0, occupiedCount: 0, billingCount: 0, reservedCount: 0 }) {
+  startSession(token({ branch_id: branchA }));
+  mockInventory(async (url) => {
+    const { pathname } = new URL(url);
+    if (pathname.endsWith("/sales-report")) return json({ tenantId, branchId: branchA, rows });
+    if (pathname.endsWith("/tables/overview")) return json({ tenantId, branchId: branchA, ...counts });
+    if (pathname.endsWith("/owner-digest")) return json(null, 503);
+    return json([]);
+  });
+  inventoryView(<DashboardPage />);
+}
+
+afterEach(() => {
+  cleanup();
+  endSession();
+  vi.unstubAllGlobals();
+});
+
+it("shows hourly collections and payment mix independently from net revenue", async () => {
+  const row = (dimension: Row["dimension"], label: string, amount: number, units = 1): Row => ({ dimension, label, amount, units, detail: "" });
+  renderDashboard([
+    row("DAY", "2026-12-19", 400000, 3), row("REFUND", "Ca 1", 50000),
+    row("HOUR", "09", 100000), row("HOUR", "17", 300000),
+    row("METHOD", "CASH", 300000), row("METHOD", "VIETQR", 100000),
+  ], { availableCount: 5, occupiedCount: 1, billingCount: 2, reservedCount: 1 });
+
+  expect(await screen.findByText("350.000 đ")).toBeInTheDocument();
+  const hourly = within(screen.getByRole("region", { name: "Tiền thu theo giờ" }));
+  expect(hourly.getByRole("list", { name: "Số tiền theo từng giờ" })).toHaveTextContent("17:00 · 300.000 đ");
+  const methods = within(screen.getByRole("region", { name: "Phương thức thanh toán" }));
+  expect(methods.getByText("Tiền mặt")).toBeInTheDocument();
+  expect(methods.getByText("100.000 đ · 25%")).toBeInTheDocument();
+  const tables = within(screen.getByRole("region", { name: "Trạng thái bàn" }));
+  expect(tables.getByText("Đang thanh toán").closest("div")).toHaveTextContent("2");
+});
+
+it("distinguishes empty sales and empty tables instead of drawing sample values", async () => {
+  renderDashboard([]);
+
+  expect(await screen.findByText("Chưa có khoản thanh toán nào hôm nay.")).toBeInTheDocument();
+  expect(screen.getByText("Chưa có giao dịch để phân loại.")).toBeInTheDocument();
+  expect(screen.getByText("Chi nhánh chưa có bàn trên sơ đồ.")).toBeInTheDocument();
+});
+
+it("shows operational data to managers without requesting owner reports", async () => {
+  startSession(token({ role: "MANAGER", branch_id: branchA }));
+  const fetcher = mockInventory(async (url) => new URL(url).pathname.endsWith("/tables/overview")
+    ? json({ tenantId, branchId: branchA, availableCount: 2, occupiedCount: 1, billingCount: 1, reservedCount: 0 })
+    : json([]));
+  inventoryView(<DashboardPage />);
+
+  expect(await screen.findByText("1 có khách · 1 đang thanh toán")).toBeInTheDocument();
+  expect(screen.getByText("Ca đang mở")).toBeInTheDocument();
+  expect(screen.queryByText("Doanh thu sau hoàn")).not.toBeInTheDocument();
+  expect(fetcher.mock.calls.some(([url]) => /sales-report|owner-digest/.test(url))).toBe(false);
+});

@@ -1,25 +1,30 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { MonitorOff } from "lucide-react";
 import { Link } from "react-router";
 import { canUseRegister, change, currentPolicy, registers, type Action, type Device, type Revision } from "@/features/pos/api/register";
 import { useSession } from "@/shared/auth/useSession";
+import { useActiveBranch } from "@/shared/auth/branch-context";
 import { canAccessArea } from "@/shared/auth/roles";
 import { endSession, getSessionEpoch, getSessionSignal } from "@/shared/auth/session";
 import { ApiError, errorMessage } from "@/shared/api/client";
 import { Dialog } from "@/shared/ui/Dialog";
 import { ReadError } from "@/shared/ui/ReadFeedback";
+import { RequiredMark } from "@/shared/ui/RequiredMark";
 import { BranchShifts } from "./ShiftReports";
 import { CounterWorkspace } from "./CounterWorkspace";
 import "@/features/pos/pages/shift.css";
 
-export function ShiftPage() {
+export function ShiftPage({ inAdmin = false }: { inAdmin?: boolean }) {
   const user = useSession()?.claims;
   if (!user || !canUseRegister(user.role)) return <p role="alert">Không có quyền sử dụng quầy.</p>;
+  if (!user.branchId && inAdmin) return <section><h1 className="mb-2 text-2xl font-bold">Ca làm việc</h1><p role="status">Chọn chi nhánh trên thanh điều hướng để xem ca làm việc.</p></section>;
   if (!user.branchId) return <p role="alert">Cần chọn chi nhánh trước. <Link to="/admin/cashflow">Chọn chi nhánh</Link></p>;
-  return <Registers key={getSessionEpoch()} branch={user.branchId} manager={canAccessArea(user.role, "admin")} />;
+  return <Registers key={getSessionEpoch()} branch={user.branchId} manager={canAccessArea(user.role, "admin")} inAdmin={inAdmin} />;
 }
 
-function Registers({ branch, manager }: { branch: string; manager: boolean }) {
+function Registers({ branch, manager, inAdmin }: { branch: string; manager: boolean; inAdmin: boolean }) {
+  const { branch: activeBranch } = useActiveBranch();
   const [online, setOnline] = useState(navigator.onLine);
   const [notice, setNotice] = useState("");
   const [problem, setProblem] = useState("");
@@ -64,20 +69,20 @@ function Registers({ branch, manager }: { branch: string; manager: boolean }) {
     {problem && <p role="alert" className="cp4-error">{problem}</p>}
     {retry && <button disabled={!online || busy} onClick={() => void send(retry)}>Gửi lại đúng yêu cầu</button>}
   </>;
-  return <div className="cp4-screen shift-workspace">
+  return <div className={inAdmin ? "cp4-screen shift-workspace is-admin" : "cp4-screen shift-workspace"}>
     <div className="shift-header">
       <div>
-        <h2>Ca làm việc</h2>
-        <p style={{ margin: "4px 0 0", color: "#64748b", fontSize: 13 }}>Chi nhánh đã xác thực · {branch}</p>
+        <h1>Ca làm việc</h1>
+        {activeBranch && <p className="shift-branch-name">Chi nhánh {activeBranch.branchName}</p>}
       </div>
       <div className="shift-nav-links">
         {manager && <Link to="/admin/cashflow">Về sổ quỹ</Link>}
-        <Link to="/pos/tables">Sơ đồ bàn</Link>
+        {inAdmin && <Link to="/admin/tables">Sơ đồ bàn</Link>}
       </div>
     </div>
-    {!online && <p role="alert" className="cp4-error" style={{ maxWidth: 1200, margin: "0 auto 12px" }}>Mất kết nối. Không tự gửi lại thao tác.</p>}
-    {notice && <p role="status" className="cp4-success" style={{ maxWidth: 1200, margin: "0 auto 12px" }}>{notice}</p>}
-    {!revoking && <div style={{ maxWidth: 1200, margin: "0 auto" }}>{feedback}</div>}
+    {!online && <p role="alert" className="cp4-error shift-feedback">Mất kết nối. Không tự gửi lại thao tác.</p>}
+    {notice && <p role="status" className="cp4-success shift-feedback">{notice}</p>}
+    {!revoking && (problem || retry) && <div className="shift-feedback">{feedback}</div>}
     {devices.isError ? <ReadError error={devices.error} busy={devices.isFetching} retry={() => void devices.refetch()} /> : !devices.data ? <p role="status">Đang xác minh quầy…</p> :
       <section className="cp4-panel">
         <div className="shift-panel-head">
@@ -87,7 +92,14 @@ function Registers({ branch, manager }: { branch: string; manager: boolean }) {
           </div>
           {current && <span className="shift-pill is-info">Đã gắn quầy</span>}
         </div>
-        {!devices.data.all.some(d => d.status === "ACTIVE") && <p style={{ color: "#64748b" }}>Chưa có quầy hoạt động.</p>}
+        {!devices.data.all.some(d => d.status === "ACTIVE") ? (
+          <div className="grid justify-items-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center">
+            <MonitorOff aria-hidden="true" className="mb-1 h-10 w-10 rounded-xl bg-blue-100 p-2.5 text-blue-800" />
+            <p className="max-w-sm text-sm text-slate-700">
+              {manager ? "Chưa có quầy hoạt động. Đăng ký quầy bên dưới để thu ngân mở ca." : "Chưa có quầy hoạt động. Nhờ quản lý đăng ký quầy để mở ca."}
+            </p>
+          </div>
+        ) : !current && !manager && <p className="text-sm text-slate-600">Chọn một quầy bên dưới để mở ca.</p>}
         <div className="shift-register-grid">
           {devices.data.all.map(d => <div className={current?.deviceId === d.deviceId ? "shift-register-card is-current" : "shift-register-card"} key={d.deviceId}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
@@ -104,7 +116,7 @@ function Registers({ branch, manager }: { branch: string; manager: boolean }) {
           e.preventDefault();
           if (label.trim() && !blocked) void send({ kind: "register", body: { operationId: crypto.randomUUID(), label: label.trim() } });
         }}>
-          <label>Tên quầy<input required maxLength={80} placeholder="VD: Quầy thu ngân 01" value={label} disabled={blocked} onChange={e => setLabel(e.target.value)} /></label>
+          <label><span>Tên quầy<RequiredMark /></span><input required maxLength={80} placeholder="VD: Quầy thu ngân 01" value={label} disabled={blocked} onChange={e => setLabel(e.target.value)} /></label>
           <button className="primary" disabled={blocked || !label.trim()}>Đăng ký quầy</button>
         </form>}
       </section>}
@@ -132,10 +144,10 @@ function Settings({ value, disabled, submit }: { value: Revision | null; disable
     {!value && <p>Chưa cấu hình. Cần thiết lập trước khi mở ca đầu tiên.</p>}
     <p>Thay đổi chỉ áp dụng từ ca mới. Khi chốt mù, thu ngân đếm tiền trước khi xem số hệ thống.</p>
     <form className="cp4-actions" onSubmit={save}>
-      <label>Chốt mù<select name="blind" required disabled={disabled} defaultValue={!value ? "" : value.blind ? "yes" : "no"}>
+      <label><span>Chốt mù<RequiredMark /></span><select name="blind" required disabled={disabled} defaultValue={!value ? "" : value.blind ? "yes" : "no"}>
         <option value="">Chọn chế độ</option><option value="yes">Bật</option><option value="no">Tắt</option>
       </select></label>
-      <label>Ngưỡng chênh lệch (₫)<input name="threshold" required inputMode="numeric" pattern="0|[1-9][0-9]*" disabled={disabled} defaultValue={value?.threshold} /></label>
+      <label><span>Ngưỡng chênh lệch (₫)<RequiredMark /></span><input name="threshold" required inputMode="numeric" pattern="0|[1-9][0-9]*" disabled={disabled} defaultValue={value?.threshold} /></label>
       <button className="primary" disabled={disabled}>Lưu cấu hình</button>
     </form>
   </section>;

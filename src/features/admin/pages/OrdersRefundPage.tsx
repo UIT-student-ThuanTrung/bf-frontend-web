@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router";
 import { refundOrder, type OrderRecord } from "@/features/orders/api/order-api";
 import { useSession } from "@/shared/auth/useSession";
 import { formatVnd } from "@/shared/lib/format";
@@ -71,21 +72,24 @@ export function OrdersRefundPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">
-          Quản lý Đơn hàng, Trạng thái Outbox &amp; Hoàn/Hủy đơn (US-18)
-        </h1>
-        <p className="text-sm text-slate-600">
-          Tra cứu đồng bộ <code>GET /api/v1/orders/&#123;id&#125;/operations/&#123;opId&#125;</code> &amp; hoàn đơn{" "}
-          <code>POST /api/v1/orders/&#123;id&#125;/refund</code> (PAID → REFUNDED)
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Quản lý đơn hàng</h1>
+          <p className="mt-1 text-sm text-slate-600">Trong POS, chọn <strong>Đổi nhân viên</strong> để đăng nhập bằng tài khoản thu ngân và tạo đơn.</p>
+        </div>
+        <Link
+          to="/pos/tables"
+          className="inline-flex min-h-11 items-center rounded-lg bg-[var(--color-bg-primary,#0070f4)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--color-bg-primary-hover,#005cd1)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+        >
+          Mở POS để tạo đơn
+        </Link>
       </div>
 
       {/* Order selector pills */}
       {orders.length === 0 ? (
         <div className="bg-white border border-dashed border-slate-200 rounded-2xl p-12 text-center space-y-1">
-          <p className="text-sm font-medium text-slate-700">Chưa có đơn hàng nào.</p>
-          <p className="text-xs text-slate-500">Các đơn hàng sau khi thanh toán tại POS sẽ hiển thị tại đây để tra cứu Outbox và hoàn/hủy đơn.</p>
+          <p className="text-sm font-medium text-slate-700">Danh sách đơn hàng Admin chưa kết nối dữ liệu.</p>
+          <p className="text-sm text-slate-600">Trong POS, chọn bàn trống để mở đơn tại bàn, hoặc chọn <strong>Mang đi</strong> để tạo đơn mang đi.</p>
         </div>
       ) : (
         <>

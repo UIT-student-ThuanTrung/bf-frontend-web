@@ -59,13 +59,27 @@ function ReceiptView({ selection, close, confirmed, open, copy, stock }: { selec
 }
 function ReceiptList({ open, copy }: { open: (id: string) => void; copy: (id: string) => void }) {
   const context = useInventoryContext(); const [status, setStatus] = useState(""); const [page, setPage] = useState(0); const [size, setSize] = useState(20); const query = useReceiptList(status, page, size);
-  return <><div className="inventory-filters"><label>Trạng thái phiếu<select value={status} disabled={context.busy} onChange={event => { setStatus(event.target.value); setPage(0); }}><option value="">Tất cả phiếu</option><option value="DRAFT">Nháp</option><option value="CONFIRMED">Đã xác nhận</option></select></label><PageSize value={size} disabled={context.busy} change={value => { setSize(value); setPage(0); }} /></div>
+  return <><div className="inventory-filters receipt-filters"><label>Trạng thái phiếu<select value={status} disabled={context.busy} onChange={event => { setStatus(event.target.value); setPage(0); }}><option value="">Tất cả phiếu</option><option value="DRAFT">Nháp</option><option value="CONFIRMED">Đã xác nhận</option></select></label><PageSize value={size} disabled={context.busy} change={value => { setSize(value); setPage(0); }} /></div>
     {query.isPending ? <p role="status">Đang tải danh sách phiếu nhập…</p> : query.isError ? <ReadError error={query.error} busy={query.isFetching} retry={() => void query.refetch()} /> : <>
-      {!query.data.content.length ? <p role="status">{status ? "Không có phiếu khớp bộ lọc." : "Chưa có phiếu nhập tại chi nhánh. Chọn Tạo phiếu nhập để bắt đầu."}</p> : <table className="inventory-summary" aria-label="Danh sách phiếu nhập"><thead><tr><th>Phiếu</th><th>Trạng thái</th><th>Tạo lúc</th><th>Tổng tiền</th><th>Thao tác</th></tr></thead><tbody>{query.data.content.map(row => <tr key={row.receiptId}>
-        <td data-label="Phiếu"><strong>Phiếu {row.receiptId.slice(0, 8)}</strong><details><summary>Xem mã đầy đủ</summary><code>{row.receiptId}</code></details></td>
-        <td data-label="Trạng thái"><FinancialStatus receipt={row} /></td><td data-label="Tạo lúc">{context.branch && branchDate(row.createdAt, context.branch.timezone)}</td><td data-label="Tổng tiền" className="inventory-number">{row.status === "DRAFT" ? "Chưa chốt" : formatVnd(row.totalAmount)}</td>
-        <td data-label="Thao tác"><div className="cp4-actions"><button disabled={context.busy} onClick={() => open(row.receiptId)}>{row.status === "DRAFT" ? "Tiếp tục nháp" : "Mở phiếu"} {row.receiptId.slice(0, 8)}</button><button disabled={context.busy || !context.online} onClick={() => copy(row.receiptId)}>Nhập lại từ phiếu {row.receiptId.slice(0, 8)}</button></div></td>
-      </tr>)}</tbody></table>}
+      {!query.data.content.length ? <p role="status">{status ? "Không có phiếu khớp bộ lọc." : "Chưa có phiếu nhập tại chi nhánh. Chọn Tạo phiếu nhập để bắt đầu."}</p> : (
+        <table className="inventory-summary receipt-list" aria-label="Danh sách phiếu nhập">
+          <thead><tr><th>Phiếu</th><th>Trạng thái</th><th>Tạo lúc</th><th>Tổng tiền</th><th>Thao tác</th></tr></thead>
+          <tbody>{query.data.content.map(row => {
+            const shortId = row.receiptId.slice(0, 8);
+            const openLabel = row.status === "DRAFT" ? "Tiếp tục nháp" : "Mở phiếu";
+            return <tr key={row.receiptId}>
+              <td data-label="Phiếu"><strong>Phiếu {shortId}</strong><details><summary>Xem mã đầy đủ</summary><code>{row.receiptId}</code></details></td>
+              <td data-label="Trạng thái"><FinancialStatus receipt={row} /></td>
+              <td data-label="Tạo lúc">{context.branch && branchDate(row.createdAt, context.branch.timezone)}</td>
+              <td data-label="Tổng tiền" className="inventory-number">{row.status === "DRAFT" ? "Chưa chốt" : formatVnd(row.totalAmount)}</td>
+              <td data-label="Thao tác"><div className="cp4-actions">
+                <button aria-label={`${openLabel} ${shortId}`} disabled={context.busy} onClick={() => open(row.receiptId)}>{openLabel}</button>
+                <button aria-label={`Nhập lại từ phiếu ${shortId}`} disabled={context.busy || !context.online} onClick={() => copy(row.receiptId)}>Nhập lại từ phiếu</button>
+              </div></td>
+            </tr>;
+          })}</tbody>
+        </table>
+      )}
       <InventoryPagination data={query.data} busy={query.isFetching || context.busy} change={setPage} />
     </>}
   </>;

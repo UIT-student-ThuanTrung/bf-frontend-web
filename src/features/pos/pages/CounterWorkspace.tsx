@@ -5,6 +5,7 @@ import { ApiError, errorMessage } from "@/shared/api/client";
 import { useLogout } from "@/shared/auth/useLogout";
 import { getSessionEpoch, getSessionSignal, getSessionSnapshot } from "@/shared/auth/session";
 import { ReadError } from "@/shared/ui/ReadFeedback";
+import { RequiredMark } from "@/shared/ui/RequiredMark";
 import { CountField, dong, ShiftReport, statusName } from "./ShiftReports";
 
 export function CounterWorkspace({ device, disabled }: { device: string; disabled: boolean }) {
@@ -71,22 +72,24 @@ export function CounterWorkspace({ device, disabled }: { device: string; disable
         {row.status === "IDLE" && (row.configured ? <>
           <p>{row.suggestedCash == null ? "Chưa có số đếm ca trước." : "Ca trước còn " + dong(row.suggestedCash)}</p>
           <form className="cp4-actions" onSubmit={enter}>
-            <label>Tiền đầu ca (₫)<input required value={amount} onChange={e => setAmount(e.target.value)} inputMode="numeric" pattern="0|[1-9][0-9]{0,13}" maxLength={14} disabled={blocked} /></label>
-            <label>Ghi chú đầu ca{discrepancy && " (bắt buộc)"}<input name="note" required={discrepancy} maxLength={1000} disabled={blocked} /></label>
+            <label><span>Tiền đầu ca (₫)<RequiredMark /></span><input required value={amount} onChange={e => setAmount(e.target.value)} inputMode="numeric" pattern="0|[1-9][0-9]{0,13}" maxLength={14} disabled={blocked} /></label>
+            <label><span>Ghi chú đầu ca{discrepancy && <RequiredMark />}</span><input name="note" required={discrepancy} maxLength={1000} disabled={blocked} /></label>
             <button className="primary" disabled={blocked}>Mở ca</button>
           </form>
-          <p>Để bàn giao sau khi khóa ca, đăng xuất để người nhận đăng nhập và mở ca mới.</p>
-          <button disabled={blocked || pending} onClick={() => void logout()}>Đăng xuất bàn giao</button>
-        </> : <p>Quản lý cần cấu hình ca trước khi mở.</p>)}
-        {row.status === "OCCUPIED" && <p>Quầy đang có ca của nhân viên khác.</p>}
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3 text-sm text-slate-600">
+            <p>Để bàn giao sau khi khóa ca, đăng xuất để người nhận đăng nhập và mở ca mới.</p>
+            <button disabled={blocked || pending} onClick={() => void logout()}>Đăng xuất bàn giao</button>
+          </div>
+        </> : <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">Quản lý cần cấu hình ca trước khi mở.</p>)}
+        {row.status === "OCCUPIED" && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">Quầy đang có ca của nhân viên khác.</p>}
         {(row.status === "PREPARED" || row.status === "OPENING") && row.shiftId && row.openingCash &&
           <button disabled={blocked} onClick={() => { if (row.shiftId && row.openingCash) void submit({ operationId: row.shiftId, amount: row.openingCash, note: row.openingNote }); }}>Tiếp tục mở ca · {dong(row.openingCash)}</button>}
-        {row.status === "VARIANCE_REVIEW" && <p>Chờ quản lý duyệt chênh lệch trước khi bàn giao.</p>}
+        {row.status === "VARIANCE_REVIEW" && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">Chờ quản lý duyệt chênh lệch trước khi bàn giao.</p>}
         {row.status === "CLOSED" && (last && last.closedBy === getSessionSnapshot()?.claims.subject ?
           <button disabled={blocked} onClick={() => void submit({ shiftId: last.shiftId, counted: last.counted, note: last.note })}>Tiếp tục khóa ca</button> : <p>Chờ quản lý hoàn tất khóa ca.</p>)}
         {row.status === "OPEN" && row.shiftId && <>
           <p>Đang mở · Ca {row.shiftId}</p>
-          {checking !== row.shiftId ? <button disabled={blocked} onClick={() => { check(row.shiftId ?? ""); warn(""); notify(""); }}>Chốt ca / Bàn giao</button> : <>
+          {checking !== row.shiftId ? <button className="primary" disabled={blocked} onClick={() => { check(row.shiftId ?? ""); warn(""); notify(""); }}>Chốt ca / Bàn giao</button> : <>
             {preview.isError ? <ReadError error={preview.error} retry={() => void preview.refetch()} /> : !preview.data ? <p>Đang kiểm tra đơn treo…</p> : <>
               <p>{preview.data.blind ? "Chốt mù · Nhập số đếm trước khi xem đối soát." : preview.data.expectedCash != null && "Kỳ vọng " + dong(preview.data.expectedCash)}</p>
               <form onSubmit={enter}>

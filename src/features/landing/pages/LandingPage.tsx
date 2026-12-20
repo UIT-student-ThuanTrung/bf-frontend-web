@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { LayoutDashboard, Tablet, UtensilsCrossed, ShieldCheck, ArrowRight } from "lucide-react";
+import { deviceLoginPath } from "@/shared/auth/roles";
 
 export function LandingPage() {
   return (
@@ -68,7 +69,7 @@ export function LandingPage() {
                 Dành cho Thu ngân và Phục vụ: sơ đồ bàn, gọi món cảm ứng và thanh toán VietQR. Thiết bị cần thiết lập gian hàng một lần.
               </p>
             </div>
-            <Link to="/device/login" className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-600 hover:text-emerald-700">
+            <Link to={deviceLoginPath("pos")} className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-600 hover:text-emerald-700">
               Mở quầy POS <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
@@ -83,7 +84,7 @@ export function LandingPage() {
                 Dành cho Nhân viên Bếp / Bar: nhận order, cập nhật tiến độ bằng một chạm và báo hết món.
               </p>
             </div>
-            <Link to="/device/login" className="inline-flex items-center gap-2 text-sm font-semibold text-amber-600 hover:text-amber-700">
+            <Link to={deviceLoginPath("kds")} className="inline-flex items-center gap-2 text-sm font-semibold text-amber-600 hover:text-amber-700">
               Mở màn hình Bếp <ArrowRight className="w-4 h-4" />
             </Link>
           </div>

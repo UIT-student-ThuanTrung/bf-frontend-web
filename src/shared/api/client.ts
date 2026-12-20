@@ -2,7 +2,7 @@ import { z } from "zod";
 import { env } from "@/shared/config/env";
 import {
   beginSessionBootstrap, finishSessionBootstrap, getSessionSnapshot, getSessionEpoch, getSessionSignal,
-  isBootstrapBlocked, refreshSessionWith, updateSessionTokens, type RefreshResult,
+  isBootstrapBlocked, refreshSessionWith, RefreshUnavailableError, updateSessionTokens, type RefreshResult,
 } from "@/shared/auth/session";
 
 export interface RequestOptions extends Omit<RequestInit, "body"> {
@@ -61,7 +61,13 @@ async function requestRefresh(token: string | null): Promise<RefreshResult> {
     method: "POST", credentials: "include", signal: getSessionSignal(),
     headers: { Accept: "application/json", "Content-Type": "application/json" },
     body: JSON.stringify(token ? { refreshToken: token } : {}),
+  }).catch((cause: unknown) => {
+    if (cause instanceof DOMException && cause.name === "AbortError") throw cause;
+    throw new RefreshUnavailableError("Tạm thời không kết nối được để làm mới phiên.", { cause });
   });
+  if (response.status >= 500 || response.status === 429) {
+    throw new RefreshUnavailableError("Máy chủ tạm thời chưa thể làm mới phiên.");
+  }
   if (!response.ok) throw new ApiError("Không thể khôi phục phiên đăng nhập.", response.status);
   const value: unknown = await response.json();
   const payload = refreshSchema.parse(value && typeof value === "object" && "data" in value ? value.data : value);
@@ -103,7 +109,14 @@ export async function apiClient(endpoint: string, options: RequestOptions = {}):
   const { body, params, skipAuth, tenantId, branchId, idempotencyKey, noRefresh, responseMode, headers, signal, ...init } = options;
   if (!endpoint.startsWith("/api/")) throw new Error("Đường dẫn API không hợp lệ.");
   if (tenantId && !skipAuth) throw new Error("Không truyền tenant header vào request đã xác thực.");
-  if (!skipAuth && !noRefresh) await prepare?.();
+  if (!skipAuth && !noRefresh) {
+    try {
+      await prepare?.();
+    } catch (error) {
+      const active = getSessionSnapshot();
+      if (!(error instanceof RefreshUnavailableError) || !active || active.claims.expiresAt <= Date.now()) throw error;
+    }
+  }
   const session = getSessionSnapshot();
   const token = skipAuth || (session && session.claims.expiresAt <= Date.now()) ? null : session?.accessToken;
   const generation = getSessionEpoch();

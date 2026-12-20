@@ -10,6 +10,7 @@ import {
 import { ApiError } from "@/shared/api/client";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
+import { ReadError } from "@/shared/ui/ReadFeedback";
 
 export interface StationDishAvailabilityPanelProps {
   station: PrepAreaResponse;
@@ -54,11 +55,9 @@ export function StationDishAvailabilityPanel({ station, onError, onNotice }: Sta
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <p className="text-xs text-slate-600">
-          Theo dõi và bật/tắt nhanh trạng thái còn món tại trạm <strong className="text-slate-900">{station.areaName}</strong>
-        </p>
+    <section aria-labelledby="station-dish-availability" className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 id="station-dish-availability" className="text-sm font-semibold text-slate-900">Món tại trạm</h3>
         <Button size="sm" variant="secondary" onClick={() => void dishesQuery.refetch()}>
           <RefreshCw className="w-3.5 h-3.5" /> Làm mới
         </Button>
@@ -66,6 +65,8 @@ export function StationDishAvailabilityPanel({ station, onError, onNotice }: Sta
 
       {dishesQuery.isLoading ? (
         <p className="text-xs text-slate-500 py-8 text-center">Đang tải danh sách món của trạm...</p>
+      ) : dishesQuery.isError ? (
+        <ReadError error={dishesQuery.error} busy={dishesQuery.isFetching} retry={() => void dishesQuery.refetch()} />
       ) : dishes.length === 0 ? (
         <div className="border border-dashed border-slate-200 rounded-xl p-8 text-center text-xs text-slate-500">
           Trạm này chưa có món ăn nào được ánh xạ để theo dõi tình trạng.
@@ -113,6 +114,6 @@ export function StationDishAvailabilityPanel({ station, onError, onNotice }: Sta
           })}
         </div>
       )}
-    </div>
+    </section>
   );
 }

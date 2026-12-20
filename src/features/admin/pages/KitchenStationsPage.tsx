@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, Layers, Pencil, Plus, Trash2, Users, UtensilsCrossed } from "lucide-react";
+import { ExternalLink, Layers, Pencil, Plus, Printer, Trash2, Users, UtensilsCrossed } from "lucide-react";
 import {
   createPrepArea,
   deletePrepArea,
@@ -19,6 +19,7 @@ import { ApiError } from "@/shared/api/client";
 import { useActiveBranch } from "@/shared/auth/branch-context";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
+import { ReadError } from "@/shared/ui/ReadFeedback";
 
 /**
  * Figma WEB-06 — Cấu hình Khu vực Chế biến, Định tuyến Món & Phân công Nhân viên KDS (US-39 / QĐ-11).
@@ -39,6 +40,7 @@ export function KitchenStationsPage() {
   const prepAreasQuery = useQuery({
     queryKey: ["kitchen", "prep-areas", branch?.branchId],
     queryFn: () => listPrepAreas(branch?.branchId),
+    retry: false,
   });
 
   const stations = prepAreasQuery.data ?? [];
@@ -97,10 +99,10 @@ export function KitchenStationsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">
-            Cấu hình Khu vực Chế biến &amp; Định tuyến Món Bếp/Bar (US-39)
+            Trạm chế biến &amp; Định tuyến món
           </h1>
           <p className="text-sm text-slate-600">
-            Tách phiếu đa khu vực, chỉnh sửa trạm/máy in, ánh xạ nhóm món và phân công nhân viên theo từng trạm bếp/bar
+            Chọn trạm để xem món được gán, máy in và trạng thái món.
           </p>
         </div>
 
@@ -137,7 +139,12 @@ export function KitchenStationsPage() {
       )}
 
       {prepAreasQuery.isLoading ? (
-        <p className="text-sm text-slate-500 py-8 text-center">Đang tải danh sách trạm chế biến...</p>
+        <p role="status" className="text-sm text-slate-500 py-8 text-center">Đang tải danh sách trạm chế biến...</p>
+      ) : prepAreasQuery.isError ? (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
+          <h2 className="mb-2 font-semibold">Không tải được danh sách trạm</h2>
+          <ReadError error={prepAreasQuery.error} busy={prepAreasQuery.isFetching} retry={() => void prepAreasQuery.refetch()} />
+        </div>
       ) : stations.length === 0 ? (
         <div className="bg-white border border-dashed border-slate-200 rounded-2xl p-12 text-center space-y-1">
           <p className="text-sm font-medium text-slate-700">Chưa có khu vực chế biến nào.</p>
@@ -146,24 +153,26 @@ export function KitchenStationsPage() {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left: Station cards */}
-          <div className="lg:col-span-5 space-y-4">
+          <section aria-label="Danh sách trạm chế biến" className="flex min-w-0 snap-x gap-3 overflow-x-auto p-1 lg:col-span-5 lg:block lg:space-y-3 lg:overflow-visible lg:p-0">
             {stations.map((st) => {
               const isSelected = selectedStation?.id === st.id;
               return (
-                <div
+                <article
                   key={st.id}
-                  onClick={() => setSelectedStationId(st.id)}
-                  className={`cursor-pointer rounded-[var(--radius-xl,16px)] p-5 space-y-3 transition-all ${
+                  className={`relative w-[min(82vw,22rem)] shrink-0 snap-start overflow-hidden rounded-[var(--radius-xl,16px)] border shadow-sm transition-colors lg:w-full ${
                     isSelected
-                      ? "bg-blue-50/50 border-2 border-[var(--color-bg-primary,#0070f4)] shadow-sm"
-                      : "bg-white border border-[var(--color-border-default,#e2e8f0)] shadow-sm hover:border-slate-300"
+                      ? "border-[var(--color-bg-primary,#0070f4)] bg-blue-50/50 ring-1 ring-blue-100"
+                      : "border-[var(--color-border-default,#e2e8f0)] bg-white hover:border-slate-300"
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h2 className="text-base font-semibold text-slate-900">{st.areaName}</h2>
-                      <p className="text-xs font-mono text-slate-500">{st.areaCode}</p>
-                    </div>
+                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-200 px-4 py-3">
+                    <h2 className="min-w-0">
+                      <button type="button" aria-pressed={isSelected} aria-controls="station-detail" onClick={() => setSelectedStationId(st.id)}
+                        className="rounded text-left text-base font-semibold text-slate-900 hover:text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 after:absolute after:inset-0 after:cursor-pointer after:content-['']">
+                        <span className="block break-words">{st.areaName}</span>
+                        <span className="block text-xs font-normal font-mono text-slate-600">{st.areaCode}</span>
+                      </button>
+                    </h2>
                     <div className="flex flex-wrap items-center justify-end gap-1.5">
                       {st.isDefault && <Badge status="info">Mặc định</Badge>}
                       <Badge status={st.isActive !== false ? "success" : "neutral"}>
@@ -172,57 +181,48 @@ export function KitchenStationsPage() {
                     </div>
                   </div>
 
-                  <div className="text-xs text-slate-600 space-y-1 pt-2 border-t border-slate-100">
-                    <p>
-                      Số món/nhóm món ánh xạ: <strong className="text-slate-900">{st.mappingCount ?? 0}</strong>
-                    </p>
-                    <p>
-                      Máy in trạm:{" "}
-                      <strong className="text-slate-900">
-                        {st.printerName
-                          ? `${st.printerName}${st.printerIp ? ` (${st.printerIp}:${st.printerPort ?? 9100})` : ""}`
-                          : "Chưa gán"}
-                      </strong>
-                    </p>
+                  <dl className="grid gap-2 px-4 py-3 text-sm sm:grid-cols-2">
+                    <div className="min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2">
+                      <dt className="flex items-center gap-1.5 text-xs text-slate-600"><Layers className="h-3.5 w-3.5" aria-hidden="true" /> Món và nhóm món đã gán</dt>
+                      <dd className="mt-1 font-semibold text-slate-900">{st.mappingCount ?? 0}</dd>
+                    </div>
+                    <div className="min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2">
+                      <dt className="flex items-center gap-1.5 text-xs text-slate-600"><Printer className="h-3.5 w-3.5" aria-hidden="true" /> Máy in trạm</dt>
+                      <dd className="mt-1 break-words font-medium text-slate-900">{st.printerName || <Badge status="warning">Chưa gán máy in</Badge>}</dd>
+                      {st.printerIp && <dd className="break-all text-xs text-slate-600">{st.printerIp}:{st.printerPort ?? 9100}</dd>}
+                    </div>
                     {st.kdsDeviceId && (
-                      <p className="truncate">
-                        Thiết bị KDS: <strong className="font-mono text-slate-800">{st.kdsDeviceId}</strong>
-                      </p>
+                      <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 sm:col-span-2">
+                        <dt className="text-xs text-slate-600">Thiết bị KDS</dt>
+                        <dd className="mt-1 break-all font-mono text-xs text-slate-800">{st.kdsDeviceId}</dd>
+                      </div>
                     )}
-                  </div>
+                  </dl>
 
-                  <div className="flex items-center justify-end gap-2 pt-1">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setStationModal({ mode: "edit", station: st });
-                      }}
-                    >
-                      <Pencil className="w-3.5 h-3.5" /> Sửa trạm
-                    </Button>
-                    {!st.isDefault && (
+                  <div className="relative flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-4 py-2.5">
+                    {isSelected && <span className="text-xs font-semibold text-blue-700">Đang xem</span>}
+                    <div className="ml-auto flex items-center gap-2">
                       <Button
                         size="sm"
-                        variant="danger"
-                        disabled={deleteMut.isPending}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteStation(st);
-                        }}
+                        variant="secondary"
+                        onClick={() => setStationModal({ mode: "edit", station: st })}
                       >
-                        <Trash2 className="w-3.5 h-3.5" /> Xóa
+                        <Pencil className="w-3.5 h-3.5" /> Sửa trạm
                       </Button>
-                    )}
+                      {!st.isDefault && (
+                        <Button size="sm" variant="danger" disabled={deleteMut.isPending} onClick={() => handleDeleteStation(st)}>
+                          <Trash2 className="w-3.5 h-3.5" /> Xóa
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                </div>
+                </article>
               );
             })}
-          </div>
+          </section>
 
           {/* Right: Selected Station Detail Workspace */}
-          <div className="lg:col-span-7 bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-6 space-y-5">
+          <section id="station-detail" aria-label="Chi tiết trạm" className="min-w-0 lg:col-span-7 bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-4 sm:p-5 space-y-4">
             {selectedStation ? (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
@@ -235,13 +235,14 @@ export function KitchenStationsPage() {
                     </p>
                   </div>
 
-                  <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+                  <div className="inline-flex flex-wrap gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1">
                     <button
                       type="button"
+                      aria-pressed={detailTab === "mappings"}
                       onClick={() => setDetailTab("mappings")}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
                         detailTab === "mappings"
-                          ? "bg-white text-slate-900 shadow-sm"
+                          ? "bg-blue-100 text-blue-800"
                           : "text-slate-600 hover:text-slate-900"
                       }`}
                     >
@@ -249,10 +250,11 @@ export function KitchenStationsPage() {
                     </button>
                     <button
                       type="button"
+                      aria-pressed={detailTab === "availability"}
                       onClick={() => setDetailTab("availability")}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
                         detailTab === "availability"
-                          ? "bg-white text-slate-900 shadow-sm"
+                          ? "bg-blue-100 text-blue-800"
                           : "text-slate-600 hover:text-slate-900"
                       }`}
                     >
@@ -281,13 +283,14 @@ export function KitchenStationsPage() {
             ) : (
               <p className="text-sm text-slate-500 text-center py-8">Chọn một trạm ở bên trái để cấu hình chi tiết.</p>
             )}
-          </div>
+          </section>
         </div>
       )}
 
       {stationModal && (
         <StationFormModal
           mode={stationModal.mode}
+          branchId={branch?.branchId}
           initial={stationModal.station}
           defaultSortOrder={stations.length + 1}
           isSubmitting={createMut.isPending || updateMut.isPending}
