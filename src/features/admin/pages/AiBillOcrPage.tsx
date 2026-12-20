@@ -114,7 +114,7 @@ export function AiBillOcrPage() {
       setError(
         err instanceof ApiError
           ? err.message
-          : "Không thể quét hóa đơn. Vui lòng kiểm tra kết nối dịch vụ AI OCR hoặc quyền sử dụng.",
+          : "Không thể quét hóa đơn. Kiểm tra ảnh và kết nối mạng hoặc nhập phiếu thủ công.",
       );
     } finally {
       setScanning(false);
@@ -174,7 +174,7 @@ export function AiBillOcrPage() {
       });
       setReviewSuccess(true);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Không thể gửi kết quả duyệt hóa đơn OCR.");
+      setError(err instanceof ApiError ? err.message : "Chưa lưu được nội dung đã kiểm tra. Hãy thử lại.");
     } finally {
       setSubmittingReview(false);
     }
@@ -186,7 +186,7 @@ export function AiBillOcrPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
             <Sparkles className="w-6 h-6 text-[var(--color-bg-primary,#0070f4)]" />
-            AI Quét Hóa đơn Nhập hàng (Gemini Bill OCR)
+            Quét hóa đơn nhập hàng từ ảnh
           </h1>
           <p className="text-sm text-slate-600">
             Chụp trực tiếp hóa đơn bằng Camera hoặc tải ảnh lên để AI tự động trích xuất dòng hàng nhập kho
@@ -201,7 +201,7 @@ export function AiBillOcrPage() {
 
           <label className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-[var(--radius-md,8px)] bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 cursor-pointer">
             <Upload className="w-4 h-4" />
-            {scanning ? "Đang quét Gemini..." : "Tải ảnh hóa đơn"}
+            {scanning ? "Đang đọc ảnh..." : "Tải ảnh hóa đơn"}
             <input
               type="file"
               accept="image/*,.pdf"
@@ -218,7 +218,7 @@ export function AiBillOcrPage() {
       {reviewSuccess && (
         <div className="bg-emerald-50 border border-emerald-300 rounded-xl px-4 py-3 flex items-center gap-2 text-sm text-emerald-900">
           <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-          Đã ghi nhận kết quả duyệt hóa đơn OCR ({correctedCount} trường đã chỉnh sửa) thành công!
+          Đã lưu nội dung kiểm tra ({correctedCount} trường đã chỉnh sửa). Tồn kho chưa thay đổi. Hãy tạo và xác nhận phiếu nhập để ghi tăng kho.
         </div>
       )}
 
@@ -232,7 +232,7 @@ export function AiBillOcrPage() {
             />
           )}
           <p className="text-sm font-semibold text-slate-700">
-            {scanning ? "Đang phân tích hóa đơn bằng Gemini AI..." : "Chưa có hóa đơn nào được quét"}
+            {scanning ? "Đang đọc hóa đơn..." : "Chưa có hóa đơn nào được quét"}
           </p>
           <p className="text-xs text-slate-500">
             Bấm &ldquo;Quét bằng Camera&rdquo; để chụp trực tiếp hoặc &ldquo;Tải ảnh hóa đơn&rdquo; từ máy.
@@ -285,7 +285,7 @@ export function AiBillOcrPage() {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-slate-100 text-xs font-semibold text-slate-600">
-                    <th className="py-2.5 px-3 rounded-l-lg">Tên hàng OCR</th>
+                    <th className="py-2.5 px-3 rounded-l-lg">Tên hàng đọc từ ảnh</th>
                     <th className="py-2.5 px-3">ĐVT</th>
                     <th className="py-2.5 px-3 w-24">SL</th>
                     <th className="py-2.5 px-3 w-32">Đơn giá</th>
@@ -341,7 +341,7 @@ export function AiBillOcrPage() {
 
             <div className="flex justify-end gap-3 pt-2 border-t border-slate-100">
               <Button onClick={() => void handleRecordReview()} disabled={submittingReview}>
-                {submittingReview ? "Đang gửi..." : "Xác nhận duyệt hóa đơn OCR"}
+                {submittingReview ? "Đang gửi..." : "Xác nhận nội dung đã kiểm tra"}
               </Button>
             </div>
           </div>
@@ -388,7 +388,7 @@ export function AiBillOcrPage() {
                 </Button>
                 {!cameraError && (
                   <Button onClick={handleCaptureAndScan}>
-                    <Camera className="w-4 h-4" /> Chụp &amp; Quét OCR
+                    <Camera className="w-4 h-4" /> Chụp và đọc ảnh
                   </Button>
                 )}
               </div>

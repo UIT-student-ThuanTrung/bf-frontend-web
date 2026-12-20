@@ -21,7 +21,7 @@ export function InventoryCatalogue() {
   async function refresh(message: string) { setNotice(message); await client.invalidateQueries({ queryKey: ["inventory", scope.tenantId] }); }
   async function done(message: string) { await refresh(message); setCreating(false); setDetailId(""); }
   return <section aria-label="Danh mục nguyên liệu">
-    <div className="inventory-title"><div><h1 tabIndex={-1} data-dialog-return-focus>Nguyên liệu</h1><p>Danh mục dùng chung toàn gian hàng · nguyên liệu RAW và tồn đầu kỳ.</p></div>{context.canWrite && <button className="primary" disabled={context.busy || !context.online} onClick={() => setCreating(true)}>Thêm nguyên liệu</button>}</div>
+    <div className="inventory-title"><div><h1 tabIndex={-1} data-dialog-return-focus>Nguyên liệu</h1><p>Danh mục dùng chung toàn gian hàng · nguyên liệu thô và tồn đầu kỳ.</p></div>{context.canWrite && <button className="primary" disabled={context.busy || !context.online} onClick={() => setCreating(true)}>Thêm nguyên liệu</button>}</div>
     {notice && <p role="status" className="cp4-success">{notice}</p>}
     <form className="inventory-filters" aria-label="Lọc nguyên liệu" onSubmit={event => { event.preventDefault(); setQ(search.trim()); setPage(0); }}>
       <label>Cách tìm<select value={lookup ? "lookup" : "catalogue"} onChange={event => { setLookup(event.target.value === "lookup"); setPage(0); setQ(""); setSearch(""); }}><option value="catalogue">Danh mục theo tên</option><option value="lookup">Tra cứu tên / mã / mã vạch</option></select></label>
@@ -37,7 +37,7 @@ export function InventoryCatalogue() {
         <td data-label="Trạng thái"><span className={item.isActive ? "inventory-pill is-active" : "inventory-pill is-inactive"}>{item.isActive ? "Đang hiện" : "Đã ẩn · giữ lịch sử"}</span></td><td data-label="Thao tác"><button onClick={() => setDetailId(item.ingredientId)}>Chi tiết {item.ingredientCode}</button></td>
       </tr>)}</tbody></table>{!lookup && <InventoryPagination data={query.data} busy={query.isFetching || context.busy} change={setPage} />}</div>}
     </>}
-    {creating && <Dialog title="Thêm nguyên liệu RAW" onClose={() => setCreating(false)} busy={context.busy}><IngredientForm done={done} /></Dialog>}
+    {creating && <Dialog title="Thêm nguyên liệu thô" onClose={() => setCreating(false)} busy={context.busy}><IngredientForm done={done} /></Dialog>}
     {detailId && <IngredientDetail id={detailId} close={() => setDetailId("")} done={done} opening={item => { setDetailId(""); setOpening(item); }} />}
     {opening && <OpeningDialog ingredient={opening} close={() => setOpening(null)} confirmed={refresh} />}
   </section>;

@@ -18,13 +18,13 @@ it("ignores unrequested fields, shows missing devices and keeps only filtered CS
   login();
   const requests = mockInventory(async () => json(response));
   inventoryView(<ActivityPage />);
-  fireEvent.click(await screen.findByText(/Nhân viên 2222/));
+  fireEvent.click(await screen.findByText(/Nhân viên #2222/));
   expect(screen.getByText("Thiết bị · Chưa có dữ liệu")).toBeInTheDocument();
   expect(screen.getByText("Trước · 8.000")).toBeInTheDocument();
   expect(screen.queryByText(/private text/)).toBeNull();
   fireEvent.change(screen.getByLabelText("Thao tác"), { target: { value: "WASTE" } });
   fireEvent.click(screen.getByText("Lọc nhật ký"));
-  await screen.findByText(/Nhân viên 2222/);
+  await screen.findByText(/Nhân viên #2222/);
   expect(requests.mock.calls.some(([url]) => url.includes("action=WASTE"))).toBe(true);
   const page = await activity({}, 0, new AbortController().signal);
   expect(activityCsv(page.entries)).not.toContain("private text");
@@ -40,8 +40,8 @@ it("displays verified approval device and requester and excludes sensitive field
   inventoryView(<ActivityPage />);
   fireEvent.click(screen.getByText("Hoàn tiền và phê duyệt"));
   fireEvent.click(await screen.findByText(/Duyệt hoàn tiền · Nhân viên/));
-  screen.getByText("Thiết bị · " + branchA);
-  screen.getByText("Người yêu cầu · " + receiptId);
+  screen.getByText("Thiết bị · #" + branchA.slice(0, 8));
+  screen.getByText("Người yêu cầu · Nhân viên #" + receiptId.slice(0, 8));
   const page = await activity({ pos: true, action: "REFUND_APPROVAL" }, 0, new AbortController().signal);
   expect(requests.mock.calls.some(([url]) => url.includes("action=REFUND_APPROVAL"))).toBe(true);
   expect(activityCsv(page.entries)).toContain(branchA);
@@ -143,7 +143,7 @@ it.each([
     ? { ...response, entries: [cancelled] } : response));
   inventoryView(<ActivityPage />);
   if (cancellation) fireEvent.click(screen.getByText("Hủy món"));
-  await screen.findByText(/Nhân viên 2222/);
+  await screen.findByText(/Nhân viên #2222/);
 
   fireEvent.change(screen.getByLabelText(/Từ lúc/), { target: { value: "2026-10-01T00:15" } });
   fireEvent.change(screen.getByLabelText(/Đến trước/), { target: { value: "2026-10-01T16:15" } });

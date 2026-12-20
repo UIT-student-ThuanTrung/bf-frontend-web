@@ -1,102 +1,47 @@
 import { useState } from "react";
-import {
-  reconcileVietQrDiscrepancy,
-  type DiscrepancyType,
-  type VietQrDiscrepancy,
-} from "@/features/orders/api/order-api";
-import { formatVnd } from "@/shared/lib/format";
-import { Badge, type BadgeStatus } from "@/shared/ui/Badge";
+import { OrderList } from "@/features/orders/OrderList";
+import { reviewCredit, readReviewOrder } from "@/features/pos/api/tickets";
+import { errorMessage } from "@/shared/api/client";
+import { getSessionEpoch, getSessionSignal } from "@/shared/auth/session";
 import { Button } from "@/shared/ui/Button";
+import { formatVnd } from "@/shared/lib/format";
 
-const INITIAL_DISCREPANCIES: VietQrDiscrepancy[] = [];
-
-const BADGE_MAP: Record<DiscrepancyType, { status: BadgeStatus; label: string }> = {
-  REVIEW_UNDERPAID: { status: "danger", label: "REVIEW_UNDERPAID (Thiếu tiền)" },
-  REVIEW_OVERPAID: { status: "info", label: "REVIEW_OVERPAID (Thừa tiền)" },
-  REVIEW_TRANSFER_TIME: { status: "warning", label: "REVIEW_TRANSFER_TIME (Quá hạn QR)" },
-  REVIEW_CLOSED_SHIFT: { status: "warning", label: "REVIEW_CLOSED_SHIFT (Ca đã đóng)" },
-};
-
-/**
- * Figma CF-02 — Đối soát Giao dịch VietQR Bất thường (US-09).
- */
 export function VietQrReconciliationPage() {
-  const [items, setItems] = useState<VietQrDiscrepancy[]>(INITIAL_DISCREPANCIES);
+  return <section key={getSessionEpoch()}>
+    <h1 className="text-2xl font-bold">Đối soát VietQR</h1>
+    <p>Kiểm tra khoản chuyển tiền với đơn hàng và sao kê ngân hàng trước khi xác nhận.
+      Chỉ khoản khớp số tiền từ quầy bị thu hồi mới được xác nhận tại đây.</p>
+    <OrderList reviews action={(row, refresh) => row.reference && row.reviewStatus === "REVIEW_COUNTER_REVOKED"
+      ? <Review orderId={row.orderId} reference={row.reference} refresh={refresh} />
+      : <p>Liên hệ người phụ trách thanh toán để kiểm tra khoản chênh lệch.</p>} />
+  </section>;
+}
 
-  async function handleReconcile(id: string, action: "APPROVE_RECORD" | "MANUAL_ADJUST") {
-    setItems((prev) => prev.map((it) => (it.id === id ? { ...it, resolved: true } : it)));
+function Review({orderId, reference, refresh}: {orderId: string; reference: string; refresh: () => void}) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const [credit, setCredit] = useState<Awaited<ReturnType<typeof reviewCredit>>>();
+  const [done, setDone] = useState(false);
+  if (done) return <p role="status">Đã ghi nhận đối soát.</p>;
+  return <form className="grid gap-2" onSubmit={async event => {
+    event.preventDefault();
+    if (busy) return;
+    const reason = credit ? String(new FormData(event.currentTarget).get("reason") ?? "").trim() : undefined;
+    setBusy(true); setProblem("");
+    const signal = getSessionSignal();
     try {
-      await reconcileVietQrDiscrepancy(id, action);
-    } catch {
-      // Optimistic
-    }
-  }
-
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Đối soát Giao dịch VietQR Cần Kiểm duyệt (US-09)</h1>
-          <p className="text-sm text-slate-600">
-            Phân loại tự động các callback ngân hàng bất thường (thiếu/thừa tiền, quá hạn 10 phút, ca đã đóng)
-          </p>
-        </div>
-        <Badge status="warning">Chỉ Quản lý / Chủ quán được đối soát</Badge>
-      </div>
-
-      <div className="bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-6 space-y-4">
-        <h2 className="text-lg font-semibold text-slate-900">Danh sách giao dịch ngân hàng bất thường (REVIEW_*)</h2>
-
-        <div className="space-y-3">
-          {items.length === 0 && (
-            <p className="text-sm text-slate-500 py-8 text-center">Không có giao dịch VietQR bất thường nào cần đối soát.</p>
-          )}
-          {items.map((item) => {
-            const badge = BADGE_MAP[item.type];
-            return (
-              <div
-                key={item.id}
-                className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-xl border border-slate-200 bg-slate-50/50"
-              >
-                <div className="space-y-0.5 min-w-[240px]">
-                  <p className="text-sm font-semibold text-slate-900">
-                    {item.referenceCode} • {item.orderCode} ({item.tableName})
-                  </p>
-                  <p className="text-xs text-slate-600">
-                    Phải thu: <strong>{formatVnd(item.expectedAmount)}</strong> | Thực nhận:{" "}
-                    <strong>{formatVnd(item.receivedAmount)}</strong> — {item.detail}
-                  </p>
-                </div>
-
-                <Badge status={item.resolved ? "success" : badge.status}>
-                  {item.resolved ? "ĐÃ ĐỐI SOÁT" : badge.label}
-                </Badge>
-
-                <div className="flex gap-2">
-                  {!item.resolved && (
-                    <>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => void handleReconcile(item.id, "MANUAL_ADJUST")}
-                      >
-                        Đối soát thủ công
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        onClick={() => void handleReconcile(item.id, "APPROVE_RECORD")}
-                      >
-                        Duyệt &amp; Ghi thu
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
+      const order = await readReviewOrder(orderId, signal);
+      const result = await reviewCredit(order, reference, signal, reason, credit?.transactionId);
+      if (signal.aborted) return;
+      if (credit) { setDone(true); refresh(); }
+      else setCredit(result);
+    } catch (err) {
+      if (!signal.aborted) { setCredit(undefined); setProblem(errorMessage(err)); }
+    } finally { setBusy(false); }
+  }}>
+    {credit && <><p>Giao dịch {credit.transactionId} · {formatVnd(credit.amount)}</p>
+      <label>Lý do xác nhận <input name="reason" maxLength={255} required className="rounded border p-2" /></label></>}
+    {problem && <p role="alert">{problem}</p>}
+    <Button type="submit" disabled={busy}>{credit ? "Xác nhận đối soát" : "Kiểm tra khoản nhận"}</Button>
+  </form>;
 }

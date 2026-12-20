@@ -156,7 +156,7 @@ export async function apiClient(endpoint: string, options: RequestOptions = {}):
     const data = parsed.success ? parsed.data : undefined;
     const fields = data?.errors ? Object.fromEntries(Object.entries(data.errors).map(([k, v]) => [k, typeof v === "string" ? [v] : v])) : undefined;
     if (response.status === 401 && !noRefresh && token && token === getSessionSnapshot()?.accessToken) unauthorized?.();
-    throw new ApiError(data?.message ?? `Yêu cầu thất bại (HTTP ${response.status}).`, response.status, data?.errorCode ?? fields?.code?.[0] ?? fields?.reason?.[0], fields, response.headers.get("Retry-After") ?? undefined, data?.requestId ?? response.headers.get("X-Request-Id") ?? undefined);
+    throw new ApiError(data?.message?.trim() || requestGuidance(response.status), response.status, data?.errorCode ?? fields?.code?.[0] ?? fields?.reason?.[0], fields, response.headers.get("Retry-After") ?? undefined, data?.requestId ?? response.headers.get("X-Request-Id") ?? undefined);
   }
   if (responseMode === "blob") {
     const blob = await response.blob();
@@ -169,6 +169,16 @@ export async function apiClient(endpoint: string, options: RequestOptions = {}):
   const data = typeof value === "object" && value !== null && "data" in value ? value.data : value;
   return responseMode === "metadata" ? { data, headers: response.headers, status: response.status } : data;
 }
+function requestGuidance(status: number) {
+  if (status === 401) return "Phiên đăng nhập không còn hiệu lực. Hãy đăng nhập lại.";
+  if (status === 403) return "Bạn chưa có quyền thực hiện thao tác này. Kiểm tra tài khoản và chi nhánh.";
+  if (status === 404) return "Không tìm thấy dữ liệu. Hãy tải lại danh sách.";
+  if (status === 409 || status === 412) return "Dữ liệu đã thay đổi. Hãy tải lại và kiểm tra trước khi tiếp tục.";
+  if (status === 429) return "Có quá nhiều yêu cầu. Hãy đợi một lúc rồi thử lại.";
+  if (status >= 500) return "Tạm thời chưa nhận được kết quả. Kiểm tra trạng thái giao dịch trước khi gửi lại.";
+  return "Không thể hoàn tất yêu cầu. Hãy kiểm tra thông tin đã nhập.";
+}
+
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message + (error.retryAfter ? ` Thử lại sau ${error.retryAfter} giây.` : "") + (error.requestId ? ` Mã hỗ trợ: ${error.requestId}.` : "");
   return "Không thể hoàn tất yêu cầu. Kiểm tra kết nối và thử lại khi an toàn.";

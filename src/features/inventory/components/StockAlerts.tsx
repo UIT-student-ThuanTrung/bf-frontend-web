@@ -58,7 +58,7 @@ export function StockAlerts() {
             const status = expiryLabel(l.expiresAt, Date.now());
             if (!status || !l.remainingQuantity || l.blocked) continue;
             expiring.push({ time: Date.parse(l.expiresAt), text: status + " · " + i.name + " · Lô " +
-              l.lotId + " · " + formatQuantity(l.remainingQuantity) + " " + i.baseUnit + " · HSD " +
+              l.lotId.slice(0, 8).toUpperCase() + " · " + formatQuantity(l.remainingQuantity) + " " + i.baseUnit + " · HSD " +
               new Date(l.expiresAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) });
           }
         }

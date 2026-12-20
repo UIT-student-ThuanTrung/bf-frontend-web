@@ -72,7 +72,7 @@ export function KdsDishAvailabilityModal({
         <div className="bg-[#00468c] text-white px-6 py-4 flex items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold">Báo hết món / Mở bán lại — {stationName}</h2>
-            <p className="text-xs text-blue-100">Đồng bộ khóa/mở bán tức thì sang Catalog &amp; Web POS (US-12)</p>
+            <p className="text-xs text-blue-100">Đồng bộ khóa/mở bán ngay trên thực đơn và màn hình bán hàng</p>
           </div>
           <button
             type="button"

@@ -1,78 +1,24 @@
+import { useQuery } from "@tanstack/react-query";
+import { z } from "zod";
 import { apiClient } from "@/shared/api/client";
+import { getSessionEpoch } from "@/shared/auth/session";
+import { useSession } from "@/shared/auth/useSession";
 
-export type OrderStatus = "OPEN" | "PAID" | "REFUNDED" | "CANCELLED";
-export type PaymentMethod = "CASH" | "VIETQR" | "CARD" | "MIXED";
-
-export interface OrderOutboxOperation {
-  operationId: string;
-  target: "CASHFLOW" | "INVENTORY" | "TABLE";
-  eventType: string;
-  summary: string;
-  attempts: number;
-  status: "ACKNOWLEDGED" | "PENDING" | "RETRYING" | "QUARANTINED";
-}
-
-export interface OrderRecord {
-  orderId: string;
-  orderCode: string;
-  tableName: string;
-  cashierName: string;
-  paymentMethod: PaymentMethod;
-  paymentRef?: string;
-  subtotal: number;
-  vatAmount: number;
-  totalAmount: number;
-  status: OrderStatus;
-  version: number;
-  paidAt: string;
-  operations: OrderOutboxOperation[];
-}
-
-export type DiscrepancyType =
-  | "REVIEW_UNDERPAID"
-  | "REVIEW_OVERPAID"
-  | "REVIEW_TRANSFER_TIME"
-  | "REVIEW_CLOSED_SHIFT";
-
-export interface VietQrDiscrepancy {
-  id: string;
-  referenceCode: string;
-  orderCode: string;
-  tableName: string;
-  expectedAmount: number;
-  receivedAmount: number;
-  type: DiscrepancyType;
-  detail: string;
-  resolved: boolean;
-}
-
-export function getOrderOperationStatus(orderId: string, operationId: string): Promise<OrderOutboxOperation> {
-  return apiClient<OrderOutboxOperation>(`/api/v1/orders/${orderId}/operations/${operationId}`);
-}
-
-export function refundOrder(
-  orderId: string,
-  body: { reason: string; fundType: "CASH" | "BANK" },
-  idempotencyKey: string,
-): Promise<OrderRecord> {
-  return apiClient<OrderRecord>(`/api/v1/orders/${orderId}/refund`, {
-    method: "POST",
-    body,
-    idempotencyKey,
-  });
-}
-
-export function listVietQrDiscrepancies(): Promise<VietQrDiscrepancy[]> {
-  return apiClient<VietQrDiscrepancy[]>("/api/v1/vietqr/discrepancies");
-}
-
-export function reconcileVietQrDiscrepancy(
-  id: string,
-  action: "APPROVE_RECORD" | "MANUAL_ADJUST",
-  note?: string,
-): Promise<VietQrDiscrepancy> {
-  return apiClient<VietQrDiscrepancy>(`/api/v1/vietqr/discrepancies/${id}/reconcile`, {
-    method: "POST",
-    body: { action, note },
+const row = z.object({
+  orderId: z.string().uuid(), createdAt: z.string().datetime({ offset: true }),
+  status: z.string(), queueNo: z.string().nullish(), reference: z.string().nullish(),
+  amount: z.number().int().nullish(), reviewStatus: z.string().nullish(),
+});
+export type OrderRow = z.infer<typeof row>;
+export function useOrderLookup(reviews: boolean, search: string, page: number) {
+  const claims = useSession()?.claims;
+  return useQuery({
+    queryKey: ["order-lookup", getSessionEpoch(), claims?.tenantId, claims?.branchId, reviews, search, page],
+    enabled: !!claims?.branchId && (claims.role === "MANAGER" || claims.role === "OWNER"),
+    gcTime: 0, retry: false,
+    queryFn: async ({ signal }) => {
+      const query = new URLSearchParams({ reviews: String(reviews), search, page: String(page) });
+      return row.array().parse(await apiClient("/api/v1/orders/lookup?" + query, { signal, cache: "no-store" }));
+    },
   });
 }
