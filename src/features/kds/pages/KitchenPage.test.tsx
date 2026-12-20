@@ -4,6 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  advanceItemStatus,
+  enqueueCupLabelsPrint,
   listKitchenTickets,
   listMyStations,
   type KitchenTicketItemResponse,
@@ -19,6 +21,8 @@ vi.mock("@/features/kds/api/kds-api", async (importOriginal) => ({
   }]),
   listPrepAreaDishesStatus: vi.fn().mockResolvedValue([]),
   sendStationHeartbeat: vi.fn().mockResolvedValue(undefined),
+  advanceItemStatus: vi.fn().mockResolvedValue(undefined),
+  enqueueCupLabelsPrint: vi.fn(),
 }));
 
 const ticket: KitchenTicketResponse = {
@@ -50,6 +54,32 @@ describe("KDS serving destinations", () => {
     await user.click(screen.getByRole("button", { name: "Tải lại danh sách trạm" }));
     expect(await screen.findByRole("button", { name: "Bếp" })).toBeVisible();
     expect(listKitchenTickets).toHaveBeenCalledWith("kitchen");
+  });
+
+  it("explains the elapsed time and completes every portion of only the selected row", async () => {
+    vi.mocked(advanceItemStatus).mockClear();
+    const user = renderKitchen({
+      ...ticket, receivedAt: new Date(Date.now() - 7 * 60_000).toISOString(),
+      items: [{ ...line("Phở", "Bàn 12", "IN_PROGRESS"), quantity: 2 }, line("Trà", "Bàn 12")],
+    });
+
+    expect(await screen.findAllByRole("button", { name: "Nhận 7 phút trước" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "Nhận 7 phút trước" })[0])
+      .toHaveAccessibleDescription("Số phút kể từ khi trạm nhận phiếu chế biến.");
+    await user.click(screen.getByRole("button", { name: "Theo phòng/bàn" }));
+    await user.click(screen.getByRole("button", { name: "Xong 2 phần" }));
+    expect(advanceItemStatus).toHaveBeenCalledExactlyOnceWith("Phở");
+  });
+
+  it("keeps the print feedback honest when the job has no printer", async () => {
+    vi.mocked(enqueueCupLabelsPrint).mockResolvedValueOnce({ status: "QUEUED", printerId: null });
+    const user = renderKitchen({ ...ticket, items: [line("Trà", "Bàn 12")] });
+    await screen.findByText("Trà");
+    await user.click(screen.getByRole("button", { name: "Theo phòng/bàn" }));
+    const button = screen.getByRole("button", { name: "In tem ly" });
+    expect(button).toHaveAttribute("title", expect.stringContaining("mỗi phần trong phiếu"));
+    await user.click(button);
+    expect(await screen.findByText(/Chưa tìm thấy máy in phù hợp cho trạm/)).toBeVisible();
   });
 
   it("shows line destinations across views and keeps the cancellation notice", async () => {

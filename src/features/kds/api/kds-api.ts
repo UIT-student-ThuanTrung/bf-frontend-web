@@ -322,8 +322,10 @@ export function serveKitchenItem(ticketItemId: string): Promise<KitchenTicketIte
   return apiClient<KitchenTicketItemResponse>(`/api/v1/kitchen/items/${ticketItemId}/serve`, { method: "POST" });
 }
 
-export function enqueueCupLabelsPrint(ticketId: string): Promise<unknown> {
-  return apiClient(`/api/v1/kitchen/tickets/${ticketId}/print-labels`, { method: "POST" });
+export function enqueueCupLabelsPrint(ticketId: string) {
+  return apiClient<{ status: string; printerId?: string | null; errorMessage?: string | null }>(
+    `/api/v1/kitchen/tickets/${ticketId}/print-labels`, { method: "POST" },
+  );
 }
 
 // KDS Dish Availability (US-12)

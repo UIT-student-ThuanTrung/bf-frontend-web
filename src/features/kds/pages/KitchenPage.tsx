@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link, useOutletContext } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -49,7 +49,7 @@ interface FlatTicketItem {
   ticket: KitchenTicketResponse;
   item: KitchenTicketItemResponse;
   location: string;
-  waitMinutes: number;
+  waitMinutes: number | null;
 }
 
 function servingLocation(ticket: KitchenTicketResponse, item: KitchenTicketItemResponse, fallback: string) {
@@ -66,10 +66,9 @@ function ticketHeadingLocation(ticket: KitchenTicketResponse, fallback: string) 
   return destinations.values().next().value ?? fallback;
 }
 
-function computeWaitMinutes(receivedAt?: string): number {
-  if (!receivedAt) return 0;
-  const diff = Date.now() - new Date(receivedAt).getTime();
-  return Math.max(0, Math.floor(diff / 60000));
+function computeWaitMinutes(receivedAt: string | undefined, now: number): number | null {
+  const timestamp = receivedAt ? Date.parse(receivedAt) : NaN;
+  return Number.isFinite(timestamp) ? Math.max(0, Math.floor((now - timestamp) / 60000)) : null;
 }
 
 function playNotificationChime() {
@@ -99,6 +98,25 @@ function waitTimeBadgeClass(minutes: number): string {
   return "bg-slate-100 text-slate-600 border-slate-200";
 }
 
+const cupLabelHelp = "In một tem cho mỗi phần trong phiếu, kèm tên món, tùy chọn và ghi chú để dán lên ly hoặc hộp.";
+
+function WaitTimeBadge({ minutes }: { minutes: number | null }) {
+  const tooltipId = useId();
+  return <span className="group relative inline-flex">
+    <button type="button" aria-describedby={tooltipId}
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold ${waitTimeBadgeClass(minutes ?? 0)}`}>
+      <Clock aria-hidden="true" className="h-3 w-3" /> {minutes === null ? "Chưa rõ giờ nhận" : `Nhận ${minutes} phút trước`}
+    </button>
+    <span id={tooltipId} role="tooltip" className="pointer-events-none absolute left-0 top-full z-20 mt-1 hidden w-44 rounded-md bg-slate-900 px-2 py-1.5 text-left text-xs font-normal text-white group-hover:block group-focus-within:block">
+      {minutes === null ? "Chưa có giờ nhận phiếu." : "Số phút kể từ khi trạm nhận phiếu chế biến."}
+    </span>
+  </span>;
+}
+
+function finishHint(quantity: number) {
+  return `Chuyển cả ${quantity} phần của dòng món này sang Chờ cung ứng.`;
+}
+
 /**
  * KDS Bếp / Pha Chế — Giao diện 2 cột phong cách KiotViet (Chờ chế biến | Đã xong / Chờ cung ứng).
  */
@@ -113,7 +131,7 @@ export function KitchenPage() {
   const [showOutOfStockModal, setShowOutOfStockModal] = useState(false);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [, setTick] = useState(0);
+  const [clock, setClock] = useState(() => Date.now());
 
   const prevPendingIdsRef = useRef<Set<string> | null>(null);
 
@@ -143,7 +161,7 @@ export function KitchenPage() {
 
   // Update waiting timers every 30s
   useEffect(() => {
-    const t = window.setInterval(() => setTick((n) => n + 1), 30000);
+    const t = window.setInterval(() => setClock(Date.now()), 30000);
     return () => window.clearInterval(t);
   }, []);
 
@@ -170,7 +188,7 @@ export function KitchenPage() {
 
     for (const ticket of tickets) {
       const fallbackLocation = ticketLocation(ticket);
-      const waitMinutes = computeWaitMinutes(ticket.receivedAt);
+      const waitMinutes = computeWaitMinutes(ticket.receivedAt, clock);
       let hasPendingInTicket = false;
 
       for (const item of ticket.items) {
@@ -198,7 +216,7 @@ export function KitchenPage() {
       const aAlert = (a.item.modified || a.item.status === "CANCELLED") && !a.item.alertAcknowledgedAt ? 1 : 0;
       const bAlert = (b.item.modified || b.item.status === "CANCELLED") && !b.item.alertAcknowledgedAt ? 1 : 0;
       if (aAlert !== bAlert) return bAlert - aAlert;
-      return b.waitMinutes - a.waitMinutes;
+      return (b.waitMinutes ?? 0) - (a.waitMinutes ?? 0);
     });
 
     return {
@@ -207,7 +225,7 @@ export function KitchenPage() {
       servedItems: served,
       activeTicketsForTableView: activeTicketList,
     };
-  }, [tickets]);
+  }, [tickets, clock]);
 
   // Group pending items by dish for KiotViet "Theo món" tab
   const groupedByDish = useMemo(() => {
@@ -267,6 +285,21 @@ export function KitchenPage() {
   }
 
   const invalidateTickets = () => void queryClient.invalidateQueries({ queryKey: ["kitchen", "tickets"] });
+
+  const printLabels = useMutation({
+    mutationFn: enqueueCupLabelsPrint,
+    onSuccess: (job) => {
+      if (job.status === "PRINTED") flashNotice("Máy in đã báo in tem thành công.");
+      else if (job.status === "FAILED" || job.status === "CANCELLED") {
+        flashNotice(job.errorMessage || "Lệnh in tem chưa hoàn tất. Kiểm tra máy in.");
+      } else if (!job.printerId) {
+        flashNotice("Đã tạo lệnh in tem. Chưa tìm thấy máy in phù hợp cho trạm.");
+      } else {
+        flashNotice("Đã gửi lệnh in tem. Chờ máy in xử lý.");
+      }
+    },
+    onError: (error) => flashNotice(error instanceof ApiError ? error.message : "Không gửi được lệnh in tem."),
+  });
 
   const advanceOneStepMut = useMutation({
     mutationFn: (item: KitchenTicketItemResponse) =>
@@ -406,6 +439,7 @@ export function KitchenPage() {
             type="button"
             onClick={() => setShowHistoryModal(true)}
             aria-label={"Đã ra món " + servedItems.length}
+            title="Xem lại món đã phục vụ và các món hủy đã xác nhận"
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold transition-colors"
           >
             <History className="w-3.5 h-3.5" />
@@ -417,6 +451,7 @@ export function KitchenPage() {
             type="button"
             disabled={!activeStation || stationsQuery.isError}
             onClick={() => setShowOutOfStockModal(true)}
+            title="Tạm ngừng nhận món này từ POS hoặc mở bán lại"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-50 text-xs font-semibold transition-colors shadow-sm"
           >
             <XCircle className="w-3.5 h-3.5" />
@@ -454,6 +489,7 @@ export function KitchenPage() {
               disabled={layoutCtx.loggingOut}
               onClick={() => void layoutCtx.logout()}
               aria-label="Đăng xuất / Đổi nhân viên"
+              title="Đăng xuất để nhân viên khác đăng nhập"
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900/40 hover:bg-slate-900/65 text-xs font-semibold text-blue-100 transition-colors"
             >
               <LogOut className="w-3.5 h-3.5" />
@@ -464,7 +500,7 @@ export function KitchenPage() {
       </header>
 
       {notice && (
-        <div className="bg-blue-600 text-white text-xs font-medium px-4 py-1.5 flex items-center justify-between shrink-0">
+        <div role="status" className="bg-blue-600 text-white text-xs font-medium px-4 py-1.5 flex items-center justify-between shrink-0">
           <span>{notice}</span>
           <button type="button" onClick={() => setNotice(null)} className="hover:opacity-80">
             <X className="w-3.5 h-3.5" />
@@ -505,7 +541,8 @@ export function KitchenPage() {
             <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/80 flex flex-wrap items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-bold text-slate-900">Chờ chế biến</h2>
-                <span className="rounded-full bg-[#0052a3] text-white px-2.5 py-0.5 text-xs font-bold">
+                <span title="Số dòng món đang chờ, đang nấu hoặc có hủy chưa xác nhận"
+                  className="rounded-full bg-[#0052a3] text-white px-2.5 py-0.5 text-xs font-bold">
                   {pendingItems.length}
                 </span>
               </div>
@@ -514,6 +551,8 @@ export function KitchenPage() {
                 <button
                   type="button"
                   onClick={() => setPendingTab("priority")}
+                  aria-pressed={pendingTab === "priority"}
+                  title="Ưu tiên cảnh báo sửa, hủy và phiếu đã nhận lâu"
                   className={`px-3 py-1 rounded-md transition-colors ${
                     pendingTab === "priority" ? "bg-[#0052a3] text-white" : "text-slate-600 hover:text-slate-900"
                   }`}
@@ -523,6 +562,8 @@ export function KitchenPage() {
                 <button
                   type="button"
                   onClick={() => setPendingTab("by-dish")}
+                  aria-pressed={pendingTab === "by-dish"}
+                  title="Gom các dòng món giống nhau từ nhiều phiếu"
                   className={`px-3 py-1 rounded-md transition-colors ${
                     pendingTab === "by-dish" ? "bg-[#0052a3] text-white" : "text-slate-600 hover:text-slate-900"
                   }`}
@@ -532,6 +573,8 @@ export function KitchenPage() {
                 <button
                   type="button"
                   onClick={() => setPendingTab("by-table")}
+                  aria-pressed={pendingTab === "by-table"}
+                  title="Xem các dòng món theo từng phiếu và bàn"
                   className={`px-3 py-1 rounded-md transition-colors ${
                     pendingTab === "by-table" ? "bg-[#0052a3] text-white" : "text-slate-600 hover:text-slate-900"
                   }`}
@@ -580,11 +623,7 @@ export function KitchenPage() {
                           <span className="font-semibold text-slate-700">{location}</span>
                           <span>•</span>
                           <span className="font-mono">{ticket.orderCode}</span>
-                          <span
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-semibold ${waitTimeBadgeClass(waitMinutes)}`}
-                          >
-                            <Clock className="w-3 h-3" /> {waitMinutes}p
-                          </span>
+                          <WaitTimeBadge minutes={waitMinutes} />
                           {item.status === "IN_PROGRESS" && (
                             <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">
                               Đang nấu
@@ -619,6 +658,7 @@ export function KitchenPage() {
                                 disabled={isMutatingItem}
                                 onClick={() => undoMut.mutate(item.id)}
                                 title="Hoàn tác (30s)"
+                                aria-label="Hoàn tác chuyển trạng thái trong 30 giây"
                                 className="h-10 w-10 rounded-full border border-slate-300 bg-white hover:bg-slate-100 text-slate-600 flex items-center justify-center transition-colors disabled:opacity-40"
                               >
                                 <RotateCcw className="w-4 h-4" />
@@ -629,10 +669,10 @@ export function KitchenPage() {
                               type="button"
                               disabled={isMutatingItem}
                               onClick={() => advanceOneStepMut.mutate(item)}
-                              title={item.status === "QUEUED" ? "Bắt đầu nấu" : "Hoàn tất món"}
+                              title={item.status === "QUEUED" ? "Chuyển dòng món sang Đang nấu" : finishHint(item.quantity)}
                               className="h-10 px-3 rounded-full border-2 border-[#0052a3] text-[#0052a3] hover:bg-blue-50 font-bold text-xs inline-flex items-center gap-1 transition-colors disabled:opacity-40"
                             >
-                              <span>{item.status === "QUEUED" ? "Nấu" : "Xong"}</span>
+                              <span>{item.status === "QUEUED" ? "Nấu" : `Xong ${item.quantity} phần`}</span>
                               <ChevronRight className="w-4 h-4" />
                             </button>
 
@@ -641,7 +681,8 @@ export function KitchenPage() {
                                 type="button"
                                 disabled={isMutatingItem}
                                 onClick={() => finishImmediatelyMut.mutate(item)}
-                                title="Hoàn tất ngay (chuyển sang Chờ cung ứng)"
+                                title={finishHint(item.quantity)}
+                                aria-label={`Hoàn tất ngay ${item.quantity} phần ${item.productName}`}
                                 className="h-10 w-10 rounded-full bg-[#0052a3] hover:bg-[#003e7e] text-white flex items-center justify-center shadow-sm transition-colors disabled:opacity-40"
                               >
                                 <ChevronsRight className="w-5 h-5" />
@@ -676,27 +717,28 @@ export function KitchenPage() {
                         type="button"
                         disabled={isMutatingItem}
                         onClick={() => finishImmediatelyMut.mutate(group.entries[0].item)}
+                        title={`Hoàn tất dòng ưu tiên đầu tiên tại ${group.entries[0].location}. ${finishHint(group.entries[0].item.quantity)}`}
                         className="h-9 px-3.5 rounded-full bg-[#0052a3] hover:bg-[#003e7e] text-white text-xs font-bold inline-flex items-center gap-1 shrink-0 disabled:opacity-40"
                       >
-                        <span>Xong 1 đơn</span>
+                        <span>Xong {group.entries[0].item.quantity} phần</span>
                         <ChevronRight className="w-4 h-4" />
                       </button>
                     </div>
 
                     <div className="flex flex-wrap gap-1.5 pl-[52px]">
                       {group.entries.map(({ item, location, waitMinutes }) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          disabled={isMutatingItem}
-                          onClick={() => finishImmediatelyMut.mutate(item)}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-100 text-xs font-medium text-slate-700 transition-colors"
-                          title="Bấm để hoàn tất phần của bàn này"
-                        >
-                          <strong>{location}</strong>
-                          <span>×{item.quantity}</span>
-                          <span className="text-slate-400">({waitMinutes}p)</span>
-                        </button>
+                        <span key={item.id} className="inline-flex flex-wrap items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={isMutatingItem}
+                            onClick={() => finishImmediatelyMut.mutate(item)}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-blue-100"
+                            title={finishHint(item.quantity)}
+                          >
+                            <strong>{location}</strong> <span>×{item.quantity}</span>
+                          </button>
+                          <WaitTimeBadge minutes={waitMinutes} />
+                        </span>
                       ))}
                     </div>
                   </div>
@@ -706,27 +748,23 @@ export function KitchenPage() {
                   {activeTicketsForTableView.map((ticket) => {
                     const fallbackLocation = ticketLocation(ticket);
                     const location = ticketHeadingLocation(ticket, fallbackLocation);
-                    const waitMinutes = computeWaitMinutes(ticket.receivedAt);
+                    const waitMinutes = computeWaitMinutes(ticket.receivedAt, clock);
                     const ticketPending = ticket.items.filter(
                       (i) => i.status === "QUEUED" || i.status === "IN_PROGRESS" || (i.status === "CANCELLED" && !i.alertAcknowledgedAt),
                     );
                     return (
                       <div key={ticket.id} className="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-sm">
-                        <div className="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3.5 py-2.5">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className="font-bold text-sm text-slate-900">{location}</span>
                             <span className="text-xs font-mono text-slate-500">#{ticket.orderCode}</span>
-                            <span
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-semibold ${waitTimeBadgeClass(waitMinutes)}`}
-                            >
-                              <Clock className="w-3 h-3" /> {waitMinutes}p
-                            </span>
+                            <WaitTimeBadge minutes={waitMinutes} />
                           </div>
                           <button
                             type="button"
-                            onClick={() =>
-                              void enqueueCupLabelsPrint(ticket.id).then(() => flashNotice("Đã gửi lệnh in tem ly TSPL."))
-                            }
+                            disabled={printLabels.isPending}
+                            onClick={() => printLabels.mutate(ticket.id)}
+                            title={cupLabelHelp}
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-blue-700 hover:bg-blue-50 transition-colors"
                           >
                             <Printer className="w-3.5 h-3.5" /> In tem ly
@@ -751,9 +789,10 @@ export function KitchenPage() {
                                   type="button"
                                   disabled={isMutatingItem}
                                   onClick={() => finishImmediatelyMut.mutate(item)}
+                                  title={finishHint(item.quantity)}
                                   className="h-8 px-3 rounded-full bg-[#0052a3] hover:bg-[#003e7e] text-white text-xs font-bold inline-flex items-center gap-1 shrink-0 disabled:opacity-40"
                                 >
-                                  Xong <ChevronRight className="w-3.5 h-3.5" />
+                                  Xong {item.quantity} phần <ChevronRight className="w-3.5 h-3.5" />
                                 </button>
                               )}
                             </div>
@@ -772,7 +811,8 @@ export function KitchenPage() {
             <div className="px-4 py-3 border-b border-slate-200 bg-emerald-50/70 flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-bold text-emerald-950">Đã xong / Chờ cung ứng</h2>
-                <span className="rounded-full bg-emerald-600 text-white px-2.5 py-0.5 text-xs font-bold">
+                <span title="Số dòng món đã làm xong đang chờ phục vụ"
+                  className="rounded-full bg-emerald-600 text-white px-2.5 py-0.5 text-xs font-bold">
                   {readyItems.length}
                 </span>
               </div>
@@ -782,6 +822,7 @@ export function KitchenPage() {
                   type="button"
                   disabled={isMutatingItem}
                   onClick={() => serveAllMut.mutate(readyItems.map((e) => e.item))}
+                  title="Đánh dấu đã phục vụ toàn bộ các dòng món chờ cung ứng ở trạm này"
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-colors disabled:opacity-40"
                 >
                   <span>Ra tất cả</span>
@@ -845,6 +886,7 @@ export function KitchenPage() {
                         type="button"
                         disabled={isMutatingItem}
                         onClick={() => advanceOneStepMut.mutate(item)}
+                        title={`Đánh dấu đã phục vụ cả ${item.quantity} phần của dòng món này`}
                         className="h-10 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs inline-flex items-center gap-1 shadow-sm transition-colors disabled:opacity-40"
                       >
                         <span>Ra món</span>
@@ -916,11 +958,11 @@ export function KitchenPage() {
                       </span>
                       <button
                         type="button"
-                        onClick={() =>
-                          void enqueueCupLabelsPrint(ticket.id).then(() => flashNotice("Đã gửi lệnh in lại tem ly."))
-                        }
+                        disabled={printLabels.isPending}
+                        onClick={() => printLabels.mutate(ticket.id)}
+                        aria-label="In lại tem ly của phiếu"
                         className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-blue-700"
-                        title="In lại tem ly"
+                        title={cupLabelHelp}
                       >
                         <Printer className="w-3.5 h-3.5" />
                       </button>
