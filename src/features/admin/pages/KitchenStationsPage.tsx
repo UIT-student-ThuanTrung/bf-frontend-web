@@ -100,7 +100,7 @@ export function KitchenStationsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">
-            Trạm chế biến &amp; Định tuyến món
+            Trạm chế biến và phân công món
           </h1>
           <p className="text-sm text-slate-600">
             Chọn trạm để xem món được gán, máy in và trạng thái món.
@@ -112,7 +112,7 @@ export function KitchenStationsPage() {
             to="/kds/kitchen"
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
           >
-            <ExternalLink className="w-3.5 h-3.5" /> Mở màn hình KDS
+            <ExternalLink className="w-3.5 h-3.5" /> Mở màn hình bếp
           </Link>
           <Button
             variant="secondary"

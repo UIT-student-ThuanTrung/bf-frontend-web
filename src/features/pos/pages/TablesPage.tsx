@@ -1,4 +1,4 @@
-import { shortCode } from "@/shared/auth/useStaffNames";
+import { useStaffNames } from "@/shared/auth/useStaffNames";
 import { GuestInvite } from "../components/GuestInvite";
 import { OfflineCash } from "../components/OfflineCash";
 import { TakeawayQueue } from "../components/TakeawayQueue";
@@ -45,6 +45,7 @@ export function TablesPage() {
 }
 
 function Tables() {
+  const { person } = useStaffNames();
   const queryClient = useQueryClient();
   const user = useSession()?.claims;
   const [queue, showQueue] = useState(false);
@@ -244,7 +245,7 @@ function Tables() {
             const state = toTileState(tb);
             const tileState = held && state === "AVAILABLE" ? "RESERVED" : state;
             const subtitle = tb.isLocked
-              ? `Đang khóa bởi ${tb.lockedBy ? "nhân viên " + shortCode(tb.lockedBy) : "nhân viên"}`
+              ? `Đang khóa bởi ${tb.lockedBy ? person(tb.lockedBy) : "nhân viên"}`
               : tb.status === "OCCUPIED"
                 ? `${tb.areaName} • ${tb.occupiedMinutes ?? 0}p`
                 : `${tb.areaName} • ${tb.capacity} chỗ`;
