@@ -9,6 +9,7 @@ import { formatVnd } from "@/shared/lib/format";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { ReadError } from "@/shared/ui/ReadFeedback";
+import { ApiError } from "@/shared/api/client";
 
 const dateFormat = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short",
@@ -48,7 +49,10 @@ function OrderHistory({ page }: { page: number }) {
     </header>
     {!claims?.branchId ? <p role="status">Chọn chi nhánh trên thanh điều hướng để xem đơn hàng.</p>
       : history.isPending ? <p role="status">Đang tải đơn hàng…</p>
-      : history.isError ? <ReadError error={history.error} busy={history.isFetching} retry={() => void history.refetch()} />
+      : history.isError ? <ReadError error={history.error} busy={history.isFetching} retry={() => void history.refetch()}
+        message={history.error instanceof ApiError && history.error.status === 405
+          ? "Máy chủ đang chạy bản chưa hỗ trợ danh sách đơn hàng. Hãy tải lại sau khi cập nhật Order Service."
+          : undefined} />
       : history.data && <>
         {history.data.entries.length ? <ul aria-label="Danh sách đơn hàng" className="divide-y rounded-xl border border-slate-200 bg-white">
           {history.data.entries.map(order => <li
