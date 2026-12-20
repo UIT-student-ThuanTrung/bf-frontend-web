@@ -52,3 +52,20 @@ export async function readReady(tenant: string, branch: string, table: string, s
   });
   return { ready, watches };
 }
+
+const kitchenOrder = ticket.extend({ orderId: id });
+export function lineProgress(sale: Pick<import("./tickets").Ticket, "tenantId" | "branchId" | "orderId" | "batches">, data: unknown) {
+  const rows = kitchenOrder.array().parse(data);
+  if (rows.some(t => t.tenantId !== sale.tenantId || t.branchId !== sale.branchId || t.orderId !== sale.orderId))
+    throw new Error("Phiếu khác phạm vi đơn");
+  const parts = sale.batches?.flatMap(b => b.parts.map(p => ({ ...p, batchId: b.batchId }))) ?? [];
+  const result = new Map<string, z.infer<typeof progress>>();
+  for (const part of parts) {
+    const matches = rows.filter(t => t.id === part.ticketId && t.batchId === part.batchId)
+      .flatMap(t => t.items.filter(i => i.ticketId === t.id && i.orderItemId === part.orderItemId));
+    // A partial or ambiguous response cannot establish a line's completion.
+    if (matches.length === 1 && parts.filter(p => p.orderItemId === part.orderItemId).length === 1)
+      result.set(part.orderItemId, matches[0].status);
+  }
+  return result;
+}

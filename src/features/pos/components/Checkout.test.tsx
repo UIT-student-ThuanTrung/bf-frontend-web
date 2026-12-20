@@ -118,6 +118,11 @@ function setup(mode = "cash") {
       }
       return json({ people, version: ticket().version, total: mode === "badBills" ? 12000 : 12500, paid });
     }
+    if (path.endsWith("/release-table")) {
+      const headers = new Headers(opts?.headers);
+      writes.push({ body: {}, key: headers.get("Idempotency-Key"), version: headers.get("If-Match") });
+      return json({ order: { ...ticket(), holdsTable: false } });
+    }
     if (path.endsWith("/pay")) {
       const headers = new Headers(opts?.headers);
       const body = bodyOf(opts);
@@ -142,6 +147,22 @@ function setup(mode = "cash") {
   } };
 }
 afterEach(() => { cleanup(); endSession(); vi.unstubAllGlobals(); });
+it("releases only a fully paid table after explicit confirmation using the paid version", async () => {
+  const { writes } = setup();
+  await open(); await screen.findByLabelText(/Khách đưa/);
+  expect(screen.queryByText("Trả bàn")).toBeNull();
+  fill(/Khách đưa/, "20000");
+  await click("Kiểm tra khoản thu"); await click("Xác nhận thu");
+  await click("Trả bàn"); await click("Giữ bàn");
+  expect(writes).toHaveLength(1);
+  await click("Trả bàn"); await click("Xác nhận trả bàn");
+  await waitFor(() => expect(screen.queryByText("Đã thanh toán đủ")).toBeNull());
+  expect(writes).toHaveLength(2);
+  expect(writes[1].version).toBe('"4"');
+  expect(writes[1].key).toBeTruthy();
+  expect(writes[1].key).not.toBe(writes[0].key);
+});
+
 async function open() {
   fireEvent.click(await screen.findByText("VietQR / Thanh toán"));
 }

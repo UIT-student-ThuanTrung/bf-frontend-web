@@ -2,7 +2,8 @@ import { clearItem, readItem, rememberItem } from "../api/itemDraft";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
-import { ApiError, errorMessage } from "@/shared/api/client";
+import { lineProgress } from "../api/ready";
+import { ApiError, apiClient, errorMessage } from "@/shared/api/client";
 import { getSessionEpoch, getSessionSignal, getSessionSnapshot } from "@/shared/auth/session";
 import { Dialog } from "@/shared/ui/Dialog";
 import { ReadError } from "@/shared/ui/ReadFeedback";
@@ -58,7 +59,7 @@ export function OrderModal({ table, reservationId, tables = [], onClose, onTable
       await commit(command, signal);
       if (signal.aborted) return;
       hold(undefined);
-      if (command.kind === "discard" || command.kind === "move-table" || command.kind === "move-items" ||
+      if (command.kind === "release-table" || command.kind === "discard" || command.kind === "move-table" || command.kind === "move-items" ||
           command.kind === "merge" || command.kind === "split") {
         onTableUpdate(); onClose(); return;
       }
@@ -128,6 +129,9 @@ export function OrderModal({ table, reservationId, tables = [], onClose, onTable
               {cashier && !!order.items.length && !activeQr(order.orderId) &&
                 <DemoDiscount key={order.orderId + "-" + order.version} order={order} disabled={disabled} lock={setBusy} refresh={refresh} />}
               {!waiter && !!order.items.length && <Checkout substitute={substitute} key={order.version} order={order} disabled={orderDisabled} submit={send} refresh={refresh} />}
+              {cashier && order.tableId && order.holdsTable && order.status === "PAID" && order.balanceDue === 0 &&
+                !order.items.some(item => item.status === "DRAFT") &&
+                <ReleaseTable key={order.orderId + order.version} order={order} disabled={orderDisabled} submit={send} />}
             </>}
         </>}
     </div>
@@ -135,16 +139,42 @@ export function OrderModal({ table, reservationId, tables = [], onClose, onTable
 }
 
 type TicketProps = { order: Ticket; disabled: boolean; submit: (command: Command) => void };
+function ReleaseTable({ order, disabled, submit }: TicketProps) {
+  const [confirm, setConfirm] = useState(false);
+  if (!confirm) return <button disabled={disabled} onClick={() => setConfirm(true)}>Trả bàn</button>;
+  return <>
+    <p>Chỉ trả bàn khi đã phục vụ xong và khách đã rời bàn.</p>
+    <button disabled={disabled} onClick={() => submit({
+      kind: "release-table", orderId: order.orderId, tableId: order.tableId,
+      shiftId: order.shiftId, version: order.version, key: crypto.randomUUID(),
+    })}>Xác nhận trả bàn</button>
+    <button disabled={disabled} onClick={() => setConfirm(false)}>Giữ bàn</button>
+  </>;
+}
+
 function Lines({ order, disabled, submit, waiter }: TicketProps & { waiter: boolean }) {
   const [discard, confirmDiscard] = useState(false);
+  const track = !!order.tableId && !!order.batches?.length;
+  const kitchen = useQuery({
+    queryKey: ["pos-line-progress", getSessionEpoch(), order.orderId, order.version],
+    enabled: track, retry: false, gcTime: 0, refetchInterval: 8000,
+    queryFn: async ({ signal }) => lineProgress(order, await apiClient(
+      "/api/v1/kitchen/orders/" + order.orderId + "/tickets", { signal, cache: "no-store" })),
+  });
   const draft = order.items.filter(item => item.status === "DRAFT");
   const editable = ["DRAFT","PENDING"].includes(order.status) && !order.payments.some(p => p.status === "COMPLETED") && !activeQr(order.orderId);
   const progress = { DRAFT: "Nháp", QUEUED: "Đã gửi", IN_PROGRESS: "Đang làm", DONE: "Đã xong", SERVED: "Đã phục vụ", CANCELLED: "Đã hủy" };
+  function status(item: Ticket["items"][number]) {
+    if (!track || item.status === "DRAFT" || item.status === "CANCELLED") return progress[item.status];
+    const current = kitchen.data?.get(item.orderItemId);
+    if (kitchen.isPaused || kitchen.isError || !current) return progress[item.status] + " · Chưa xác minh bếp";
+    return current === "QUEUED" ? "Bếp đã nhận" : progress[current];
+  }
   return <>
     {!order.items.length && <p>Đơn chưa có món.</p>}
     {order.items.map(item => <article key={item.orderItemId}>
       <strong>{item.quantity} × {item.quote.productName ?? item.quote.variantId} {item.quote.variantName}</strong>
-      <p>{formatVnd(item.quote.unitPriceSnapshot)} · {progress[item.status]}</p>
+      <p>{formatVnd(item.quote.unitPriceSnapshot)} · {status(item)}</p>
       {item.quote.options.map(o => <p key={o.optionItemId}>{o.optionName ?? o.optionItemId} · {formatVnd(o.priceDeltaSnapshot)}</p>)}
       {item.note && <p>{item.note}</p>}
     </article>)}
