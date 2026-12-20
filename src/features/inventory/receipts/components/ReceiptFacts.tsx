@@ -13,8 +13,8 @@ export function ReceiptFacts({ receipt, timezone, branchName }: { receipt: Purch
   return <><FinancialStatus receipt={receipt} /><dl className="inventory-details">
     <div><dt>Mã phiếu</dt><dd><code>{shortCode(receipt.receiptId)}</code></dd></div>
     <div><dt>Chi nhánh ghi nhận</dt><dd>{branchName}</dd></div>
-    <div><dt>Người tạo / thời gian</dt><dd><StaffName id={receipt.createdBy} /><br />{branchDate(receipt.createdAt, timezone)}</dd></div>
-    <div><dt>Người xác nhận / thời gian</dt><dd>{receipt.confirmedBy ? <StaffName id={receipt.confirmedBy} /> : "Chưa xác nhận"}{receipt.confirmedAt && <><br />{branchDate(receipt.confirmedAt, timezone)}</>}</dd></div>
+    <div><dt>Người tạo / thời gian</dt><dd><StaffName fallback="Chưa có tên trong danh bạ. Xem mã đối chiếu bên dưới." id={receipt.createdBy} /><br />{branchDate(receipt.createdAt, timezone)}</dd></div>
+    <div><dt>Người xác nhận / thời gian</dt><dd>{receipt.confirmedBy ? <StaffName fallback="Chưa có tên trong danh bạ. Xem mã đối chiếu bên dưới." id={receipt.confirmedBy} /> : "Chưa xác nhận"}{receipt.confirmedAt && <><br />{branchDate(receipt.confirmedAt, timezone)}</>}</dd></div>
     <div><dt>Tiền theo phiếu đã xác nhận</dt><dd className="inventory-number">{receipt.status === "CONFIRMED" ? formatVnd(receipt.totalAmount) : "Máy chủ sẽ chốt khi xác nhận"}</dd></div>
     <div><dt>Quỹ / nhà cung cấp</dt><dd>{receipt.fund === "CASH" ? "Tiền mặt" : receipt.fund === "BANK" ? "Ngân hàng" : "Không chọn quỹ"}<br />{receipt.supplierId ? <SupplierName id={receipt.supplierId} /> : "Không chọn nhà cung cấp"}</dd></div>
   </dl><details><summary>Mã đối chiếu phiếu nhập</summary>

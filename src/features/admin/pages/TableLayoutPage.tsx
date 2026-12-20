@@ -42,7 +42,7 @@ const SHAPE_LABELS: Record<TableShape, string> = {
  * Figma WEB-05 — Quản lý Khu vực, Sơ đồ Bàn tương tác & Mã QR từng bàn (US-26), nối trực tiếp table-service.
  */
 export function TableLayoutPage() {
-  const { person } = useStaffNames();
+  const { names } = useStaffNames();
   const queryClient = useQueryClient();
   const { branch } = useActiveBranch();
 
@@ -781,7 +781,7 @@ export function TableLayoutPage() {
                 <div className="flex justify-between">
                   <span className="text-slate-500">Trạng thái thao tác</span>
                   <span className="font-semibold text-slate-900">
-                    {selectedTable.isLocked ? `Đang giữ bởi ${selectedTable.lockedBy ? person(selectedTable.lockedBy) : "nhân viên"}` : "Sẵn sàng"}
+                    {selectedTable.isLocked ? `Đang giữ bởi ${(selectedTable.lockedBy && names.get(selectedTable.lockedBy)) || "nhân viên chưa rõ tên"}` : "Sẵn sàng"}
                   </span>
                 </div>
               </div>
