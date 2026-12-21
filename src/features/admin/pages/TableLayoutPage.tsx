@@ -1,3 +1,5 @@
+import { useStaffNames } from "@/shared/auth/useStaffNames";
+import { businessLabel } from "@/shared/lib/business-labels";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LayoutGrid, Map, Minus, Plus, QrCode, RotateCw, Trash2 } from "lucide-react";
@@ -40,6 +42,7 @@ const SHAPE_LABELS: Record<TableShape, string> = {
  * Figma WEB-05 — Quản lý Khu vực, Sơ đồ Bàn tương tác & Mã QR từng bàn (US-26), nối trực tiếp table-service.
  */
 export function TableLayoutPage() {
+  const { names } = useStaffNames();
   const queryClient = useQueryClient();
   const { branch } = useActiveBranch();
 
@@ -174,7 +177,7 @@ export function TableLayoutPage() {
     const targetTable = areaTables.find((t) => t.id === targetTableId);
     if (!sourceTable || !targetTable) return;
     if (sourceTable.status !== "AVAILABLE") {
-      setPageError(`Không thể kéo ghế từ ${sourceTable.tableName} khi bàn đang ${sourceTable.status}.`);
+      setPageError(`Không thể kéo ghế từ ${sourceTable.tableName} khi bàn ở trạng thái ${businessLabel(sourceTable.status)}.`);
       return;
     }
 
@@ -221,7 +224,7 @@ export function TableLayoutPage() {
   function handleAdjustSelectedCapacity(delta: number) {
     if (!selectedTable || !isEditMode) return;
     if (delta < 0 && selectedTable.status !== "AVAILABLE") {
-      setPageError(`Không thể giảm ghế khi bàn ${selectedTable.tableName} đang ${selectedTable.status}.`);
+      setPageError(`Không thể giảm ghế khi bàn ${selectedTable.tableName} ở trạng thái ${businessLabel(selectedTable.status)}.`);
       return;
     }
     setDrafts((prev) => {
@@ -662,7 +665,7 @@ export function TableLayoutPage() {
                 <div className="flex justify-between">
                   <span className="text-slate-500">Trạng thái thao tác</span>
                   <span className="font-semibold text-slate-900">
-                    {selectedTable.isLocked ? `Đang giữ bởi ${selectedTable.lockedBy ?? "nhân viên"}` : "Sẵn sàng"}
+                    {selectedTable.isLocked ? `Đang giữ bởi ${(selectedTable.lockedBy && names.get(selectedTable.lockedBy)) || "nhân viên chưa rõ tên"}` : "Sẵn sàng"}
                   </span>
                 </div>
               </div>

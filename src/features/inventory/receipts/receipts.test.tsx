@@ -2,13 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { onlineManager } from "@tanstack/react-query";
 import { endSession, getSessionSnapshot, startSession } from "@/shared/auth/session";
+import { StaffName } from "@/shared/ui/StaffName";
 import { WarehousePage } from "@/features/inventory/pages/InventoryPages";
-import { bodyOf, branchA, branchB, failure, inventoryView, json, mockInventory, otherId, receiptId, token } from "@/test/inventory-fixtures";
+import { defaultInventoryResponse, bodyOf, branchA, branchB, failure, inventoryView, json, mockInventory, otherId, receiptId, token } from "@/test/inventory-fixtures";
 import { actorId, eventId, managerId, originalId, receipt, receiptService } from "@/test/receipt-fixtures";
 
 async function openReceipts() { inventoryView(<WarehousePage />); fireEvent.click(await screen.findByRole("button", { name: "Phiếu nhập" })); await screen.findByRole("heading", { name: "Phiếu nhập" }); }
 async function openDraft() { await openReceipts(); fireEvent.click(await screen.findByRole("button", { name: /Tiếp tục nháp/ })); await screen.findByLabelText("Tên theo chứng từ"); }
-async function review() { fireEvent.click(screen.getByRole("button", { name: "Lưu và đối soát" })); await screen.findByRole("region", { name: "Cảnh báo giá từ máy chủ" }); }
+async function review() { fireEvent.click(screen.getByRole("button", { name: "Lưu và đối soát" })); await screen.findByRole("region", { name: "Cảnh báo thay đổi giá" }); }
 async function approve(action: "giá" | "điều chỉnh") {
   fireEvent.click(screen.getByRole("button", { name: action === "giá" ? "Xin phê duyệt giá nhập" : "Xin phê duyệt điều chỉnh" }));
   const dialog = within(await screen.findByRole("dialog")); fireEvent.change(await dialog.findByLabelText("Người duyệt đủ điều kiện"), { target: { value: managerId } });
@@ -25,6 +26,50 @@ async function prepareAdjustment(warnings = false) {
 describe("US44/14 ba approved screens — client behavior, API fixtures MOCK", () => {
   beforeEach(() => { onlineManager.setOnline(true); endSession(); localStorage.clear(); startSession(token({ sub: actorId, branch_id: branchA })); vi.stubGlobal("URL", class extends URL { static createObjectURL = vi.fn(() => "blob:receipt-test"); static revokeObjectURL = vi.fn(); }); });
   afterEach(() => { cleanup(); endSession(); vi.unstubAllGlobals(); vi.restoreAllMocks(); onlineManager.setOnline(true); });
+  it.each(["CASHIER", "WAITER", "STOREKEEPER"])("resolves staff labels without asking for administrative profiles for %s", async role => {
+    endSession(); startSession(token({ role, branch_id: branchA }));
+    const calls = mockInventory(async url => new URL(url).pathname === "/api/v1/auth/staffs/branch-names"
+      ? json([{ userId: otherId, fullName: "Nguyễn An" }]) : failure("Forbidden", 403));
+    inventoryView(<StaffName id={otherId} />);
+    await screen.findByText("Nguyễn An");
+    expect(calls).toHaveBeenCalledTimes(1);
+  });
+  it("keeps out-of-directory identifiers off the receipt summary", async () => {
+    mockInventory(async () => json([]));
+    inventoryView(<StaffName id={otherId} fallback="Chưa có tên trong danh bạ" />);
+    await screen.findByText("Chưa có tên trong danh bạ");
+    expect(screen.queryByText(/Nhân viên #/)).not.toBeInTheDocument();
+  });
+  it("US46 checks the amount, requires review and reuses the same key after an uncertain result", async () => {
+    const keys: unknown[] = [];
+    mockInventory(async (url, options) => {
+      const path = new URL(url).pathname;
+      if (path.endsWith("/debt")) return json({ supplierId: otherId, branchId: branchA, payableBalance: 500 });
+      if (path.endsWith("/payments")) {
+        if (options?.method !== "POST") return json([]);
+        const body = bodyOf(options);
+        keys.push(body.requestId);
+        if (keys.length === 1) return failure("Unavailable", 503);
+        return json({ ...body, actorId, paymentId: eventId, supplierId: otherId, createdAt: new Date().toISOString(), status: "PENDING" });
+      }
+      return defaultInventoryResponse(url, options);
+    });
+    inventoryView(<WarehousePage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Công nợ" }));
+    fireEvent.change(await screen.findByLabelText("Chọn nhà cung cấp hiện hữu"), { target: { value: otherId } });
+    fireEvent.change(await screen.findByLabelText("Số tiền trả (đồng)"), { target: { value: "501" } });
+    fireEvent.change(screen.getByLabelText("Quỹ chi"), { target: { value: "BANK" } });
+    expect(screen.getByText("Kiểm tra thanh toán")).toBeDisabled();
+    fireEvent.click(screen.getByText("Trả toàn bộ"));
+    fireEvent.click(screen.getByText("Kiểm tra thanh toán"));
+    expect(keys).toHaveLength(0);
+    fireEvent.click(screen.getByText("Xác nhận thanh toán"));
+    await screen.findByText(/Cần đối chiếu lần gửi trước/);
+    await waitFor(() => expect(screen.getByText("Xác nhận thanh toán")).toBeEnabled());
+    fireEvent.click(screen.getByText("Xác nhận thanh toán"));
+    await screen.findByText(/Đã ghi giảm công nợ/);
+    expect(keys).toEqual([expect.any(String), keys[0]]);
+  });
   it("list loading/empty/error/retry/filter/pagination không bịa phiếu", async () => {
     const service = receiptService([]); let first = true;
     mockInventory(async (url, options) => { if (new URL(url).pathname === "/api/v1/stock-receipts" && first) { first = false; return failure("Không đọc được phiếu", 503); } return service.handler(url, options); });
@@ -128,7 +173,7 @@ describe("US44/14 ba approved screens — client behavior, API fixtures MOCK", (
     fireEvent.change(screen.getByLabelText("Lý do điều chỉnh"), { target: { value: "Sửa lượng theo chứng từ" } }); fireEvent.click(screen.getByRole("button", { name: "Chuẩn bị phê duyệt điều chỉnh" })); await screen.findByRole("button", { name: "Xin phê duyệt điều chỉnh" }); await approve("điều chỉnh"); fireEvent.click(screen.getByRole("button", { name: "Xác nhận điều chỉnh nguyên bản" })); await screen.findByText(/Máy chủ đã xác nhận điều chỉnh/); expect(service.state.rows.get(originalId)?.replacementReceiptId).toBeTruthy(); expect(service.state.rows.get(originalId)?.status).toBe("CONFIRMED"); const request = service.state.received.find(row => row.path === "/api/v1/auth/receipt-approvals"); expect(request?.body).toMatchObject({ actionType: "RECEIPT_ADJUST", targetId: originalId }); expect(service.state.received.some(row => row.path.endsWith("/confirm"))).toBe(false);
   });
   it("manager outbox chỉ explicit replay/dispatch, PENDING/DEAD không bị gọi đã chi", async () => {
-    const service = receiptService([receipt({ receiptId: originalId, status: "CONFIRMED", financialStatus: "DEAD", confirmKey: eventId, confirmedBy: actorId, confirmedAt: "2026-12-12T03:00:01Z" })]); service.state.dead = true; mockInventory(service.handler); await openReceipts(); fireEvent.click(await screen.findByRole("button", { name: /Mở phiếu/ })); expect(await screen.findByText(/Ghi phiếu chi thất bại, cần quản lý xử lý/)).toBeInTheDocument(); fireEvent.click(await screen.findByRole("button", { name: `Xếp lại khoản chi ${eventId}` })); await screen.findByText(/Đã yêu cầu xếp lại hàng đợi/); expect(service.state.received.some(row => row.path.endsWith("outbox/dispatch"))).toBe(false); fireEvent.click(screen.getByRole("button", { name: "Gửi các khoản chi đang chờ của chi nhánh" })); expect(await screen.findByText(/Đã ghi phiếu chi/)).toBeInTheDocument();
+    const service = receiptService([receipt({ receiptId: originalId, status: "CONFIRMED", financialStatus: "DEAD", confirmKey: eventId, confirmedBy: actorId, confirmedAt: "2026-12-12T03:00:01Z" })]); service.state.dead = true; mockInventory(service.handler); await openReceipts(); fireEvent.click(await screen.findByRole("button", { name: /Mở phiếu/ })); expect(await screen.findByText(/Ghi phiếu chi thất bại, cần quản lý xử lý/)).toBeInTheDocument(); fireEvent.click(await screen.findByRole("button", { name: `Xếp lại khoản chi #${eventId.slice(0, 8).toUpperCase()}` })); await screen.findByText(/Đã yêu cầu xếp lại hàng đợi/); expect(service.state.received.some(row => row.path.endsWith("outbox/dispatch"))).toBe(false); fireEvent.click(screen.getByRole("button", { name: "Gửi các khoản chi đang chờ của chi nhánh" })); expect(await screen.findByText(/Đã ghi phiếu chi/)).toBeInTheDocument();
   });
   it("branch switch abort receipt response cũ, không flash foreign receipt", async () => {
     const service = receiptService(); let finish: ((r: Response) => void) | undefined; let oldSignal: AbortSignal | null | undefined;

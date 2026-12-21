@@ -503,6 +503,8 @@ export function KitchenPage() {
             </Link>
           )}
 
+          {layoutCtx && session?.claims.role !== "OWNER" &&
+            <Link to="/device/setup?area=kds" className="text-xs text-white">Đổi gian hàng</Link>}
           {layoutCtx && (
             <button
               type="button"
@@ -914,7 +916,7 @@ export function KitchenPage() {
         </div>
       )}
 
-      {/* Out-of-stock / Resume Modal (US-12) */}
+      {/* Out-of-stock / Resume Modal */}
       {showOutOfStockModal && activeStation && (
         <KdsDishAvailabilityModal
           stationName={activeStation.areaName}

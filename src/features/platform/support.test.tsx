@@ -63,7 +63,7 @@ describe("US58 delegated tenant detail", () => {
       if (url.endsWith("/support-access")) return response(grant, 201);
       if (init?.method === "DELETE") { revoked = true; return response(null); }
       if (url.includes("support-sessions")) return response(pageOf([{
-        id: grant.sessionId, tenantId, ticketNumber: "T1", isActive: !revoked, expiresAt: grant.expiresAt,
+        id: grant.sessionId, tenantId, adminUsername: "qa.operator", ticketNumber: "T1", isActive: !revoked, expiresAt: grant.expiresAt,
         revokedAt: revoked ? new Date().toISOString() : undefined,
       }]));
       if (new Headers(init?.headers).get("Authorization") === "Bearer sample")
@@ -74,15 +74,20 @@ describe("US58 delegated tenant detail", () => {
       <Routes><Route path="/platform/tenants/:tenantId" element={<TenantDetailPage />} /></Routes>
     </MemoryRouter></AppProviders>);
     fireEvent.click(await screen.findByRole("button", { name: "Cấp phiên hỗ trợ" }));
-    for (const [name, value] of [["Lý do", "test"], ["Mã ticket", "T1"], ["Căn cứ chủ quán đã chấp thuận", "test"]])
+    for (const [name, value] of [["Lý do", "test"], ["Mã yêu cầu", "T1"], ["Căn cứ chủ quán đã chấp thuận", "test"]])
       fireEvent.change(screen.getByLabelText(name), { target: { value } });
     const confirm = screen.getByRole("button", { name: "Xác nhận" });
     expect(confirm).toBeDisabled();
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(confirm);
-    fireEvent.click(await screen.findByText("Mở thông tin hỗ trợ"));
+    const open = await screen.findByText("Mở thông tin hỗ trợ");
+    expect(screen.getByText((_, el) => el?.tagName === "P" && el.textContent?.startsWith(`Gian hàng ${tenant.tenantName} (${tenant.tenantCode}) · Hết hạn`) === true)).toBeVisible();
+    fireEvent.click(open);
     expect(await screen.findByText("delegated@example.invalid")).toBeVisible();
     fireEvent.click(await screen.findByRole("button", { name: "Thu hồi phiên" }));
+    expect(screen.getByText(/Người cấp qa.operator · Hết hạn/)).toBeVisible();
+    expect(screen.getByText("Đối chiếu mã phiên")).toBeVisible();
+    expect(revoked).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Xác nhận thu hồi" }));
     await screen.findByText("Máy chủ đã xác nhận thu hồi phiên.");
     expect(screen.queryByText("delegated@example.invalid")).not.toBeInTheDocument();

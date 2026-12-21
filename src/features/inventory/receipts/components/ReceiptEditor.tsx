@@ -1,4 +1,5 @@
 import { MessageBox } from "@/shared/ui/MessageBox";
+import { shortCode } from "@/shared/auth/useStaffNames";
 import { ReceiptOcr } from "./ReceiptOcr";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -101,7 +102,7 @@ export function ReceiptEditor({ initial, original, close, confirmed }: { initial
     {!form.lines.length && <p role="status">Chưa có dòng nguyên liệu. Có thể lưu nháp rỗng; cần thêm dòng trước khi đối soát.</p>}
     {form.lines.map(line => <ReceiptLineEditor key={line.key} line={line} disabled={locked || stale} change={next => change({ ...form, lines: form.lines.map(row => row.key === line.key ? next : row) })} remove={() => change({ ...form, lines: form.lines.filter(row => row.key !== line.key) })} />)}
     <ReceiptImageUpload path={form.image} disabled={locked || stale} change={image => change({ ...form, image })} />
-    <p className="inventory-meta">Lượng quy đổi và thành tiền khi nhập là dự kiến, không phải giá vốn hay tiền đã ghi sổ. Máy chủ chốt các snapshot khi xác nhận. Nháp không làm thay đổi tồn.</p>
+    <p className="inventory-meta">Lượng quy đổi và thành tiền khi nhập là dự kiến, không phải giá vốn hay tiền đã ghi sổ. Khi xác nhận, hệ thống lưu lại đơn giá và lượng quy đổi tại thời điểm nhập. Nháp không làm thay đổi tồn.</p>
     <div className="cp4-actions"><button disabled={context.busy || !context.online || stale || !!pendingConfirm || !!pendingAdjustment} onClick={() => void action.run(signal => persist(signal).then(() => undefined))}>{action.busy ? "Đang lưu…" : pendingSave ? "Thử lại đúng lần lưu nháp" : "Lưu nháp"}</button>
       <button className="primary" disabled={context.busy || !context.online || stale || !!pendingConfirm || !!pendingAdjustment || !form.lines.length} onClick={() => void action.run(prepareReview)}>Lưu và đối soát</button>
       {snapshot && <button disabled={context.busy} onClick={() => void action.run(async signal => {
@@ -112,12 +113,12 @@ export function ReceiptEditor({ initial, original, close, confirmed }: { initial
     </div>
     {pendingConfirm && !review && <button className="primary" disabled={context.busy || !context.online} onClick={() => void action.run(confirm)}>Thử lại cùng mã và nội dung xác nhận</button>}
     {pendingAdjustment && !review && snapshot && original && <ReceiptAdjustment original={original} replacement={snapshot.receipt} quote={null} acknowledged={false} priceGrant={null} confirmed={confirmed} />}
-    {comparison && <section className="inventory-warning" aria-label="So sánh phiên bản máy chủ"><h3>Bản máy chủ — phiên bản {comparison.receipt.version}</h3><p>{comparison.receipt.paymentMode} · {comparison.receipt.supplierId ? "Có nhà cung cấp" : "Chưa chọn nhà cung cấp"}</p><ul>{comparison.receipt.lines.map(line => <li key={line.lineId}>{line.rawName}: {line.quantity} {line.purchaseUnit} × {line.unitPrice} đ</li>)}</ul><p>Bản đang nhập chưa bị thay thế. Chỉ chọn dùng bản máy chủ sau khi đã đối chiếu.</p><button disabled={context.busy || !!pendingConfirm || !!pendingAdjustment} onClick={() => { clearAttempt(saveSlot); setSnapshot(comparison); setForm(formFromReceipt(comparison.receipt)); setComparison(null); setStale(false); setReview(null); setGrant(null); setAck(false); }}>Tôi đã so sánh, dùng bản máy chủ</button></section>}
-    {review && snapshot && <section aria-label="Đối soát phiếu trước khi ghi kho"><ReceiptWarnings quote={review} acknowledged={ack} change={setAck} disabled={context.busy || !!pendingConfirm || !!pendingAdjustment} />
+    {comparison && <section className="inventory-warning" aria-label="So sánh phiên bản máy chủ"><h3>Bản máy chủ — phiên bản {comparison.receipt.version}</h3><p>{comparison.receipt.paymentMode} · Nhà cung cấp {comparison.receipt.supplierId ?? "không chọn"}</p><ul>{comparison.receipt.lines.map(line => <li key={line.lineId}>{line.rawName}: {line.quantity} {line.purchaseUnit} × {line.unitPrice} đ</li>)}</ul><p>Bản đang nhập chưa bị thay thế. Chỉ chọn dùng bản máy chủ sau khi đã đối chiếu.</p><button disabled={context.busy || !!pendingConfirm || !!pendingAdjustment} onClick={() => { clearAttempt(saveSlot); setSnapshot(comparison); setForm(formFromReceipt(comparison.receipt)); setComparison(null); setStale(false); setReview(null); setGrant(null); setAck(false); }}>Tôi đã so sánh, dùng bản máy chủ</button></section>}
+    {review && snapshot && <section aria-label="Đối soát phiếu trước khi ghi kho"><ReceiptWarnings names={new Map(snapshot.receipt.lines.map(row => [row.ingredientId, row.rawName]))} quote={review} acknowledged={ack} change={setAck} disabled={context.busy || !!pendingConfirm || !!pendingAdjustment} />
       {drawers.length > 0 && <label>Két chi tiền mặt
         <select required value={shiftId} disabled={locked || !context.online} onChange={event => setShiftId(event.target.value)}>
           <option value="">Chọn quầy và mã ca</option>
-          {drawers.map(row => <option key={row.shiftId} value={row.shiftId}>{row.label}</option>)}
+          {drawers.map(row => <option key={row.shiftId} value={row.shiftId}>{row.label} · Ca {shortCode(row.shiftId)}</option>)}
         </select>
       </label>}
       {approvalRequired(review) && <>{context.branch && <ApprovalStatus grant={grant} timezone={context.branch.timezone} />}<button disabled={context.busy || !context.online || !!pendingConfirm || !!pendingAdjustment} onClick={() => setApprovalOpen(true)}>Xin phê duyệt giá nhập</button></>}

@@ -1,4 +1,5 @@
 import { MessageBox } from "@/shared/ui/MessageBox";
+import { StaffName } from "@/shared/ui/StaffName";
 import { useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { branchShifts, settle, type BranchShift, type Statement } from "@/features/pos/api/shift";
@@ -33,6 +34,7 @@ export function ShiftReport({ data: s, status }: { data: Statement; status: stri
     <div ref={ref} className="shift-report">
       <h3>{s.label} · {statusName(status)}</h3>
       <p>Mở ca {time(s.openedAt)} · Chốt ca {time(s.countedAt)}</p>
+      <p>Người mở <StaffName id={s.openedBy} /> · Người chốt <StaffName id={s.closedBy} /></p>
       <p>Tổng đơn {s.orders} · Đơn hủy {s.cancelled}</p>
       <p>{s.dineInOrders != null && s.takeawayOrders != null
         ? `Tại bàn ${s.dineInOrders} · Mang đi ${s.takeawayOrders}`
@@ -108,9 +110,9 @@ export function BranchShifts({ disabled }: { disabled: boolean }) {
           <strong>{row.label} · {statusName(row.status)}</strong>
           <span className={row.status === "OPEN" ? "shift-pill is-open" : row.status === "VARIANCE_REVIEW" ? "shift-pill is-warning" : "shift-pill is-locked"}>{statusName(row.status)}</span>
         </div>
-        <p style={{ margin: 0, color: "#64748b", fontSize: 13 }}>Mở ca lúc {time(row.openedAt)}</p>
+        <p style={{ margin: 0, color: "#64748b", fontSize: 13 }}>Mở ca lúc {time(row.openedAt)} · Người mở <StaffName id={row.openedBy} /></p>
         {row.statement && <ShiftReport data={row.statement} status={row.status} />}
-        {row.approvedBy && <p style={{ margin: 0, fontSize: 13 }}>Đã duyệt bởi {row.approvedBy} · {row.approvalReason}</p>}
+        {row.approvedBy && <p style={{ margin: 0, fontSize: 13 }}>Đã duyệt bởi <StaffName id={row.approvedBy} /> · {row.approvalReason}</p>}
         {((row.status === "OPEN" && row.openedBy !== actor) ||
           (row.status === "VARIANCE_REVIEW" && row.statement && row.statement.closedBy !== actor) ||
           (row.status === "CLOSED" && (row.approvedBy ?? row.statement?.closedBy) === actor)) &&

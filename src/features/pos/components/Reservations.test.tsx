@@ -94,7 +94,7 @@ it("links WAITER arrival to an explicitly selected open shift without sending gu
   expect(screen.queryByText("Mở đơn từ đặt bàn")).toBeNull();
   fireEvent.change(screen.getByLabelText(/Quầy và ca đang mở/), { target: { value: receiptId } });
   await click("Mở đơn từ đặt bàn");
-  await screen.findByText("RESERVATION_NOT_ACTIVE");
+  await screen.findByText("Lượt đặt bàn không còn hiệu lực. Hãy tải lại danh sách.");
   expect(sent).toEqual([{ orderId: expect.any(String), shiftId: receiptId, tableId: ingredientId, reservationId: otherId,
     source: "WAITER_TABLET", orderType: "DINE_IN" }]);
 });

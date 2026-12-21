@@ -1,4 +1,5 @@
 import { MessageBox } from "@/shared/ui/MessageBox";
+import { shortCode } from "@/shared/auth/useStaffNames";
 import { clearItem, readItem, rememberItem } from "../api/itemDraft";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -266,7 +267,7 @@ function Lines({ order, disabled, submit, waiter }: TicketProps & { waiter: bool
     {order.items.map(item => <article key={item.orderItemId}>
       <strong>{item.quantity} × {item.quote.productName ?? item.quote.variantName ?? "Món chưa có tên"} {item.quote.productName && item.quote.variantName}</strong>
       <p>{formatVnd(item.quote.unitPriceSnapshot)} · {status(item)}</p>
-      {item.quote.options.map(o => <p key={o.optionItemId}>{o.optionName ?? o.optionItemId} · {formatVnd(o.priceDeltaSnapshot)}</p>)}
+      {item.quote.options.map(o => <p key={o.optionItemId}>{o.optionName ?? shortCode(o.optionItemId)} · {formatVnd(o.priceDeltaSnapshot)}</p>)}
       {item.note && <p>{item.note}</p>}
     </article>)}
     {!waiter && editable && order.status === "DRAFT" && !order.items.length && <button disabled={disabled} onClick={() => {

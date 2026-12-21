@@ -41,7 +41,7 @@ const printerRoles: Record<PrinterRole, string> = {
 };
 
 /**
- * Figma WEB-02 — Quản lý Máy in (LAN/USB/BT), Failover & Két tiền (US-31), nối trực tiếp kitchen-service /api/v1/print.
+ * Figma WEB-02 — Quản lý Máy in (LAN/USB/BT), Failover & Két tiền, nối trực tiếp kitchen-service /api/v1/print.
  */
 export function PrintersPage() {
   const queryClient = useQueryClient();
@@ -196,7 +196,7 @@ export function PrintersPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">
-              Máy in · {branch?.branchName ?? "Cửa hàng"}
+              Cấu hình Máy in {branch?.branchName ?? "Cửa hàng"} và máy in dự phòng
             </h2>
             <p className="text-xs text-slate-500">
               Cấu hình máy in nhiệt LAN/USB/Bluetooth và cơ chế tự động chuyển máy in dự phòng
@@ -277,7 +277,7 @@ export function PrintersPage() {
         >
           <div className="flex items-center justify-between">
             <h3 className="text-base font-semibold text-slate-900 flex items-center gap-2">
-              <Lock className="w-4 h-4 text-amber-600" /> Mở két tiền thủ công
+              <Lock className="w-4 h-4 text-amber-600" /> Bảo vệ Két tiền
             </h3>
             <Badge status="neutral">Phiếu tạm tính không mở két</Badge>
           </div>
@@ -309,7 +309,7 @@ export function PrintersPage() {
             error={drawerError ?? undefined}
           />
           <Button type="submit" variant="secondary" disabled={openDrawerMut.isPending || printers.length === 0}>
-            {openDrawerMut.isPending ? "Đang gửi..." : "Gửi lệnh mở két"}
+            {openDrawerMut.isPending ? "Đang gửi..." : "Mở két và ghi nhật ký"}
           </Button>
         </form>
 
@@ -493,11 +493,11 @@ export function PrintersPage() {
                   checked={cashDrawerEnabled}
                   onChange={(e) => setCashDrawerEnabled(e.target.checked)}
                 />
-                Liên kết két tiền (cashDrawerEnabled)
+                Liên kết két tiền
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input type="checkbox" checked={autoFailover} onChange={(e) => setAutoFailover(e.target.checked)} />
-                Bật tự động chuyển hướng máy in dự phòng (autoFailover)
+                Bật tự động chuyển hướng máy in dự phòng
               </label>
             </div>
             <div className="flex justify-end gap-2 pt-2">

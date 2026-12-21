@@ -47,6 +47,7 @@ export function PosLayout() {
 
         <div className="flex shrink-0 items-center gap-3">
           {role && <span className="hidden text-xs font-semibold text-slate-600 lg:inline">{ROLE_LABELS[role]}</span>}
+          {role !== "OWNER" && <NavLink to="/device/setup?area=pos" className={navClass}>Đổi gian hàng</NavLink>}
           <button
             type="button"
             disabled={loggingOut}

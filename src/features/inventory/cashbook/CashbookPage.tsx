@@ -1,4 +1,6 @@
 import { MessageBox } from "@/shared/ui/MessageBox";
+import { useShiftLabel } from "./useShiftLabel";
+import { shortCode } from "@/shared/auth/useStaffNames";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useInventoryScope } from "@/features/inventory/api/use-inventory";
@@ -90,12 +92,13 @@ function EntryDetail({ id, zone, close, select }: { select: (id: string) => void
   const query = useQuery({ queryKey: [...scope.key, "cashbook", id], queryFn: ({ signal }) => detail(id, signal), retry: false });
   const { busy } = useInventoryContext();
   const entry = query.data;
+  const shiftLabel = useShiftLabel(!!entry?.shiftId);
   return <Dialog busy={busy} title={"Phiếu #" + id} onClose={close}>
     {query.isError ? <ReadError error={query.error} retry={() => void query.refetch()} /> : !entry ? <p role="status">Đang tải phiếu…</p> : <>
       <h3>{amount(entry)} · {funds[entry.fund]}</h3>
       <p>{source[entry.sourceType]} · {formatTime(entry.createdAt, zone)}</p>
       <p>Danh mục: {entry.category || "—"}</p><p>Ghi chú: {entry.note || "—"}</p>
-      {entry.shiftId && <p>Phiếu được ghi trong ca thu ngân.</p>}
+      <p>Tham chiếu: {shortCode(entry.operationId)}</p>{entry.shiftId && <p>{shiftLabel(entry.shiftId)}</p>}
       <p>Phiếu đã ghi sổ, chỉ được xem.</p>
       {(entry.sourceType === "MANUAL" || entry.sourceType === "MANUAL_REVERSAL") && <ReversalPanel entry={entry} select={select} />}
       {entry.hasAttachment && <Evidence id={id} />}

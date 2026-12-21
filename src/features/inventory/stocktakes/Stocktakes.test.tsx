@@ -134,7 +134,7 @@ it("retains a create key on explicit retry and stops at the source certification
   await click("Tạo kỳ kiểm kê");
   await screen.findByText(/Chưa rõ kết quả/);
   await click("Tạo kỳ kiểm kê");
-  await screen.findByText(/Kho chưa được chứng nhận/);
+  await screen.findByText(/Chưa thể kiểm kê/);
   expect(screen.getByText("Tạo kỳ kiểm kê")).toBeDisabled();
   expect(bodyOf(writes[0])).toEqual({ scope: "ALL" });
   const keys = writes.map(w => new Headers(w.headers).get("Idempotency-Key"));

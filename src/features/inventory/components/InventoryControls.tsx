@@ -4,7 +4,7 @@ import { useSuppliers } from "@/features/inventory/api/use-inventory";
 
 export const activeFilter = (value: string) => value === "" ? undefined : value === "true";
 export function VisibilityFilter({ value, change, disabled = false }: { value: string; change: (value: string) => void; disabled?: boolean }) {
-  return <label>Trạng thái nguyên liệu<select value={value} disabled={disabled} onChange={event => change(event.target.value)}><option value="">Tất cả</option><option value="true">Đang hiện</option><option value="false">Đã ẩn</option></select></label>;
+  return <label>Trạng thái nguyên liệu<select value={value} disabled={disabled} onChange={event => change(event.target.value)}><option value="">Tất cả</option><option value="true">Hiển thị trong danh mục</option><option value="false">Đã ẩn</option></select></label>;
 }
 export function PageSize({ value, change, disabled = false }: { value: number; change: (value: number) => void; disabled?: boolean }) {
   return <label>Số dòng mỗi trang<select value={value} disabled={disabled} onChange={event => change(Number(event.target.value))}>{[20, 50, 100].map(size => <option key={size} value={size}>{size}</option>)}</select></label>;

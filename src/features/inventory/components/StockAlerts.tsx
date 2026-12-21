@@ -9,7 +9,7 @@ import { formatQuantity } from "../lib/inventory-format";
 
 const lot = z.object({
   tenantId: z.uuid(), branchId: z.uuid(), ingredientId: z.uuid(), lotId: z.uuid(),
-  remainingQuantity: z.number().nonnegative(), expiresAt: z.iso.datetime({ offset: true }), blocked: z.boolean(),
+  producedAt: z.iso.datetime({ offset: true }).optional(), remainingQuantity: z.number().nonnegative(), expiresAt: z.iso.datetime({ offset: true }), blocked: z.boolean(),
 });
 export function expiryLabel(expiresAt: string, now: number) {
   const left = Date.parse(expiresAt) - now;
@@ -27,7 +27,7 @@ export function StockAlerts() {
     queryKey: [...key, "alerts"], retry: false, enabled, gcTime: 0, refetchInterval: 60000,
     queryFn: async ({ signal }) => {
       const alerts: string[] = [];
-      const expiring: { time: number; text: string }[] = [];
+      const expiring: { time: number; text: string; id: string }[] = [];
       const missing: string[] = [];
       const current = () => {
         if (epoch !== getSessionEpoch() || signal.aborted) throw new ApiError("Đã đổi phiên kho.", 403);
@@ -57,15 +57,16 @@ export function StockAlerts() {
               throw new ApiError("Sai phạm vi lô.", 403);
             const status = expiryLabel(l.expiresAt, Date.now());
             if (!status || !l.remainingQuantity || l.blocked) continue;
-            expiring.push({ time: Date.parse(l.expiresAt), text: status + " · " + i.name + " · Lô " +
-              l.lotId + " · " + formatQuantity(l.remainingQuantity) + " " + i.baseUnit + " · HSD " +
+            expiring.push({ id: l.lotId, time: Date.parse(l.expiresAt), text: status + " · " + i.name + " · Lô " +
+              l.lotId.slice(0, 8).toUpperCase() + (l.producedAt ? " · Sản xuất " +
+              new Date(l.producedAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "") + " · " + formatQuantity(l.remainingQuantity) + " " + i.baseUnit + " · HSD " +
               new Date(l.expiresAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) });
           }
         }
         if (page + 1 >= ingredients.totalPages) break;
       }
       current();
-      return { entries: [...expiring.sort((a,b) => a.time - b.time).map(l => l.text), ...alerts], missing };
+      return { entries: [...expiring.sort((a,b) => a.time - b.time), ...alerts], missing };
     },
   });
   if (!enabled) return null;
@@ -75,7 +76,14 @@ export function StockAlerts() {
     <summary>Cảnh báo tồn và hạn dùng {data && "(" + data.entries.length + ")"}</summary>
     <p>Hạn dùng theo lô bán thành phẩm trong 72 giờ tới. Nguyên liệu thô chưa có dữ liệu lô.</p>
     {data ? <>
-      {data.entries.length ? <ul>{data.entries.map((text,i) => <li key={i}>{text}</li>)}</ul> :
+      {data.entries.length ? <ul>{data.entries.map((entry, index) => typeof entry === "string" ? <li key={index}>{entry}</li> :
+        <li key={entry.id}>
+          {entry.text}
+          <details className="text-sm">
+            <summary className="cursor-pointer text-blue-700">Xem mã lô đầy đủ</summary>
+            <code className="break-all">{entry.id}</code>
+          </details>
+        </li>)}</ul> :
         <p>Không có cảnh báo với dữ liệu hiện tại.</p>}
       {!!data.missing.length && <p>Ngưỡng bằng 0. Có thể thiết lập mức tồn tối thiểu cho {data.missing.join(", ")}.</p>}
     </> : <p>Đang kiểm tra tồn và hạn dùng…</p>}

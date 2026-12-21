@@ -23,7 +23,7 @@ describe("CP4 approved auth screens", () => {
   it("temporary lock feedback clears the password", async () => { vi.stubGlobal("fetch", vi.fn(async () => response(null, 401))); view(<OwnerLoginPage />); ownerForm(); expect(await screen.findByRole("alert")).toBeInTheDocument(); expect(screen.getByLabelText("Mật khẩu")).toHaveValue(""); });
   it("device resolve requires explicit name confirmation before persistence", async () => { vi.stubGlobal("fetch", vi.fn(async () => response({ tenantId, tenantCode: "demo-tenant", tenantName: "Quán thử", status: "ACTIVE" }))); view(<DeviceSetupPage />, "/setup-test"); fireEvent.change(screen.getByLabelText("Mã gian hàng"), { target: { value: "demo-tenant" } }); fireEvent.click(screen.getByRole("button", { name: "Tiếp tục" })); expect(await screen.findByText("Quán thử")).toBeInTheDocument(); expect(getDeviceConfig()).toBeNull(); fireEvent.click(screen.getByRole("button", { name: "Xác nhận gian hàng" })); await waitFor(() => expect(getDeviceConfig()?.tenantId).toBe(tenantId)); });
   it("invalid device code never calls the API", async () => { const fetch = vi.fn(); vi.stubGlobal("fetch", fetch); view(<DeviceSetupPage />, "/setup-test"); fireEvent.change(screen.getByLabelText("Mã gian hàng"), { target: { value: "!" } }); fireEvent.click(screen.getByRole("button", { name: "Tiếp tục" })); expect(await screen.findByRole("alert")).toBeInTheDocument(); expect(fetch).not.toHaveBeenCalled(); });
-  it("active session cannot switch device tenant", () => { startSession(token()); const fetch = vi.fn(); vi.stubGlobal("fetch", fetch); view(<DeviceSetupPage />, "/setup-test"); expect(screen.getByText(/Không thể đổi gian hàng/)).toBeInTheDocument(); expect(fetch).not.toHaveBeenCalled(); });
+  it("active session cannot switch device tenant", () => { startSession(token()); const fetch = vi.fn(); vi.stubGlobal("fetch", fetch); view(<DeviceSetupPage />, "/setup-test"); expect(screen.getByText(/đăng xuất trước khi đổi gian hàng/)).toBeInTheDocument(); expect(fetch).not.toHaveBeenCalled(); });
   function device() { saveDeviceConfig({ tenantId, tenantCode: "demo-tenant", tenantName: "Quán thử" }); }
   function pinForm() { fireEvent.change(screen.getByLabelText("Tên đăng nhập"), { target: { value: "cashier" } }); fireEvent.change(screen.getByLabelText("Mã PIN"), { target: { value: "1234" } }); fireEvent.click(screen.getByRole("button", { name: "Đăng nhập ca" })); }
   it("valid staff response creates a refresh session and retains device context", async () => { device(); vi.stubGlobal("fetch", vi.fn(async () => response(staffResult()))); view(<DeviceLoginPage />, "/pin-test"); pinForm(); expect(await screen.findByText("Ca POS sẵn sàng")).toBeInTheDocument(); expect(getSessionSnapshot()?.refreshToken).toBeTruthy(); expect(getDeviceConfig()?.tenantId).toBe(tenantId); expect(localStorage.length).toBe(1); });
@@ -187,4 +187,31 @@ describe("OWNER P2 TOTP", () => {
     expect(screen.queryByText("fixture-new-backup")).not.toBeInTheDocument();
     expect(localStorage.length + sessionStorage.length).toBe(0);
   });
+});
+
+it("keeps tenant and staff on denial, then clears both only on confirmed switch", async () => {
+  saveDeviceConfig({ tenantId, tenantCode: "demo", tenantName: "Quán thử" });
+  startSession(token({ role: "CASHIER", branch_id: otherId }));
+  let approved = false;
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/approvers")
+    ? response([{ approverId: otherId, displayName: "Quản lý ca" }])
+    : approved ? response(true) : response(null, 403)));
+  view(<DeviceSetupPage />, "/setup-test");
+  fireEvent.click(screen.getByText("Yêu cầu phê duyệt"));
+  fireEvent.change(await screen.findByLabelText("Người duyệt"), { target: { value: otherId } });
+  function submit() {
+    fireEvent.change(screen.getByLabelText("PIN phê duyệt"), { target: { value: "1234" } });
+    fireEvent.click(screen.getByText("Duyệt và đăng xuất"));
+  }
+  submit();
+  expect(await screen.findByText(/Chưa được duyệt/)).toBeInTheDocument();
+  expect(screen.getByLabelText("PIN phê duyệt")).toHaveValue("");
+  expect(getDeviceConfig()?.tenantId).toBe(tenantId);
+  expect(getSessionSnapshot()?.claims.role).toBe("CASHIER");
+  approved = true;
+  submit();
+  expect(await screen.findByLabelText("Mã gian hàng")).toHaveValue("");
+  expect(getDeviceConfig()).toBeNull();
+  expect(getSessionSnapshot()).toBeNull();
+  cleanup(); vi.unstubAllGlobals();
 });

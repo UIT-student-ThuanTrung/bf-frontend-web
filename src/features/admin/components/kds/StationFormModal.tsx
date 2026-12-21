@@ -1,3 +1,7 @@
+import { apiClient, ApiError } from "@/shared/api/client";
+import { getSessionEpoch } from "@/shared/auth/session";
+import { useAction } from "@/shared/lib/use-action";
+import { useSession } from "@/shared/auth/useSession";
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { listPrinters, type CreatePrepAreaRequest, type PrepAreaResponse, type UpdatePrepAreaRequest } from "@/features/kds/api/kds-api";
@@ -8,6 +12,7 @@ export interface StationFormModalProps {
   mode: "create" | "edit";
   initial?: PrepAreaResponse | null;
   branchId?: string;
+  stations?: PrepAreaResponse[];
   defaultSortOrder: number;
   isSubmitting: boolean;
   onClose: () => void;
@@ -15,6 +20,7 @@ export interface StationFormModalProps {
   onSubmitEdit: (id: string, body: UpdatePrepAreaRequest) => void;
 }
 
+import { directoryPath, type Screen, useScreens } from "./screen-directory";
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LEGACY_PRINTER = "legacy";
 
@@ -22,6 +28,7 @@ export function StationFormModal({
   mode,
   initial,
   branchId,
+  stations = [],
   defaultSortOrder,
   isSubmitting,
   onClose,
@@ -39,7 +46,46 @@ export function StationFormModal({
     printer.active && (printer.role === "KITCHEN" || printer.role === "BAR"),
   );
   const selectedPrinter = printers.find((printer) => printer.id === printerChoice);
-  const [kdsDeviceId, setKdsDeviceId] = useState("");
+  const tenantId = useSession()?.claims.tenantId;
+  const epoch = getSessionEpoch();
+  const registration = useAction();
+  const [screenName, setScreenName] = useState("");
+  const { directory, registered } = useScreens(branchId);
+  function register() {
+    const displayName = screenName.trim();
+    if (!displayName || !branchId || !tenantId) return;
+    void registration.run(async signal => {
+      try {
+        const created = await apiClient<Screen>(directoryPath, { method: "POST", signal, noRefresh: true,
+          body: { displayName, branchId } });
+        if (signal.aborted || epoch !== getSessionEpoch()) return;
+        if (created.tenantId !== tenantId || created.branchId !== branchId || !UUID_REGEX.test(created.id)) throw new Error();
+        setScreenName("");
+        const result = await directory.refetch();
+        if (signal.aborted || epoch !== getSessionEpoch()) return;
+        if (result.isError || !result.data?.some(row => row.id === created.id)) {
+          registration.setMessage("Đã đăng ký. Tải lại danh bạ để chọn màn hình.");
+          return;
+        }
+        setChoice(created.id);
+        setFormError(null);
+      } catch (error) {
+        registration.setMessage(error instanceof ApiError && error.status === 409 ?
+          "Tên màn hình đã tồn tại. Chọn trong danh bạ hoặc dùng tên khác." :
+          "Chưa xác nhận được đăng ký. Tải lại danh bạ trước khi thử lại.");
+      }
+    });
+  }
+  const screens = new Map<string, string[]>();
+  for (const station of stations) {
+    const id = station.kdsDeviceId;
+    if (id && tenantId && branchId && station.tenantId === tenantId && station.branchId === branchId &&
+        station.isActive !== false && UUID_REGEX.test(id)) {
+      screens.set(id, [...(screens.get(id) ?? []), station.areaName + " (" + station.areaCode + ")"]);
+    }
+  }
+  const [choice, setChoice] = useState("");
+
   const [sortOrder, setSortOrder] = useState(String(initial?.sortOrder ?? defaultSortOrder));
   const [isDefault, setIsDefault] = useState(Boolean(initial?.isDefault));
   const [isActive, setIsActive] = useState(initial?.isActive !== false);
@@ -53,9 +99,14 @@ export function StationFormModal({
       return;
     }
 
-    const trimmedDevice = kdsDeviceId.trim();
+    if (registration.busy) return;
+    const trimmedDevice = choice;
+    if (choice && !screens.has(choice) && !registered.some(row => row.id === choice)) {
+      setFormError("Chọn màn hình trong danh bạ của chi nhánh.");
+      return;
+    }
     if (trimmedDevice && !UUID_REGEX.test(trimmedDevice)) {
-      setFormError("Mã ghép thiết bị không hợp lệ.");
+      setFormError("Hãy sao chép đầy đủ mã liên kết của màn hình bếp.");
       return;
     }
 
@@ -96,7 +147,7 @@ export function StationFormModal({
         className="w-full max-w-md bg-white rounded-2xl p-6 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto"
       >
         <h3 className="text-base font-semibold text-slate-900">
-          {mode === "edit" ? `Chỉnh sửa trạm — ${initial?.areaName ?? ""}` : "Thêm trạm chế biến"}
+          {mode === "edit" ? `Chỉnh sửa trạm — ${initial?.areaName ?? ""}` : "Thêm trạm chế biến mới"}
         </h3>
 
         {formError && (
@@ -152,17 +203,30 @@ export function StationFormModal({
           />
         </div>
 
-        <details>
-          <summary className="cursor-pointer text-sm font-medium">Ghép thiết bị KDS cố định</summary>
-          <p className="my-2 text-xs text-slate-600">{initial?.kdsDeviceId ? "Trạm đã ghép thiết bị. Dán mã mới để đổi thiết bị." : "Có thể bỏ qua nếu trạm dùng trình duyệt thông thường."}</p>
-          <Input
-            id="st-device"
-            label="Mã ghép thiết bị (tùy chọn)"
-            placeholder="Dán mã ghép"
-            value={kdsDeviceId}
-            onChange={(e) => setKdsDeviceId(e.target.value)}
-          />
-        </details>
+        <div className="grid gap-1">
+          <label htmlFor="st-device" className="text-sm font-medium">Màn hình bếp (không bắt buộc)</label>
+          <select id="st-device" className="w-full rounded-lg border border-slate-300 p-2" value={choice}
+            onChange={e => { setChoice(e.target.value); setFormError(null); }}>
+            <option value="">{initial?.kdsDeviceId ? "Giữ màn hình hiện tại · " + initial.areaName : "Chưa gán màn hình"}</option>
+            {registered.filter(row => row.id !== initial?.kdsDeviceId).map(row =>
+              <option key={row.id} value={row.id}>{row.displayName}{screens.has(row.id) ? " · " + screens.get(row.id)?.join(", ") : ""}</option>)}
+            {[...screens].filter(([id]) => id !== initial?.kdsDeviceId && !registered.some(row => row.id === id)).map(([id, names]) =>
+              <option key={id} value={id}>Dùng chung với {names.join(", ")}</option>)}
+          </select>
+          {directory.isError && <p role="alert">Không tải được danh bạ màn hình.</p>}
+          <button type="button" disabled={directory.isFetching || registration.busy}
+            className="text-sm text-blue-700" onClick={() => void directory.refetch()}>Tải lại danh bạ</button>
+          <details>
+            <summary className="cursor-pointer text-sm font-semibold">Đăng ký màn hình bếp</summary>
+            <p className="text-xs text-slate-600">Màn hình được lưu riêng tại chi nhánh này, kể cả khi hủy tạo trạm. Đăng ký tên không cấp quyền đăng nhập.</p>
+            <Input id="st-screen-name" label="Tên màn hình" maxLength={80} value={screenName}
+              onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); register(); } }}
+              onChange={e => setScreenName(e.target.value)} />
+            <button type="button" className="text-sm font-semibold text-blue-700"
+              disabled={!screenName.trim() || registration.busy || isSubmitting} onClick={register}>Đăng ký và chọn</button>
+            {registration.message && <p role="alert">{registration.message}</p>}
+          </details>
+        </div>
 
         <div className="space-y-2 pt-1">
           <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">

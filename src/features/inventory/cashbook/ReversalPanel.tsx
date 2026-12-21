@@ -1,4 +1,5 @@
 import { MessageBox } from "@/shared/ui/MessageBox";
+import { useShiftLabel } from "./useShiftLabel";
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, errorMessage } from "@/shared/api/client";
@@ -20,6 +21,7 @@ export function ReversalPanel({ entry, select }: { entry: Entry; select: (id: st
   const [saved, setSaved] = useState("");
   const cash = entry.fund === "CASH";
   const status = useQuery({ queryKey: [...key, entry.entryId, "reversal"], queryFn: ({ signal }) => reversalStatus(entry.entryId, signal), retry: false, staleTime: 0 });
+  const shiftLabel = useShiftLabel(active && cash && !retry);
   const drawers = useQuery({ queryKey: [...key, "drawers"], enabled: active && cash && !retry && !saved,
     queryFn: ({ signal }) => receiptDrawers(signal), retry: false, staleTime: 0 });
   const blocked = !online || busy || (!retry && (status.isFetching || (cash && (!drawers.data?.length || drawers.isError || drawers.isFetching))));
@@ -58,7 +60,7 @@ export function ReversalPanel({ entry, select }: { entry: Entry; select: (id: st
       {cash && (drawers.isError ? <ReadError error={drawers.error} retry={() => void drawers.refetch()} /> :
         !drawers.data ? <p>Đang tải két…</p> : !drawers.data.length ? <p>Cần mở két trước khi đối ứng.</p> :
         <label>Két đang mở<select name="shift" required defaultValue=""><option value="">Chọn két</option>
-          {drawers.data.map(d => <option key={d.shiftId} value={d.shiftId}>{d.label}</option>)}</select></label>)}
+          {drawers.data.map(d => <option key={d.shiftId} value={d.shiftId}>{shiftLabel(d.shiftId, d.label)}</option>)}</select></label>)}
       <label>Lý do đối ứng<input required maxLength={1000} name="reason" /></label>
     </fieldset>
     {problem && <MessageBox tone="error">{problem}</MessageBox>}

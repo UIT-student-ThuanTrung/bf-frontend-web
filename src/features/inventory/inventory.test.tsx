@@ -5,11 +5,32 @@ import { Route, Routes } from "react-router";
 import { AdminLayout } from "@/features/admin/AdminLayout";
 import { endSession, getSessionSnapshot, startSession } from "@/shared/auth/session";
 import { AdminIngredientsPage, AdminStockPage, WarehousePage } from "@/features/inventory/pages/InventoryPages";
-import { balanceRow, bodyOf, branchA, branchB, defaultInventoryResponse, failure, ingredient, ingredientId, inventoryView, json, mockInventory, page, receiptId, tenantId, token } from "@/test/inventory-fixtures";
+import { movement, balanceRow, bodyOf, branchA, branchB, defaultInventoryResponse, failure, ingredient, ingredientId, inventoryView, json, mockInventory, page, receiptId, tenantId, token } from "@/test/inventory-fixtures";
 
 describe("Inventory screens theo approved scope", () => {
   beforeEach(() => { onlineManager.setOnline(true); endSession(); localStorage.clear(); startSession(token({ branch_id: branchA }), Date.now(), "Gian hàng thử"); });
   afterEach(() => { cleanup(); endSession(); vi.unstubAllGlobals(); vi.restoreAllMocks(); onlineManager.setOnline(true); });
+  it.each([branchA, branchB])("chỉ mở phiếu nhập đúng chi nhánh %s", async branchId => {
+    const fetcher = mockInventory(async (url, options) => {
+      const path = new URL(url).pathname;
+      if (path === "/api/v1/stock-movements") return json(page([{ ...movement, refType: "PURCHASE_RECEIPT_LINE", sourceDocumentId: ingredientId }]));
+      if (path === "/api/v1/stock-receipts/" + ingredientId) return json({
+        tenantId, branchId, receiptId: ingredientId,
+        lines: [{ lineId: movement.refId, rawName: "Bột nguyên liệu", purchaseUnit: "kg", quantity: 5 }],
+      });
+      return defaultInventoryResponse(url, options);
+    });
+    inventoryView(<AdminStockPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Thẻ kho BOT" }, { timeout: 4000 }));
+    const summary = await screen.findByText(/Phiếu nhập #/);
+    expect(fetcher.mock.calls.some(([url]) => String(url).includes("/stock-receipts/"))).toBe(false);
+    fireEvent.click(summary);
+    if (branchId === branchA) expect(await screen.findByText("Bột nguyên liệu · 5 kg")).toBeInTheDocument();
+    else {
+      await screen.findByText(/Chứng từ không khớp/);
+      expect(screen.queryByText(/Bột nguyên liệu/)).toBeNull();
+    }
+  });
   it("loading/empty/error/manual retry giữ bộ lọc, không bịa data", async () => {
     let finish: ((value: Response) => void) | undefined; let first = true;
     const fetcher = mockInventory(async (url, options) => {
@@ -73,9 +94,9 @@ describe("Inventory screens theo approved scope", () => {
     });
     inventoryView(<AdminIngredientsPage />); fireEvent.click(await screen.findByRole("button", { name: "Thêm nguyên liệu" })); const dialog = within(screen.getByRole("dialog"));
     fireEvent.change(dialog.getByLabelText("Mã nguyên liệu"), { target: { value: "BOT" } }); fireEvent.change(dialog.getByLabelText("Tên nguyên liệu"), { target: { value: "Bột mì" } }); fireEvent.change(dialog.getByLabelText("Đơn vị gốc"), { target: { value: "kg" } }); fireEvent.change(dialog.getByLabelText(/Tồn tối thiểu/), { target: { value: "0" } });
-    fireEvent.click(dialog.getByRole("button", { name: "Tạo nguyên liệu RAW" })); const ack = await dialog.findByRole("checkbox", { name: "Tôi xác nhận vẫn lưu tên trùng" }); expect(ack).not.toBeChecked(); expect(dialog.getByRole("button", { name: "Tạo nguyên liệu RAW" })).toBeDisabled();
+    fireEvent.click(dialog.getByRole("button", { name: "Tạo nguyên liệu thô" })); const ack = await dialog.findByRole("checkbox", { name: "Tôi xác nhận vẫn lưu tên trùng" }); expect(ack).not.toBeChecked(); expect(dialog.getByRole("button", { name: "Tạo nguyên liệu thô" })).toBeDisabled();
     fireEvent.click(ack); fireEvent.change(dialog.getByLabelText("Tên nguyên liệu"), { target: { value: "Tên khác" } }); expect(dialog.queryByRole("checkbox", { name: "Tôi xác nhận vẫn lưu tên trùng" })).not.toBeInTheDocument();
-    fireEvent.click(dialog.getByRole("button", { name: "Tạo nguyên liệu RAW" })); fireEvent.click(await dialog.findByRole("checkbox", { name: "Tôi xác nhận vẫn lưu tên trùng" })); fireEvent.click(dialog.getByRole("button", { name: "Tạo nguyên liệu RAW" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Tạo nguyên liệu thô" })); fireEvent.click(await dialog.findByRole("checkbox", { name: "Tôi xác nhận vẫn lưu tên trùng" })); fireEvent.click(dialog.getByRole("button", { name: "Tạo nguyên liệu thô" }));
     expect(await screen.findByText("Đã tạo nguyên liệu. Chưa ghi tồn đầu kỳ.")).toBeInTheDocument(); expect(requests.map(body => body.allowDuplicateName)).toEqual([false, false, true]); expect(requests.every(body => body.kind === "RAW" && !('quantity' in body))).toBe(true);
   });
   it("stale ETag giữ form, chặn ghi lại tới explicit reload", async () => {
@@ -125,9 +146,9 @@ describe("Inventory screens theo approved scope", () => {
   it("stock card date filters gửi UTC[from,to), invalid range chặn export", async () => {
     const fetcher = mockInventory(); inventoryView(<AdminStockPage />); fireEvent.click(await screen.findByRole("button", { name: "Thẻ kho BOT" }));
     const card = within(screen.getByRole("region", { name: "Thẻ kho" }));
-    fireEvent.change(card.getByLabelText("Từ (gồm, giờ chi nhánh)"), { target: { value: "2026-12-12T07:00" } }); fireEvent.change(card.getByLabelText("Đến (không gồm, giờ chi nhánh)"), { target: { value: "2026-12-13T07:00" } }); fireEvent.change(card.getByLabelText("Loại phát sinh"), { target: { value: "RECEIPT" } }); fireEvent.click(card.getByRole("button", { name: "Áp dụng thẻ kho" }));
+    fireEvent.change(card.getByLabelText("Bắt đầu từ (giờ chi nhánh)"), { target: { value: "2026-12-12T07:00" } }); fireEvent.change(card.getByLabelText("Trước thời điểm (giờ chi nhánh)"), { target: { value: "2026-12-13T07:00" } }); fireEvent.change(card.getByLabelText("Loại phát sinh"), { target: { value: "RECEIPT" } }); fireEvent.click(card.getByRole("button", { name: "Áp dụng thẻ kho" }));
     await waitFor(() => expect(fetcher.mock.calls.some(([url]) => new URL(url).searchParams.get("from") === "2026-12-12T00:00:00.000Z" && new URL(url).searchParams.get("to") === "2026-12-13T00:00:00.000Z")).toBe(true));
-    fireEvent.change(card.getByLabelText("Đến (không gồm, giờ chi nhánh)"), { target: { value: "2026-12-12T07:00" } }); fireEvent.click(card.getByRole("button", { name: "Áp dụng thẻ kho" }));
+    fireEvent.change(card.getByLabelText("Trước thời điểm (giờ chi nhánh)"), { target: { value: "2026-12-12T07:00" } }); fireEvent.click(card.getByRole("button", { name: "Áp dụng thẻ kho" }));
     expect(card.getByText("Thời điểm bắt đầu phải trước thời điểm kết thúc.")).toBeInTheDocument(); expect(card.getByRole("button", { name: "Thẻ kho Excel" })).toBeDisabled();
   });
   it("export UI giữ toàn bộ applied filters khi đang ở trang sau và hiển thị limit400", async () => {
@@ -138,6 +159,7 @@ describe("Inventory screens theo approved scope", () => {
       return defaultInventoryResponse(url, options);
     });
     inventoryView(<AdminStockPage />); await screen.findByRole("table", { name: "Danh sách tồn kho" });
+    expect(screen.getByRole("option", { name: "Hiển thị trong danh mục" })).toHaveValue("true");
     fireEvent.change(screen.getByLabelText("Tìm tồn theo tên hoặc mã"), { target: { value: "BOT" } }); fireEvent.change(screen.getByLabelText("Trạng thái nguyên liệu"), { target: { value: "false" } }); fireEvent.click(screen.getByRole("checkbox", { name: "Chỉ dưới tồn tối thiểu" })); fireEvent.click(screen.getByRole("button", { name: "Áp dụng tồn kho" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Trang sau" })).toBeEnabled()); fireEvent.click(screen.getByRole("button", { name: "Trang sau" })); await screen.findByText("Trang 2 · Tổng 21");
     fireEvent.click(screen.getByRole("button", { name: "Tồn kho Excel" })); expect(await screen.findByText(/Export exceeds 10000/)).toBeInTheDocument(); expect(screen.getByText(/Hãy thu hẹp bộ lọc nếu vượt giới hạn/)).toBeInTheDocument();

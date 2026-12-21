@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Navigate, useNavigate, useSearchParams } from "react-router";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { ClipboardCheck, Layers, LogOut, Package, Truck, Warehouse } from "lucide-react";
 import { canManageInventory, ROLE_LABELS, warehouseLoginPath } from "@/shared/auth/roles";
 import { useLogout } from "@/shared/auth/useLogout";
@@ -9,6 +9,7 @@ import { useInventoryScope } from "@/features/inventory/api/use-inventory";
 import { InventoryProvider, useInventoryContext } from "@/features/inventory/components/InventoryContext";
 import { InventoryCatalogue } from "@/features/inventory/components/InventoryCatalogue";
 import { StockBalances } from "@/features/inventory/components/StockBalances";
+import { SupplierDebts } from "../receipts/components/SupplierDebts";
 import { ReceiptWorkspace } from "@/features/inventory/receipts/ReceiptWorkspace";
 import { Stocktakes } from "@/features/inventory/stocktakes/Stocktakes";
 
@@ -31,12 +32,15 @@ export function AdminStockPage() {
 
 export function AdminReceiptsPage() {
   const navigate = useNavigate();
+  const owner = useSession()?.claims.role === "OWNER";
+  const [debt, toggle] = useState(false);
   function openStockCard(ingredientId: string) {
     const query = new URLSearchParams({ ingredientId });
     void navigate(`/admin/stock?${query}`);
   }
   return <InventoryScreen>
-    <ReceiptWorkspace stock={openStockCard} />
+    {owner && <button onClick={() => toggle(!debt)}>{debt ? "Về phiếu nhập" : "Công nợ"}</button>}
+    {owner && debt ? <SupplierDebts /> : <ReceiptWorkspace stock={openStockCard} />}
   </InventoryScreen>;
 }
 
@@ -51,6 +55,7 @@ const WAREHOUSE_TABS = [
   { id: "stock", label: "Tồn kho", Icon: Layers },
   { id: "ingredients", label: "Nguyên liệu", Icon: Package },
   { id: "receipts", label: "Phiếu nhập", Icon: Truck },
+  { id: "debt", label: "Công nợ", Icon: Truck },
   { id: "counts", label: "Kiểm kê", Icon: ClipboardCheck },
 ] as const;
 
@@ -76,11 +81,12 @@ function WarehouseHeader({ view, setView }: { view: WarehouseView; setView: (nex
       </div>
     </div>
     <nav className="inventory-warehouse-tabs" aria-label="Chức năng kho">
-      {WAREHOUSE_TABS.map(({ id, label, Icon }) => <button key={id} type="button"
+      {WAREHOUSE_TABS.filter(tab => tab.id !== "debt" || role === "OWNER" || role === "STOREKEEPER").map(({ id, label, Icon }) => <button key={id} type="button"
         aria-current={view === id ? "page" : undefined} disabled={busy} onClick={() => setView(id)}>
         <Icon aria-hidden="true" className="h-4 w-4" /> {label}
       </button>)}
     </nav>
+    {role !== "OWNER" && !busy && <Link to="/device/setup?area=warehouse">Đổi gian hàng</Link>}
     <button type="button" className="inventory-warehouse-logout" disabled={busy || pending} onClick={() => void logout()}>
       <LogOut aria-hidden="true" className="h-4 w-4" /> {pending ? "Đang đăng xuất…" : "Đăng xuất"}
     </button>
@@ -88,5 +94,5 @@ function WarehouseHeader({ view, setView }: { view: WarehouseView; setView: (nex
 }
 function WarehouseBody({ view, setView }: { view: WarehouseView; setView: (next: WarehouseView) => void }) {
   const [stockId, setStockId] = useState("");
-  return <main>{view === "counts" ? <Stocktakes /> : view === "stock" ? <StockBalances initialIngredientId={stockId} /> : view === "ingredients" ? <InventoryCatalogue /> : <ReceiptWorkspace stock={id => { setStockId(id); setView("stock"); }} />}</main>;
+  return <main>{view === "debt" ? <SupplierDebts /> : view === "counts" ? <Stocktakes /> : view === "stock" ? <StockBalances initialIngredientId={stockId} /> : view === "ingredients" ? <InventoryCatalogue /> : <ReceiptWorkspace stock={id => { setStockId(id); setView("stock"); }} />}</main>;
 }

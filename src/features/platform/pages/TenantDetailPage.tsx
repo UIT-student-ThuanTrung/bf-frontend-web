@@ -1,4 +1,5 @@
 import { MessageBox } from "@/shared/ui/MessageBox";
+import { businessLabel } from "@/shared/lib/business-labels";
 import { SupportPanel } from "../components/SupportPanel";
 import type { SupportView } from "../api/platform-api";
 import { useCallback, useState } from "react";
@@ -27,10 +28,10 @@ function ScopedDetail() {
   if (detail.isPending) return <p role="status">Đang tải gian hàng…</p>;
   if (detail.isError) return <ReadError error={detail.error} busy={detail.isFetching} retry={() => void detail.refetch()} />;
   const t = detail.data;
-  return <><Link to="/platform/tenants">← Danh sách gian hàng</Link><h1>{t.tenantName}</h1><p>{t.tenantCode} · {t.status} · {t.subscriptionPlan} · Hết hạn: {formatDateTime(t.planExpiresAt)}</p><TenantControls key={tenantId} tenant={t} onGrant={view => {
+  return <><Link to="/platform/tenants">← Danh sách gian hàng</Link><h1>{t.tenantName}</h1><p>{t.tenantCode} · {businessLabel(t.status)} · {t.subscriptionPlan} · Hết hạn: {formatDateTime(t.planExpiresAt)}</p><TenantControls key={tenantId} tenant={t} onGrant={view => {
     setSupport(view); setNotice(""); setTab("support");
-  }} /><nav className="cp4-actions" aria-label="Nội dung chi tiết"><button aria-current={tab === "summary" ? "page" : undefined} onClick={() => { exit(""); setTab("summary"); }}>Tổng quan</button><button aria-current={tab === "support" ? "page" : undefined} onClick={() => setTab("support")}>Hỗ trợ</button><button aria-current={tab === "audit" ? "page" : undefined} onClick={() => { exit(""); setTab("audit"); }}>Audit</button></nav>
-    {tab === "support" && support && <SupportPanel key={support.sessionId} view={support} close={exit} />}
+  }} /><nav className="cp4-actions" aria-label="Nội dung chi tiết"><button aria-current={tab === "summary" ? "page" : undefined} onClick={() => { exit(""); setTab("summary"); }}>Tổng quan</button><button aria-current={tab === "support" ? "page" : undefined} onClick={() => setTab("support")}>Hỗ trợ</button><button aria-current={tab === "audit" ? "page" : undefined} onClick={() => { exit(""); setTab("audit"); }}>Nhật ký</button></nav>
+    {tab === "support" && support && <SupportPanel key={support.sessionId} view={support} tenantLabel={`${t.tenantName} (${t.tenantCode})`} close={exit} />}
     {tab === "support" && notice && <MessageBox tone="success">{notice}</MessageBox>}
     {tab === "summary" ? <section className="cp4-panel"><h2>Thông tin gian hàng</h2><dl className="cp4-grid"><div><dt>Chủ gian hàng</dt><dd>{t.ownerFullName ?? "—"}</dd><dt>Email</dt><dd>{t.ownerEmail ?? "—"}</dd></div><div><dt>Số điện thoại</dt><dd>{t.ownerPhone ?? "—"}</dd><dt>Ngày tạo</dt><dd>{formatDateTime(t.createdAt)}</dd></div><div><dt>Lý do khóa</dt><dd>{t.suspensionReason ?? "—"}</dd></div></dl></section> : <TenantHistory onRevoke={id => {
       if (id === support?.sessionId) exit("Đã đóng dữ liệu hỗ trợ.");

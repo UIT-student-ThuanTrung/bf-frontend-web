@@ -76,6 +76,7 @@ export interface CreateStoreResponse {
 }
 
 export interface StaffLoginRequest {
+  newPin?: string;
   username: string;
   pin: string;
 }

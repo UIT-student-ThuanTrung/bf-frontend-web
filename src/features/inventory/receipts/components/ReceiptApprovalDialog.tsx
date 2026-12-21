@@ -1,4 +1,5 @@
 import { MessageBox } from "@/shared/ui/MessageBox";
+import { shortCode } from "@/shared/auth/useStaffNames";
 import { useState } from "react";
 import { ApiError } from "@/shared/api/client";
 import { Dialog } from "@/shared/ui/Dialog";
@@ -14,7 +15,7 @@ export function ReceiptApprovalDialog({ target, close, approved }: { target: App
   const context = useInventoryContext(); const action = useInventoryAction(); const [page, setPage] = useState(0); const query = useReceiptApprovers(page);
   const [selected, setSelected] = useState(""); const [pin, setPin] = useState(""); const [reason, setReason] = useState(target.reason ?? "");
   return <Dialog title={target.action === "RECEIPT_ADJUST" ? "Phê duyệt điều chỉnh phiếu" : "Phê duyệt chênh lệch giá"} onClose={close} busy={context.busy}>
-    <p>Phê duyệt gắn đúng phiếu, nội dung và người yêu cầu. Hết hạn sau thời hạn server trả; đổi nội dung phải phê duyệt lại.</p>
+    <p>Phiếu: <code>{shortCode(target.id)}</code></p><p>Phê duyệt gắn đúng phiếu, nội dung và người yêu cầu. Khi hết hạn hoặc thay đổi nội dung, bạn cần xin duyệt lại.</p>
     {query.isPending ? <p role="status">Đang tải người được quyền duyệt…</p> : query.isError ? <ReadError error={query.error} busy={query.isFetching} retry={() => void query.refetch()} /> : <form onSubmit={event => {
       event.preventDefault(); const credential = pin; setPin("");
       void action.run(async signal => {

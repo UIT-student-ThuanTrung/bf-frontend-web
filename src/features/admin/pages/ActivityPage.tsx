@@ -1,4 +1,5 @@
 import { MessageBox } from "@/shared/ui/MessageBox";
+import { roleName } from "@/shared/auth/useStaffNames";
 import { useState } from "react";
 import { Navigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -115,13 +116,14 @@ function History({ prices, auth, pos }: { prices: boolean; auth: boolean; pos: b
               {formatDateTime(row.occurredAt, true)} · {actionLabels[row.action]} · {staff.names.get(row.actorId) ?? "Chưa xác định nhân viên"}
             </summary>
             <div className="mt-3 grid gap-2 border-t border-slate-100 pt-3 text-sm text-slate-700 sm:grid-cols-2">
+              {staff.names.has(row.resourceId) && <p>Đối tượng · {staff.names.get(row.resourceId)}</p>}
               <CopyReference value={row.resourceId} label="Sao chép mã đối tượng" />
               {row.detailId && <CopyReference value={row.detailId} label="Sao chép mã dòng" />}
               {row.requesterId && <p>Người yêu cầu · {staff.names.get(row.requesterId) ?? "Chưa xác định"}</p>}
               {row.amount != null && <p>Số tiền hoàn · {row.amount.toLocaleString("vi-VN")} đ</p>}
               {row.deviceId ? <CopyReference value={row.deviceId} label="Sao chép mã thiết bị" /> : <p>Thiết bị · Chưa có dữ liệu</p>}
-              <p className="sm:col-span-2 rounded-lg bg-slate-50 p-2.5">Trước · {display(row.beforeValue)}</p>
-              <p className="sm:col-span-2 rounded-lg bg-emerald-50/60 p-2.5">Sau · {display(row.afterValue)}</p>
+              <p className="sm:col-span-2 rounded-lg bg-slate-50 p-2.5">Trước · {roleName(display(row.beforeValue))}</p>
+              <p className="sm:col-span-2 rounded-lg bg-emerald-50/60 p-2.5">Sau · {roleName(display(row.afterValue))}</p>
             </div>
           </details>)}
         </div>

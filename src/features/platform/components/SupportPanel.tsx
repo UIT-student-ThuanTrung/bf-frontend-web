@@ -1,8 +1,10 @@
+import { businessLabel } from "@/shared/lib/business-labels";
+import { shortCode } from "@/shared/auth/useStaffNames";
 import { useEffect, useState } from "react";
 import type { SupportDetail, SupportView } from "../api/platform-api";
 import { formatDateTime } from "@/shared/lib/date-time";
 
-export function SupportPanel({ view, close }: { view: SupportView; close: (message: string) => void }) {
+export function SupportPanel({ view, close, tenantLabel }: { tenantLabel?: string; view: SupportView; close: (message: string) => void }) {
   const [opened, setOpened] = useState(false);
   const [detail, setDetail] = useState<SupportDetail>();
   useEffect(() => {
@@ -42,11 +44,11 @@ export function SupportPanel({ view, close }: { view: SupportView; close: (messa
   }, [opened, view, close]);
   return <section className="cp4-panel" aria-label="Thông tin hỗ trợ">
     <h2>Hỗ trợ chỉ đọc · {view.ticket}</h2>
-    <p>Phiên hỗ trợ hết hạn lúc {formatDateTime(view.expiresAt)}</p>
+    <p>Gian hàng {tenantLabel ?? detail?.tenantName ?? shortCode(view.tenantId)} · Hết hạn {formatDateTime(view.expiresAt)}</p>
     {!opened ? <button onClick={() => setOpened(true)}>Mở thông tin hỗ trợ</button>
       : !detail ? <p role="status">Đang xác minh quyền hỗ trợ…</p>
       : <dl className="cp4-grid">
-        <div><dt>Gian hàng</dt><dd>{detail.tenantName} ({detail.tenantCode}) · {detail.status}</dd>
+        <div><dt>Gian hàng</dt><dd>{detail.tenantName} ({detail.tenantCode}) · {businessLabel(detail.status)}</dd>
           <dt>Gói</dt><dd>{detail.subscriptionPlan} · {formatDateTime(detail.planExpiresAt)}</dd></div>
         <div><dt>Chủ gian hàng</dt><dd>{detail.ownerFullName || "Chưa có"}</dd>
           <dt>Điện thoại</dt><dd>{detail.ownerPhone || "Chưa có"}</dd>

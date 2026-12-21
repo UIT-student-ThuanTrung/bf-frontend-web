@@ -1,4 +1,5 @@
 import { MessageBox } from "@/shared/ui/MessageBox";
+import { useRefundOrder } from "@/features/pos/api/refund";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getSessionEpoch } from "@/shared/auth/session";
@@ -11,8 +12,17 @@ import { CopyReference } from "@/shared/ui/CopyReference";
 import { useActivityStaff } from "./use-activity-staff";
 import { cancellations, delivery, downloadCancellations, reasonText, type ReportFilters } from "./cancellations";
 
+function CancelledDish({ orderId, itemId }: { orderId: string; itemId: string }) {
+  const order = useRefundOrder(orderId);
+  const quote = order.data?.items?.find(item => item.orderItemId === itemId)?.quote;
+  if (order.isPending) return <p role="status">Đang tra tên món…</p>;
+  if (order.isError) return <p>Không tra được tên món. <button type="button" onClick={() => void order.refetch()}>Thử lại</button></p>;
+  return <p>Món · {[quote?.productName, quote?.variantName].filter(Boolean).join(" · ") || unavailable}</p>;
+}
+
 export function CancellationHistory() {
   const staff = useActivityStaff();
+  const [expanded, expand] = useState<Record<string, boolean>>({});
   const [filters, filter] = useState<ReportFilters>({});
   const [page, turn] = useState(0);
   const action = useAction();
@@ -64,12 +74,17 @@ export function CancellationHistory() {
           action.setMessage("Đã xuất " + count + " bản ghi.");
         })}>{action.busy ? "Đang xuất…" : "Xuất CSV theo bộ lọc đã áp dụng"}</button>
         {!data.entries.length && <p>Không có bản ghi phù hợp.</p>}
-        {data.entries.map(row => <details className="break-all rounded-lg border p-3" key={row.eventId}>
+        {data.entries.map(row => <details className="break-all rounded-lg border p-3" key={row.eventId}
+          onToggle={event => {
+            const open = event.currentTarget.open;
+            expand(current => ({ ...current, [row.eventId]: open }));
+          }}>
           <summary className="cursor-pointer">
             {formatDateTime(row.occurredAt, true)} · {reasonText(row.reason)} · {staff.names.get(row.actorId) ?? "Chưa xác định nhân viên"}
           </summary>
           <CopyReference value={row.orderId} label="Sao chép mã tra cứu đơn" />
           {row.itemId && <CopyReference value={row.itemId} label="Sao chép mã dòng món" />}
+          {expanded[row.eventId] && row.itemId && <CancelledDish orderId={row.orderId} itemId={row.itemId} />}
           <p>{delivery(row.kitchenAcknowledged)}</p>
           <p>Trước · {unavailable}</p>
           <p>Sau · Đã ghi nhận hủy</p>

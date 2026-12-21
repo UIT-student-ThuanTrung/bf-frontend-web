@@ -1,20 +1,21 @@
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { DashboardPage } from "@/features/admin/pages/DashboardPage";
 import type { Row } from "@/features/admin/pages/sales";
 import { endSession, startSession } from "@/shared/auth/session";
 import { branchA, inventoryView, json, mockInventory, tenantId, token } from "@/test/inventory-fixtures";
 
-function renderDashboard(rows: Row[], counts = { availableCount: 0, occupiedCount: 0, billingCount: 0, reservedCount: 0 }) {
+function renderDashboard(rows: Row[], counts = { availableCount: 0, occupiedCount: 0, billingCount: 0, reservedCount: 0 }, digest = () => json(null, 503)) {
   startSession(token({ branch_id: branchA }));
-  mockInventory(async (url) => {
+  const fetcher = mockInventory(async (url) => {
     const { pathname } = new URL(url);
     if (pathname.endsWith("/sales-report")) return json({ tenantId, branchId: branchA, rows });
     if (pathname.endsWith("/tables/overview")) return json({ tenantId, branchId: branchA, ...counts });
-    if (pathname.endsWith("/owner-digest")) return json(null, 503);
+    if (pathname.endsWith("/owner-digest")) return digest();
     return json([]);
   });
   inventoryView(<DashboardPage />);
+  return fetcher;
 }
 
 afterEach(() => {
@@ -60,4 +61,22 @@ it("shows operational data to managers without requesting owner reports", async 
   expect(screen.getByText("Ca đang mở")).toBeInTheDocument();
   expect(screen.queryByText("Doanh thu sau hoàn")).not.toBeInTheDocument();
   expect(fetcher.mock.calls.some(([url]) => /sales-report|owner-digest/.test(url))).toBe(false);
+});
+
+it("retries only the schedule read after a temporary outage", async () => {
+  let attempts = 0;
+  const requests = renderDashboard([], undefined, () => ++attempts === 1
+    ? json(null, 503) : json({ daily: false, alerts: false, time: "21:00" }));
+  const retry = await screen.findByRole("button", { name: "Thử lại tải lịch" });
+  expect(await screen.findByText("Chưa có khoản thanh toán nào hôm nay.")).toBeInTheDocument();
+  fireEvent.click(retry);
+  expect(await screen.findByText("Nhận báo cáo")).toBeInTheDocument();
+  expect(attempts).toBe(2);
+  expect(requests.mock.calls.filter(([url]) => url.includes("sales-report"))).toHaveLength(1);
+});
+
+it("distinguishes denied schedule access from an unavailable mailbox", async () => {
+  renderDashboard([], undefined, () => json(null, 403));
+  expect(await screen.findByText(/chưa được phép cài đặt lịch/)).toBeInTheDocument();
+  expect(screen.queryByText("Thử lại tải lịch")).not.toBeInTheDocument();
 });

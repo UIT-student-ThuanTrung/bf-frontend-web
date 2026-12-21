@@ -1,4 +1,6 @@
 import { MessageBox } from "@/shared/ui/MessageBox";
+import { SupplierName } from "@/features/inventory/components/SupplierName";
+import { businessLabel } from "@/shared/lib/business-labels";
 import { useState } from "react";
 import { Dialog } from "@/shared/ui/Dialog";
 import { ReadError } from "@/shared/ui/ReadFeedback";
@@ -18,12 +20,12 @@ export function IngredientDetail({ id, close, done, opening }: { id: string; clo
         <div className="inventory-title" style={{ marginBottom: 10 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <code className="inventory-code-chip">{query.data.ingredient.ingredientCode}</code>
-            <span className="inventory-pill is-info">{query.data.ingredient.kind}</span>
-            <span className={query.data.ingredient.isActive ? "inventory-pill is-active" : "inventory-pill is-inactive"}>{query.data.ingredient.isActive ? "Đang hiện" : "Đã ẩn"}</span>
+            <span className="inventory-pill is-info">{businessLabel(query.data.ingredient.kind)}</span>
+            <span className={query.data.ingredient.isActive ? "inventory-pill is-active" : "inventory-pill is-inactive"}>{query.data.ingredient.isActive ? "Hiển thị trong danh mục" : "Đã ẩn"}</span>
           </div>
           <button type="button" disabled={context.busy || query.isFetching} onClick={() => void query.refetch().then(result => { if (result.isSuccess) setRevision(value => value + 1); })}>{query.isFetching ? "Đang tải lại…" : "Tải lại phiên bản (nhập lại thay đổi)"}</button>
         </div>
-        <dl className="inventory-details"><div><dt>Mã</dt><dd>{query.data.ingredient.ingredientCode}</dd></div><div><dt>Đơn vị gốc</dt><dd>{query.data.ingredient.baseUnit}</dd></div><div><dt>Loại</dt><dd>{query.data.ingredient.kind}</dd></div><div><dt>Nhóm</dt><dd>{query.data.ingredient.groupName ?? "—"}</dd></div><div><dt>Nhà cung cấp mặc định</dt><dd>{query.data.ingredient.defaultSupplierId ? "Đã chọn nhà cung cấp mặc định" : "Chưa chọn"}</dd></div><div><dt>Giá vốn bình quân</dt><dd className="inventory-number">{formatCost(query.data.ingredient.avgCost)}</dd></div></dl>
+        <dl className="inventory-details"><div><dt>Mã</dt><dd>{query.data.ingredient.ingredientCode}</dd></div><div><dt>Đơn vị gốc</dt><dd>{query.data.ingredient.baseUnit}</dd></div><div><dt>Loại</dt><dd>{businessLabel(query.data.ingredient.kind)}</dd></div><div><dt>Nhóm</dt><dd>{query.data.ingredient.groupName ?? "—"}</dd></div><div><dt>Nhà cung cấp mặc định</dt><dd>{query.data.ingredient.defaultSupplierId ? <SupplierName id={query.data.ingredient.defaultSupplierId} /> : "Chưa chọn"}</dd></div><div><dt>Giá vốn bình quân</dt><dd className="inventory-number">{formatCost(query.data.ingredient.avgCost)}</dd></div></dl>
         <p className="inventory-meta" style={{ marginTop: 10 }}>Mã, đơn vị gốc, đơn vị quy đổi, nhóm và nhà cung cấp chỉ đọc sau khi tạo.</p>
       </div>
       <div className="inventory-detail-section">
@@ -49,7 +51,7 @@ export function IngredientDetail({ id, close, done, opening }: { id: string; clo
 function BarcodeForm({ id, done }: { id: string; done: (message: string) => Promise<void> }) {
   const context = useInventoryContext(); const action = useInventoryAction(); const [barcode, setValue] = useState("");
   return <form aria-label="Gán mã vạch" onSubmit={event => { event.preventDefault(); void action.run(async signal => { const value = requiredText(barcode, 40, "barcode"); await setBarcode(id, value, signal); await done("Đã gán mã vạch. Tải lại chi tiết để nhận phiên bản mới."); }); }}>
-    <h3>Gán mã vạch</h3><p>API không trả mã vạch hiện tại trong chi tiết. Chỉ gửi khi chủ động gán mã mới.</p>
+    <h3>Gán mã vạch</h3><p>Mã vạch đang dùng chưa hiển thị tại đây. Chỉ gửi khi chủ động gán mã mới.</p>
     <label>Mã vạch mới<input required maxLength={40} value={barcode} disabled={context.busy} onChange={event => setValue(event.target.value)} /></label>
     {action.message && <MessageBox tone="error">{action.message}</MessageBox>}
     <button disabled={context.busy || !context.online}>{action.busy ? "Đang gán…" : "Gán mã vạch mới"}</button>

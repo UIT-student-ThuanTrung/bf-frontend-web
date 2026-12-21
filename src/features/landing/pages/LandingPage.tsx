@@ -90,7 +90,7 @@ export function LandingPage() {
 
       <footer className="border-t border-slate-200 bg-white py-6">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center text-xs text-slate-500">
-          Đề tài: Xây dựng hệ thống Microservices phục vụ hộ kinh doanh (F&amp;B) • React + Vite SPA
+          Quản lý bán hàng, kho và bếp cho cửa hàng ăn uống
         </div>
       </footer>
     </div>

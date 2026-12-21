@@ -1393,7 +1393,7 @@ export interface paths {
         post?: never;
         /**
          * Xóa món ăn
-         * @description Xóa món ăn khỏi thực đơn quán. Nếu món là Topping đang được gắn trong món chính khác, hệ thống sẽ chặn không cho xóa.
+         * @description Ngừng kinh doanh món ăn và giữ lịch sử. Nếu món là Topping đang được gắn trong món chính khác, hệ thống sẽ chặn không cho xóa.
          */
         delete: operations["Catalog_deleteProduct"];
         options?: never;
@@ -3197,7 +3197,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Owner activity for the authenticated tenant and branch, last 12 months */
         get: operations["Auth_ownerAuthActivity"];
         put?: never;
         post?: never;
@@ -3234,6 +3233,140 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["Order_releaseTable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/staffs/{staffId}/control": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lock, restore or require PIN rotation for a staff account */
+        post: operations["Auth_control"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Branch orders or pending VietQR credits for owner and manager
+         * @description Search by order ID prefix, takeaway number or review reference. First 20 rows plus one lookahead.
+         */
+        get: operations["Order_lookup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ingredients/pos-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** US-29 Active ingredient codes, names and units for recording actual usage */
+        get: operations["usage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/device-switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Auth_approveDeviceSwitch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/device-switch/approvers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Auth_deviceSwitchApprovers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kitchen/kds-screens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Kitchen_listKdsScreens"];
+        put?: never;
+        post: operations["Kitchen_registerKdsScreen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/{id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["supplierPayments"];
+        put?: never;
+        post: operations["settleSupplier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/staffs/branch-names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Auth_branchNames"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4045,6 +4178,11 @@ export interface components {
             /** @description Original cost or reconciled projection; null while pending */
             effectiveCostAtMoment?: number | null;
             valuationAdjustment?: number;
+            /**
+             * Format: uuid
+             * @description Parent document in this branch, when available. Reversal of a receipt links to the original receipt.
+             */
+            sourceDocumentId?: string;
         };
         PageMovement: {
             content?: components["schemas"]["Movement"][];
@@ -4566,6 +4704,7 @@ export interface components {
         Auth_StaffLoginRequest: {
             username: string;
             pin: string;
+            newPin?: string;
         };
         Auth_ApiResponseStaffLoginResponse: {
             success?: boolean;
@@ -8249,7 +8388,7 @@ export interface components {
             /** Format: uuid */
             actorId?: string;
             /** @enum {string} */
-            action?: "STAFF_CREATE" | "STAFF_BRANCH" | "STAFF_UNLOCK" | "ROLE_CHANGE" | "DEVICE_REGISTER" | "DEVICE_BIND" | "DEVICE_REVOKE";
+            action?: "STAFF_CREATE" | "STAFF_BRANCH" | "STAFF_UNLOCK" | "STAFF_LOCK" | "STAFF_RESTORE" | "STAFF_RESET" | "STAFF_PIN" | "ROLE_CHANGE" | "DEVICE_REGISTER" | "DEVICE_BIND" | "DEVICE_REVOKE";
             /** Format: uuid */
             resourceId?: string;
             /** Format: uuid */
@@ -8319,6 +8458,192 @@ export interface components {
             };
             /** Format: date-time */
             timestamp?: string;
+        };
+        Auth_StaffControl: {
+            /** @enum {string} */
+            action: "LOCK" | "RESTORE" | "RESET_PIN";
+            temporaryPin?: string;
+        };
+        Order_OrderLookup: {
+            /** Format: uuid */
+            orderId?: string;
+            status?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            queueNo?: string;
+            reference?: string;
+            reviewStatus?: string;
+            /** Format: int64 */
+            amount?: number;
+        };
+        Order_ApiResponseListOrderLookup: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Order_OrderLookup"][];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        UsageIngredient: {
+            /** Format: uuid */
+            ingredientId?: string;
+            ingredientCode?: string;
+            name?: string;
+            baseUnit?: string;
+        };
+        ApiResponseListUsageIngredient: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["UsageIngredient"][];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Auth_SwitchRequest: {
+            /** Format: uuid */
+            approverId?: string;
+            pin?: string;
+        };
+        Auth_ApiResponseBoolean: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: boolean;
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Auth_ApiResponseListDiscountApprover: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Auth_DiscountApprover"][];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Auth_DiscountApprover: {
+            /** Format: uuid */
+            approverId?: string;
+            displayName?: string;
+        };
+        Kitchen_ApiResponseListKdsScreen: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Kitchen_KdsScreen"][];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Kitchen_KdsScreen: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            tenantId?: string;
+            /** Format: uuid */
+            branchId?: string;
+            displayName?: string;
+        };
+        Kitchen_RegisterScreen: {
+            displayName?: string;
+            /** Format: uuid */
+            branchId?: string;
+        };
+        Kitchen_ApiResponseKdsScreen: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Kitchen_KdsScreen"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        ApiResponseListSupplierPayment: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["SupplierPayment"][];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        SupplierPayment: {
+            /** Format: uuid */
+            paymentId?: string;
+            /** Format: uuid */
+            requestId?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            /** Format: uuid */
+            actorId?: string;
+            amount?: number;
+            fund?: string;
+            /** Format: uuid */
+            shiftId?: string;
+            status?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        Settlement: {
+            /** Format: uuid */
+            requestId?: string;
+            amount?: number;
+            fund?: string;
+            /** Format: uuid */
+            shiftId?: string;
+        };
+        ApiResponseSupplierPayment: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["SupplierPayment"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Auth_ApiResponseListStaffDisplay: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Auth_StaffDisplay"][];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Auth_StaffDisplay: {
+            /** Format: uuid */
+            userId?: string;
+            fullName?: string;
         };
     };
     responses: never;
@@ -17347,7 +17672,7 @@ export interface operations {
         parameters: {
             query?: {
                 actor?: string;
-                action?: "STAFF_CREATE" | "STAFF_BRANCH" | "STAFF_UNLOCK" | "ROLE_CHANGE" | "DEVICE_REGISTER" | "DEVICE_BIND" | "DEVICE_REVOKE";
+                action?: "STAFF_CREATE" | "STAFF_BRANCH" | "STAFF_UNLOCK" | "STAFF_LOCK" | "STAFF_RESTORE" | "STAFF_RESET" | "STAFF_PIN" | "ROLE_CHANGE" | "DEVICE_REGISTER" | "DEVICE_BIND" | "DEVICE_REVOKE";
                 from?: string;
                 to?: string;
                 page?: number;
@@ -17366,15 +17691,8 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Auth_ApiResponseOwnerActivityPage"];
+                    "*/*": components["schemas"]["Auth_ApiResponseOwnerActivityPage"];
                 };
-            };
-            /** @description Invalid activity filter */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Access credential, scope or status rejected */
             401: {
@@ -17473,6 +17791,342 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Order_ApiResponseResult"];
+                };
+            };
+        };
+    };
+    Auth_control: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                staffId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Auth_StaffControl"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponseVoid"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access authority unavailable or admission deadline exceeded */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+        };
+    };
+    Order_lookup: {
+        parameters: {
+            query?: {
+                reviews?: boolean;
+                search?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Order_ApiResponseListOrderLookup"];
+                };
+            };
+        };
+    };
+    usage: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListUsageIngredient"];
+                };
+            };
+        };
+    };
+    Auth_approveDeviceSwitch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Auth_SwitchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponseBoolean"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access authority unavailable or admission deadline exceeded */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+        };
+    };
+    Auth_deviceSwitchApprovers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponseListDiscountApprover"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access authority unavailable or admission deadline exceeded */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+        };
+    };
+    Kitchen_listKdsScreens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Kitchen_ApiResponseListKdsScreen"];
+                };
+            };
+        };
+    };
+    Kitchen_registerKdsScreen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Kitchen_RegisterScreen"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Kitchen_ApiResponseKdsScreen"];
+                };
+            };
+        };
+    };
+    supplierPayments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListSupplierPayment"];
+                };
+            };
+        };
+    };
+    settleSupplier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Settlement"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseSupplierPayment"];
+                };
+            };
+        };
+    };
+    Auth_branchNames: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponseListStaffDisplay"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access credential, scope or status rejected */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+            /** @description Access authority unavailable or admission deadline exceeded */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Auth_ApiResponse"];
                 };
             };
         };

@@ -110,3 +110,24 @@ export async function supplierDebt(id: string, signal: AbortSignal) {
   if (data.supplierId !== id || data.branchId !== who.branchId) throw new ApiError("Công nợ không khớp nhà cung cấp/chi nhánh.", 502);
   return data;
 }
+
+export type PaymentRequest = { requestId: string; amount: number; fund: string; shiftId?: string };
+const payment = z.object({
+  paymentId: uuid, requestId: uuid, supplierId: uuid, actorId: uuid,
+  amount: z.number().int().positive(), fund: z.enum(["BANK", "CASH"]), shiftId: uuid.nullish().transform(value => value ?? undefined),
+  status: z.enum(["PENDING", "DELIVERED", "DEAD"]), createdAt: z.string().datetime({ offset: true }),
+}) satisfies z.ZodType<Schema["SupplierPayment"]>;
+function paymentsPath(id: string) {
+  if (!["OWNER", "STOREKEEPER"].includes(scope().role)) throw new ApiError("Cần quyền thanh toán công nợ.", 403);
+  return `/api/v1/suppliers/${uuid.parse(id)}/payments`;
+}
+export async function supplierPayments(id: string, signal: AbortSignal) {
+  return z.array(payment).refine(rows => rows.every(row => row.supplierId === id))
+    .parse(await apiClient(paymentsPath(id), { signal }));
+}
+export async function paySupplier(id: string, body: PaymentRequest, signal: AbortSignal) {
+  const actor = scope().subject;
+  return payment.refine(row => row.supplierId === id && row.actorId === actor && row.requestId === body.requestId &&
+    row.amount === body.amount && row.fund === body.fund && (row.shiftId ?? undefined) === body.shiftId)
+    .parse(await apiClient(paymentsPath(id), { method: "POST", body, signal }));
+}

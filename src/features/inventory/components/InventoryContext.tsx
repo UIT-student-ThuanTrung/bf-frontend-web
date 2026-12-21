@@ -72,7 +72,7 @@ function BranchHeader({ compact, branchInHeader }: { compact: boolean; branchInH
   const help = <p className="inventory-meta">Danh mục dùng chung toàn gian hàng. Tồn kho, thẻ kho và tồn đầu kỳ thuộc chi nhánh được xác thực ở trên.</p>;
   const branchError = query.error;
   const accessServiceUnavailable = compact && branchError instanceof ApiError
-    && branchError.message === "Access authority unavailable";
+    && branchError.authorityUnavailable;
   return <section className={compact ? "inventory-context inventory-context-compact" : "inventory-context"} aria-label="Phạm vi gian hàng và chi nhánh">
     <div className="inventory-context-bar">
       <div className="inventory-context-info">

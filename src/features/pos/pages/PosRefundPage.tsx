@@ -1,7 +1,8 @@
 import { MessageBox } from "@/shared/ui/MessageBox";
+import { shortCode } from "@/shared/auth/useStaffNames";
+import { OrderList } from "@/features/orders/OrderList";
 import { useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
-import { orderStatusLabels } from "@/features/orders/api/order-api";
 import {
   canRefund, completedPayments, pendingRefunds, refundMethod, refundOrderId, submitRefund,
   useRefundOrder, useRefundPosting, type RefundCommand,
@@ -15,22 +16,27 @@ import { Dialog } from "@/shared/ui/Dialog";
 import { Input } from "@/shared/ui/Input";
 import { ReadError } from "@/shared/ui/ReadFeedback";
 
+const labels = {
+  DRAFT: "Đơn nháp", PENDING: "Đang xử lý", PAID: "Đã thanh toán",
+  PARTIALLY_REFUNDED: "Đã hoàn một phần", REFUNDED: "Đã hoàn tiền", CANCELLED: "Đã hủy",
+};
 const methods: Record<string, string> = { CASH: "Tiền mặt", VIETQR: "VietQR", CARD: "Thẻ", OTHER: "Khác" };
 const date = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short",
 });
 const touch = "min-h-12 text-base";
 
-export function PosRefundPage({ initialOrderId, listPage }: { initialOrderId?: string; listPage?: number } = {}) {
+export function PosRefundPage({ admin = false, initialOrderId }: { admin?: boolean; initialOrderId?: string }) {
   const claims = useSession()?.claims;
   if (claims?.profile !== "tenant" || !claims.branchId || !canRefund(claims.role))
     return <p role="alert" className="p-4">Cần quyền chủ cửa hàng hoặc quản lý tại chi nhánh để hoàn tiền.</p>;
-  return <RefundWorkspace key={`${getSessionEpoch()}:${initialOrderId ?? ""}`}
-    initialOrderId={initialOrderId} listPage={listPage} />;
+  return <RefundWorkspace admin={admin} initialOrderId={initialOrderId} key={getSessionEpoch() + ":" + (initialOrderId ?? "")} />;
 }
 
-function RefundWorkspace({ initialOrderId, listPage }: { initialOrderId?: string; listPage?: number }) {
-  const [code, setCode] = useState("");
+function RefundWorkspace({ admin, initialOrderId }: { admin: boolean; initialOrderId?: string }) {
+  const [prefix, setPrefix] = useState("");
+  const [browse, setBrowse] = useState(admin && !initialOrderId);
+  const [code, setCode] = useState(initialOrderId ? shortCode(initialOrderId) : "");
   const [selected, select] = useState(initialOrderId ?? "");
   const [reason, setReason] = useState("");
   const [reference, setReference] = useState("");
@@ -69,10 +75,20 @@ function RefundWorkspace({ initialOrderId, listPage }: { initialOrderId?: string
     event.preventDefault();
     if (lock.current) return;
     const result = refundOrderId.safeParse(code.trim().toLowerCase());
-    if (!result.success) { warn("Dán mã tra cứu của đơn đã thanh toán."); return; }
+    if (!result.success) {
+      const search = code.trim().replace(/^#/, "");
+      if (!/^[a-zA-Z0-9_-]{1,36}$/.test(search)) { warn("Kiểm tra lại mã đơn hoặc số mang đi."); return; }
+      setPrefix(search); setBrowse(true); select(""); warn(""); return;
+    }
+    openOrder(result.data);
+  }
+
+  function openOrder(id: string) {
+    if (lock.current) return;
+    setBrowse(false); setCode(shortCode(id));
     setPin(""); choose([]); warn(""); setReceipt(""); setReason(""); setReference("");
-    if (selected === result.data) void query.refetch();
-    else select(result.data);
+    if (selected === id) void query.refetch();
+    else select(id);
   }
 
   async function submit(command: RefundCommand) {
@@ -108,22 +124,21 @@ function RefundWorkspace({ initialOrderId, listPage }: { initialOrderId?: string
   }
 
   return <section className="mx-auto h-full max-w-2xl overflow-auto p-4 text-base">
-    <Link to={initialOrderId ? { pathname: "/admin/orders", search: listPage ? "?page=" + listPage : "" } : "/pos/tables"}
-      className="inline-flex min-h-12 items-center underline">
-      {initialOrderId ? "Quay lại danh sách đơn" : "Quay lại sơ đồ bàn"}
-    </Link>
-    <h2 className="mb-4 text-xl font-semibold">{initialOrderId ? "Chi tiết đơn hàng" : "Hoàn tiền POS"}</h2>
-    {!initialOrderId && <form className="grid gap-2" onSubmit={find}>
-      <Input id="pos-refund-order" label="Mã tra cứu đơn" value={code} onChange={e => setCode(e.target.value)} required
-        maxLength={36} spellCheck={false} className={touch} disabled={busy} />
+    {!admin && <Link to="/pos/tables" className="inline-flex min-h-12 items-center underline">Quay lại sơ đồ bàn</Link>}
+    <h2 className="mb-4 text-xl font-semibold">{admin ? "Đơn hàng và hoàn tiền" : "Hoàn tiền POS"}</h2>
+    <Button disabled={busy} variant="secondary" onClick={() => { setPrefix(""); setBrowse(!browse); select(""); warn(""); }}>{browse ? "Ẩn danh sách" : "Tra cứu đơn tại chi nhánh"}</Button>
+    {browse ? <OrderList initialSearch={prefix} action={row => <Button disabled={busy} onClick={() => openOrder(row.orderId)}>Xem đơn</Button>} /> : <>
+    <form className="grid gap-2" onSubmit={find}>
+      <Input id="pos-refund-order" label="Mã đơn" value={code} onChange={e => { setCode(e.target.value); select(""); warn(""); }} required
+        maxLength={37} spellCheck={false} className={touch} disabled={busy} />
       <Button type="submit" className={touch} disabled={busy || query.isFetching}>Tìm đơn</Button>
-    </form>}
+    </form>
     {query.isFetching && <p role="status">Đang tải đơn…</p>}
-    {!selected && <p className="mt-4">Dùng nút Sao chép mã tra cứu trên đơn đã thanh toán rồi dán vào đây.</p>}
+    {!selected && <p className="mt-4">Nhập mã đơn, đầu mã hoặc số mang đi, rồi chọn đúng đơn cần xem.</p>}</>}
     {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
     {order && !query.isError && <section className="mt-4 grid gap-2 rounded-md border p-4">
-      <h3 className="font-semibold">Chi tiết thanh toán</h3>
-      <p>{date.format(new Date(order.createdAt))} · {orderStatusLabels[order.status]}</p>
+      <h3 className="select-text break-all font-semibold">Đơn {shortCode(order.orderId)}</h3>
+      <p>{date.format(new Date(order.createdAt))} · {labels[order.status]}</p>
       <p className="select-text">Đã thu {formatVnd(order.paidTotal)}</p>
       {payments.length > 0 && <ul aria-label="Thanh toán gốc">
         {payments.map((payment, index) => <li key={index}>
@@ -145,7 +160,7 @@ function RefundWorkspace({ initialOrderId, listPage }: { initialOrderId?: string
               <input type="checkbox" checked={chosen.includes(line.orderItemId)} disabled={done}
                 onChange={e => choose(e.target.checked ? [...chosen, line.orderItemId]
                   : chosen.filter(id => id !== line.orderItemId))} />
-              {item.quote.productName || line.orderItemId} {item.quote.variantName} × {item.quantity}
+              {item.quote.productName || "Món chưa rõ tên"} {item.quote.variantName} × {item.quantity}
               {" · "}{formatVnd(line.gross)}{done && " · Đã hoàn"}
             </label>;
           })}
@@ -166,7 +181,7 @@ function RefundWorkspace({ initialOrderId, listPage }: { initialOrderId?: string
     </div>}
     {receipt && <div className="mt-4 grid gap-2">
       <div role="status">
-        <p>Order đã xác nhận hoàn tiền.</p>
+        <p>Đã xác nhận hoàn tiền cho đơn hàng.</p>
         <p className="select-text break-all">Mã thao tác {receipt}</p>
         {posting.data === "ACKNOWLEDGED" && <p>Đã ghi khoản chi vào sổ quỹ.</p>}
         {posting.data === "PENDING" && <p>Đang chờ sổ quỹ ghi nhận khoản chi.</p>}

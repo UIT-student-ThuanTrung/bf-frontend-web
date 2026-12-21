@@ -1,4 +1,6 @@
 import { MessageBox } from "@/shared/ui/MessageBox";
+import { useScreens } from "../components/kds/screen-directory";
+import { shortCode } from "@/shared/auth/useStaffNames";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -45,6 +47,7 @@ export function KitchenStationsPage() {
   });
 
   const stations = prepAreasQuery.data ?? [];
+  const { registered } = useScreens(stations.some(st => st.kdsDeviceId) ? branch?.branchId : undefined);
   const selectedStation = stations.find((s) => s.id === selectedStationId) ?? stations[0] ?? null;
 
   function showNotice(msg: string) {
@@ -100,7 +103,7 @@ export function KitchenStationsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">
-            Trạm chế biến &amp; Định tuyến món
+            Trạm chế biến và phân công món
           </h1>
           <p className="text-sm text-slate-600">
             Chọn trạm để xem món được gán, máy in và trạng thái món.
@@ -112,7 +115,7 @@ export function KitchenStationsPage() {
             to="/kds/kitchen"
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
           >
-            <ExternalLink className="w-3.5 h-3.5" /> Mở màn hình KDS
+            <ExternalLink className="w-3.5 h-3.5" /> Mở màn hình bếp
           </Link>
           <Button
             variant="secondary"
@@ -186,8 +189,12 @@ export function KitchenStationsPage() {
                     </div>
                     {st.kdsDeviceId && (
                       <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 sm:col-span-2">
-                        <dt className="text-xs text-slate-600">Thiết bị KDS</dt>
-                        <dd className="mt-1 text-sm text-slate-800">Đã ghép thiết bị cố định</dd>
+                        <dt className="text-xs text-slate-600">Màn hình bếp</dt>
+                        <dd className="mt-1 text-sm">Đã liên kết · {registered.find(row => row.id === st.kdsDeviceId)?.displayName ?? st.areaName} ({st.areaCode})
+                          <details><summary className="cursor-pointer text-xs">Mã hỗ trợ {shortCode(st.kdsDeviceId)}</summary>
+                            <code className="break-all text-xs">{st.kdsDeviceId}</code>
+                          </details>
+                        </dd>
                       </div>
                     )}
                   </dl>
@@ -239,7 +246,7 @@ export function KitchenStationsPage() {
                           : "text-slate-600 hover:text-slate-900"
                       }`}
                     >
-                      <Layers className="w-3.5 h-3.5" /> Ánh xạ món ({selectedStation.mappingCount ?? 0})
+                      <Layers className="w-3.5 h-3.5" /> Phân món ({selectedStation.mappingCount ?? 0})
                     </button>
                     <button
                       type="button"
@@ -282,6 +289,7 @@ export function KitchenStationsPage() {
 
       {stationModal && (
         <StationFormModal
+          stations={stations}
           mode={stationModal.mode}
           branchId={branch?.branchId}
           initial={stationModal.station}

@@ -41,7 +41,7 @@ export function IngredientForm({ done, initial }: { done: (message: string) => P
     });
   }}>
     {action.message && <MessageBox tone="error">{action.message}</MessageBox>}
-    {initial && !etag && <p className="inventory-warning" role="alert">Thiếu ETag từ máy chủ. Tải lại chi tiết trước khi sửa.</p>}
+    {initial && !etag && <p className="inventory-warning" role="alert">Chưa xác định được phiên bản mới nhất. Tải lại chi tiết trước khi sửa.</p>}
     {stale && etag && <p className="inventory-warning" role="alert">Dữ liệu đã thay đổi. Tải lại phiên bản rồi xem lại thay đổi trước khi lưu; không tự ghi đè.</p>}
     <fieldset disabled={disabled}>
       <div className="inventory-form-grid">
@@ -63,7 +63,7 @@ export function IngredientForm({ done, initial }: { done: (message: string) => P
         </fieldset>
       </>}
       <DuplicateAcknowledgement visible={duplicate} checked={ack} change={setAck} />
-      <button className="primary" disabled={disabled || (!!initial && !etag) || (duplicate && !ack)}>{action.busy ? "Đang lưu…" : item ? "Lưu thay đổi" : "Tạo nguyên liệu RAW"}</button>
+      <button className="primary" disabled={disabled || (!!initial && !etag) || (duplicate && !ack)}>{action.busy ? "Đang lưu…" : item ? "Lưu thay đổi" : "Tạo nguyên liệu thô"}</button>
     </fieldset>
   </form>;
 }

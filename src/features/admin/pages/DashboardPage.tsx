@@ -61,7 +61,7 @@ function Today({ tenant, branch, owner }: { tenant: string; branch: string; owne
     },
   });
   const data = query.data;
-  const config = settings.data;
+  const config = settings.isError ? undefined : settings.data;
   useEffect(() => {
     if (!config?.alerts || !data?.alerts || query.isError || epoch !== getSessionEpoch()) return;
     const key = data.today + data.alerts;
@@ -129,10 +129,13 @@ function Today({ tenant, branch, owner }: { tenant: string; branch: string; owne
         <button>Lưu lịch</button>
       </fieldset>
       <MessageBox>{message}</MessageBox>
-    </form> : settings.isError && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-4 text-sm">
-      <p role="status">Chưa tải được cấu hình báo cáo cuối ngày.</p>
-      <button type="button" className="min-h-11 rounded-lg border border-slate-200 px-3 font-semibold"
-        disabled={settings.isFetching} onClick={() => void settings.refetch()}>Tải lại cấu hình</button>
-    </div>)}
+    </form> : settings.isPaused ?
+      <p role="alert">Đang ngoại tuyến. Lịch gửi báo cáo cuối ngày sẽ tải khi có mạng trở lại.</p> :
+      settings.error instanceof ApiError && settings.error.status === 403 ?
+        <p role="status">Tài khoản này chưa được phép cài đặt lịch gửi báo cáo cuối ngày tại chi nhánh này.</p> :
+        settings.isError ? <div role="alert" className="cp4-error">
+          Không tải được lịch gửi báo cáo cuối ngày. Kiểm tra kết nối và thử lại.{" "}
+          <button type="button" disabled={settings.isFetching} onClick={() => void settings.refetch()}>Thử lại tải lịch</button>
+        </div> : <p role="status">Đang tải lịch gửi báo cáo cuối ngày…</p>)}
   </section>;
 }

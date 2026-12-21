@@ -1,4 +1,5 @@
 import { MessageBox } from "@/shared/ui/MessageBox";
+import { roleName } from "@/shared/auth/useStaffNames";
 import { RoleMatrix } from "./RoleMatrix";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { StaffSessionSettings } from "@/features/auth/StaffSessionSettings";
@@ -14,7 +15,7 @@ import {
   type StaffRole,
   type VietQrVerificationResponse,
 } from "@/features/auth/api/auth-api";
-import { ApiError } from "@/shared/api/client";
+import { ApiError, apiClient, errorMessage } from "@/shared/api/client";
 import { useActiveBranch } from "@/shared/auth/branch-context";
 import { useSession } from "@/shared/auth/useSession";
 import { formatVnd } from "@/shared/lib/format";
@@ -40,11 +41,11 @@ const BANKS = [
 ];
 
 const STAFF_ROLES: { value: StaffRole; label: string }[] = [
-  { value: "MANAGER", label: "Quản lý (MANAGER)" },
-  { value: "CASHIER", label: "Thu ngân (CASHIER)" },
-  { value: "WAITER", label: "Phục vụ (WAITER)" },
-  { value: "KITCHEN", label: "Bếp / Bar (KITCHEN)" },
-  { value: "STOREKEEPER", label: "Thủ kho (STOREKEEPER)" },
+  { value: "MANAGER", label: "Quản lý" },
+  { value: "CASHIER", label: "Thu ngân" },
+  { value: "WAITER", label: "Phục vụ" },
+  { value: "KITCHEN", label: "Bếp / Bar" },
+  { value: "STOREKEEPER", label: "Thủ kho" },
 ];
 
 /**
@@ -177,7 +178,7 @@ export function PaymentAndStaffPage() {
       if (err instanceof ApiError && err.status === 401) {
         setConfigNotice({
           type: "err",
-          text: "Máy chủ từ chối tạo phiên xác minh. Quản trị viên cần kiểm tra kết nối callback VietQR của chi nhánh.",
+          text: "Máy chủ từ chối tạo phiên xác minh. Quản trị viên cần kiểm tra kết nối nhận thông báo thanh toán VietQR của chi nhánh.",
         });
         return;
       }
@@ -371,7 +372,7 @@ export function PaymentAndStaffPage() {
                         {s.fullName} <span className="font-normal text-slate-500">({s.username})</span>
                       </td>
                       <td className="py-3 px-3">
-                        <Badge status="info">{s.roleCode}</Badge>
+                        <Badge status="info">{roleName(s.roleCode)}</Badge>
                       </td>
                       <td className="py-3 px-3">
                         {branchOptions.length > 0 ? (
@@ -393,7 +394,7 @@ export function PaymentAndStaffPage() {
                       </td>
                       <td className="py-3 px-3">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <Badge status={s.status === "ACTIVE" ? "success" : "neutral"}>{s.status}</Badge>
+                          <Badge status={s.status === "ACTIVE" ? "success" : "neutral"}>{s.status === "ACTIVE" ? "Đang hoạt động" : s.status === "LOCKED" ? "Đã khóa" : "Ngừng hoạt động"}</Badge>
                           {s.pinLocked ? (
                             <Badge status="warning">
                               Đang khóa PIN{s.pinLockedUntil ? ` (đến ${formatLockUntil(s.pinLockedUntil)})` : ""}
@@ -417,6 +418,10 @@ export function PaymentAndStaffPage() {
                               ? "Mở khóa PIN"
                               : "PIN không bị khóa"}
                         </Button>
+                        {session?.claims.role === "OWNER" && (s.status === "ACTIVE" || s.status === "LOCKED") &&
+                          <StaffControl key={s.userId + s.status} id={s.userId} name={s.fullName}
+                            locked={s.status === "LOCKED"} manager={s.roleCode === "MANAGER"}
+                            reload={() => void staffsQuery.refetch()} />}
                       </td>
                     </tr>
                   ))}
@@ -678,4 +683,42 @@ export function PaymentAndStaffPage() {
       )}
     </div>
   );
+}
+
+function StaffControl({ id, name, locked, manager, reload }: {
+  id: string; name: string; locked: boolean; manager: boolean; reload: () => void;
+}) {
+  const [action, setAction] = useState<"LOCK" | "RESTORE" | "RESET_PIN" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const reset = action === "RESET_PIN";
+  return <div className="mt-2 flex flex-wrap justify-end gap-2">
+    {!action ? <>
+      <Button size="sm" variant="secondary" onClick={() => { setMessage(""); setAction(locked ? "RESTORE" : "LOCK"); }}>
+        {locked ? "Mở lại tài khoản" : "Khóa tài khoản"}
+      </Button>
+      {!locked && <Button size="sm" variant="secondary" onClick={() => { setMessage(""); setAction("RESET_PIN"); }}>Cấp PIN tạm</Button>}
+    </> : <form className="grid max-w-xs gap-2 rounded-lg border p-3 text-left" onSubmit={async event => {
+      event.preventDefault();
+      if (busy) return;
+      setBusy(true); setMessage("");
+      const temporaryPin = reset ? String(new FormData(event.currentTarget).get("temporaryPin")) : undefined;
+      try {
+        await apiClient("/api/v1/auth/staffs/" + id + "/control", { method: "POST", body: { action, temporaryPin } });
+        setMessage(reset ? "Đã cấp PIN tạm. Nhân viên phải đổi PIN khi đăng nhập." : "Đã cập nhật tài khoản.");
+        setAction(null); reload();
+      } catch (err) { setMessage(errorMessage(err)); }
+      finally { setBusy(false); }
+    }}>
+      <strong>{name}</strong>
+      {reset ? <label>PIN tạm ({manager ? 6 : 4} chữ số)
+        <input type="password" autoComplete="new-password" required inputMode="numeric" name="temporaryPin"
+          pattern={manager ? "[0-9]{6}" : "[0-9]{4}"} maxLength={manager ? 6 : 4} className="block rounded border p-2"/>
+      </label> : <span>{locked ? "Cho phép nhân viên đăng nhập lại?" : "Khóa tài khoản này?"}</span>}
+      {!locked && <p>Các phiên đang hoạt động sẽ kết thúc.</p>}
+      <Button size="sm" type="submit" disabled={busy}>Xác nhận</Button>
+      <Button size="sm" type="button" variant="secondary" disabled={busy} onClick={() => { setAction(null); setMessage(""); }}>Hủy</Button>
+    </form>}
+    {message && <p role="status">{message}</p>}
+  </div>;
 }
