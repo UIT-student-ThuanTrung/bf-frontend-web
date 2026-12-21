@@ -108,6 +108,7 @@ export function PhotoPicker({ value, original, change }: {
       <select className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-3"
         value={value} onChange={event => change(event.target.value)}>
         <option value="">Không dùng ảnh</option>
+        {privatePath.test(value) && value !== original && <option value={value}>Ảnh vừa tải lên</option>}
         {original && !pictures.some(p => p.url === original) && <option value={original}>Ảnh hiện có</option>}
         {pictures.map(p => <option key={p.url} value={p.url}>{p.label} · minh họa</option>)}
       </select>
