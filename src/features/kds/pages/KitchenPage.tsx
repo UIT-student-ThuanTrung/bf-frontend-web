@@ -195,7 +195,8 @@ export function KitchenPage() {
     return () => window.clearInterval(interval);
   }, [activeStation?.id]);
 
-  const tickets = useMemo(() => ticketsQuery.data ?? [], [ticketsQuery.data]);
+  const tickets = useMemo(() => (ticketsQuery.data ?? []).filter(ticket =>
+    !ticket.items.some(item => item.serviceMode === "MANUAL" || item.serviceMode === "PRINTER")), [ticketsQuery.data]);
   const dishes = useMemo(() => dishesStatusQuery.data ?? [], [dishesStatusQuery.data]);
   const outOfStockCount = useMemo(() => dishes.filter((d) => !isDishAvailable(d)).length, [dishes]);
 
@@ -590,7 +591,7 @@ export function KitchenPage() {
                 <div className="h-full flex flex-col items-center justify-center p-10 text-center text-slate-400 space-y-2">
                   <UtensilsCrossed className="w-10 h-10 opacity-30" />
                   <p className="text-sm font-semibold text-slate-600">Không còn món nào chờ chế biến</p>
-                  <p className="text-xs">Đơn mới từ POS sẽ tự động hiện ngay tại đây.</p>
+                  <p className="text-xs">Chỉ món đã nhấn Gửi bếp trên POS và chuyển đến trạm này mới hiện ở đây.</p>
                 </div>
               ) : pendingTab === "priority" ? (
                 pendingItems.map(({ ticket, item, location, waitMinutes }) => {

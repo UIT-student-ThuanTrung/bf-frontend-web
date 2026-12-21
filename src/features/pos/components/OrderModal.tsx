@@ -1,10 +1,10 @@
 import { MessageBox } from "@/shared/ui/MessageBox";
-import { shortCode } from "@/shared/auth/useStaffNames";
+import { ServiceProgress } from "./ServiceProgress";
 import { OrderMenu } from "./OrderMenu";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
-import { lineProgress } from "../api/ready";
+import { lineDetails } from "../api/ready";
 import { ApiError, apiClient, errorMessage } from "@/shared/api/client";
 import { getSessionEpoch, getSessionSignal, getSessionSnapshot } from "@/shared/auth/session";
 import { Dialog } from "@/shared/ui/Dialog";
@@ -247,38 +247,28 @@ function ReleaseTable({ order, disabled, submit }: TicketProps) {
 function Lines({ order, disabled, submit, waiter }: TicketProps & { waiter: boolean }) {
   const [discardVersion, confirmDiscard] = useState<number>();
   const discard = discardVersion === order.version;
-  const track = !!order.tableId && !!order.batches?.length;
+  const track = !!order.batches?.length;
   const kitchen = useQuery({
     queryKey: ["pos-line-progress", getSessionEpoch(), order.orderId, order.version],
     enabled: track, retry: false, gcTime: 0, refetchInterval: 8000,
-    queryFn: async ({ signal }) => lineProgress(order, await apiClient(
+    queryFn: async ({ signal }) => lineDetails(order, await apiClient(
       "/api/v1/kitchen/orders/" + order.orderId + "/tickets", { signal, cache: "no-store" })),
   });
   const draft = order.items.filter(item => item.status === "DRAFT");
   const editable = ["DRAFT","PENDING"].includes(order.status) && !order.payments.some(p => p.status === "COMPLETED") && !activeQr(order.orderId);
-  const progress = { DRAFT: "Nháp", QUEUED: "Đã gửi", IN_PROGRESS: "Đang làm", DONE: "Đã xong", SERVED: "Đã phục vụ", CANCELLED: "Đã hủy" };
-  function status(item: Ticket["items"][number]) {
-    if (!track || item.status === "DRAFT" || item.status === "CANCELLED") return progress[item.status];
-    const current = kitchen.data?.get(item.orderItemId);
-    if (kitchen.isPaused || kitchen.isError || !current) return progress[item.status] + " · Chưa xác minh bếp";
-    return current === "QUEUED" ? "Bếp đã nhận" : progress[current];
-  }
   return <>
-    {!order.items.length && <p>Đơn chưa có món.</p>}
-    {order.items.map(item => <article key={item.orderItemId}>
-      <strong>{item.quantity} × {item.quote.productName ?? item.quote.variantName ?? "Món chưa có tên"} {item.quote.productName && item.quote.variantName}</strong>
-      <p>{formatVnd(item.quote.unitPriceSnapshot)} · {status(item)}</p>
-      {item.quote.options.map(o => <p key={o.optionItemId}>{o.optionName ?? shortCode(o.optionItemId)} · {formatVnd(o.priceDeltaSnapshot)}</p>)}
-      {item.note && <p>{item.note}</p>}
-    </article>)}
+    <ServiceProgress order={order} disabled={disabled} lines={kitchen.data}
+      unavailable={kitchen.isPaused || kitchen.isError} refresh={async () => { await kitchen.refetch(); }} />
     {!waiter && editable && order.status === "DRAFT" && !order.items.length && <button disabled={disabled} onClick={() => {
       if (!discard) return confirmDiscard(order.version);
       submit({ kind: "discard", tableId: order.tableId, orderId: order.orderId, shiftId: order.shiftId, version: order.version, key: crypto.randomUUID() });
     }}>{discard ? (order.tableId === null ? "Xác nhận bỏ đơn mang đi" : "Xác nhận bỏ nháp và nhả bàn") : "Bỏ đơn nháp trống"}</button>}
-    {editable && <OrderMenu order={order} disabled={disabled} submit={submit} />}
-    {!!draft.length && !activeQr(order.orderId) && <button disabled={disabled} onClick={() => submit({
+    {!!draft.length && !activeQr(order.orderId) && <div className="grid gap-2 rounded-xl bg-blue-50 p-3">
+      <p className="text-sm text-slate-700">Ở trạm không dùng màn hình bếp, gửi món sẽ ghi nhận tiêu hao kho và khóa hủy món.</p>
+      <button className="bg-blue-700 text-white" disabled={disabled} onClick={() => submit({
       kind: "send-to-kitchen", tableId: order.tableId, orderId: order.orderId, version: order.version, shiftId: order.shiftId,
       key: crypto.randomUUID(), body: { orderItemIds: draft.slice(0,100).map(item => item.orderItemId) },
-    })}>Gửi bếp · {Math.min(draft.length, 100)} dòng nháp</button>}
+    })}>Gửi bếp · {Math.min(draft.length, 100)} dòng nháp</button></div>}
+    {editable && <OrderMenu order={order} disabled={disabled} submit={submit} />}
   </>;
 }
