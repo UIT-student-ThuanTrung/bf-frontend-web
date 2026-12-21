@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { endSession, startSession } from "@/shared/auth/session";
-import { bodyOf, branchA, inventoryView, json, mockInventory, otherId, receiptId, tenantId, token } from "@/test/inventory-fixtures";
+import { failure, bodyOf, branchA, inventoryView, json, mockInventory, otherId, receiptId, tenantId, token } from "@/test/inventory-fixtures";
 import { MenuCatalogPage } from "./MenuCatalogPage";
 
 afterEach(() => { cleanup(); endSession(); vi.unstubAllGlobals(); });
@@ -32,7 +32,7 @@ it.each([null, "/menu-cafe.jpg#flan", ""])("preserves, replaces or removes a pho
 it("previews locally and persists the returned photo reference only on save", async () => {
   startSession(token({ role: "OWNER", branch_id: branchA, sub: otherId }));
   const imageUrl = "/api/v1/products/photos/" + receiptId;
-  const product = { id: otherId, tenantId, categoryId: otherId, categoryName: "Bánh", productCode: "BA",
+  const product = { id: otherId, tenantId, imageUrl: "/menu-cafe.jpg#flan", categoryId: otherId, categoryName: "Bánh", productCode: "BA",
     productName: "Bánh A", price: 32000, unit: "Phần", variants: [], status: "ACTIVE", isTopping: false };
   const writes: unknown[] = [];
   vi.stubGlobal("URL", class extends URL {
@@ -45,7 +45,10 @@ it("previews locally and persists the returned photo reference only on save", as
       return json({ imageUrl });
     }
     if (new URL(url).pathname.endsWith("/categories")) return json([{ id: otherId, categoryName: "Bánh", status: "ACTIVE" }]);
-    if (opts?.method === "PUT") { writes.push(bodyOf(opts).imageUrl); return json(product); }
+    if (opts?.method === "PUT") {
+      writes.push(bodyOf(opts).imageUrl);
+      return writes.length === 2 ? failure("Conflict", 409) : json(product);
+    }
     return json([product]);
   });
   inventoryView(<MenuCatalogPage />);
@@ -59,4 +62,8 @@ it("previews locally and persists the returned photo reference only on save", as
   expect(writes).toHaveLength(0);
   fireEvent.click(screen.getByText("Lưu thay đổi"));
   await waitFor(() => expect(writes).toEqual([file, imageUrl]));
+  expect(await screen.findByRole("combobox", { name: /Ảnh món/ })).toHaveValue(imageUrl);
+  await waitFor(() => expect(screen.getByText("Lưu thay đổi")).toBeEnabled());
+  fireEvent.click(screen.getByText("Lưu thay đổi"));
+  await waitFor(() => expect(writes).toEqual([file, imageUrl, imageUrl]));
 });

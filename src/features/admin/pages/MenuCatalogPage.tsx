@@ -510,7 +510,7 @@ export function MenuCatalogPage() {
             </div>
 
             {owner && <PhotoUpload file={file} change={setFile} />}
-            {!file && <PhotoPicker value={photo} original={editingProduct?.imageUrl || photo} change={setPhoto} />}
+            {!file && <PhotoPicker value={photo} original={editingProduct?.imageUrl} change={setPhoto} />}
             {pageError && <MessageBox tone="error">{pageError}</MessageBox>}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="space-y-1.5">
