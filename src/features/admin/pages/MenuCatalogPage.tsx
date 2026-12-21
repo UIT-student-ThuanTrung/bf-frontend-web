@@ -1,4 +1,5 @@
-import { PhotoPicker, ProductPhoto } from "@/features/catalog/ProductPhoto";
+import { useSession } from "@/shared/auth/useSession";
+import { PhotoPicker, ProductPhoto, PhotoUpload, uploadPhoto } from "@/features/catalog/ProductPhoto";
 import { MessageBox } from "@/shared/ui/MessageBox";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -64,6 +65,8 @@ export function MenuCatalogPage() {
   const [editingProduct, setEditingProduct] = useState<ProductResponse | null>(null);
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
   const [formCode, setFormCode] = useState("");
+  const owner = useSession()?.claims.role === "OWNER";
+  const [file, setFile] = useState<File>();
   const [photo, setPhoto] = useState("");
   const [formName, setFormName] = useState("");
   const [formCatId, setFormCatId] = useState("");
@@ -120,6 +123,13 @@ export function MenuCatalogPage() {
       const variants = formVariants.map((variant) => variant.sizeCode.toUpperCase() === "DEFAULT"
         ? { ...variant, basePrice: price }
         : variant);
+      let imageUrl = photo || undefined;
+      if (owner && file) {
+        setPageError(null);
+        imageUrl = await uploadPhoto(file);
+        setPhoto(imageUrl);
+        setFile(undefined);
+      }
       if (editingProduct) {
         return updateProduct(editingProduct.id, {
           categoryId: formCatId,
@@ -129,12 +139,12 @@ export function MenuCatalogPage() {
           unit: formUnit.trim() || "Phần",
           variants: variants.length > 0 ? variants : undefined,
           isTopping: formIsTopping,
-          imageUrl: photo || undefined,
+          imageUrl,
           status: editingProduct.status,
         });
       }
       return createProduct({
-        imageUrl: photo || undefined,
+        imageUrl,
         categoryId: formCatId,
         productCode: formCode.trim() || undefined,
         productName: formName.trim(),
@@ -147,6 +157,7 @@ export function MenuCatalogPage() {
     },
     onSuccess: () => {
       setIsProductModalOpen(false);
+      setFile(undefined);
       setPageError(null);
       void queryClient.invalidateQueries({ queryKey: ["catalog", "products"] });
     },
@@ -188,6 +199,7 @@ export function MenuCatalogPage() {
     setPageError(null);
     setEditingProduct(null);
     setFormCode("");
+    setFile(undefined);
     setPhoto("");
     setFormName("");
     setFormCatId(selectedCat !== "ALL" ? selectedCat : categories[0].id);
@@ -202,6 +214,7 @@ export function MenuCatalogPage() {
     setPageError(null);
     setEditingProduct(p);
     setFormCode(p.productCode);
+    setFile(undefined);
     setPhoto(p.imageUrl ?? "");
     setFormName(p.productName);
     setFormCatId(p.categoryId);
@@ -251,6 +264,7 @@ export function MenuCatalogPage() {
 
   function handleSaveProduct(e: FormEvent) {
     e.preventDefault();
+    if (saveProductMut.isPending) return;
     const errors: { name?: string; categoryId?: string; price?: string; unit?: string } = {};
     if (!formName.trim()) {
       errors.name = "Vui lòng nhập tên món ăn.";
@@ -275,7 +289,7 @@ export function MenuCatalogPage() {
 
   return (
     <div className="space-y-6">
-      {pageError && <MessageBox tone="error">{pageError}</MessageBox>}
+      {!isProductModalOpen && pageError && <MessageBox tone="error">{pageError}</MessageBox>}
 
       {/* Category Management Strip */}
       <div className="bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-5 space-y-3">
@@ -463,8 +477,9 @@ export function MenuCatalogPage() {
           <form
             onSubmit={handleSaveProduct}
             noValidate
-            className="w-full max-w-2xl bg-white rounded-[var(--radius-xl,16px)] p-6 space-y-4 shadow-2xl"
+            className="my-auto max-h-[92dvh] overflow-y-auto w-full max-w-2xl bg-white rounded-[var(--radius-xl,16px)] p-6 space-y-4 shadow-2xl"
           >
+            <fieldset disabled={saveProductMut.isPending} className="min-w-0 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-semibold text-slate-900">
                 {editingProduct ? `Chỉnh sửa Món ăn (${editingProduct.productCode})` : "Thêm Món ăn mới"}
@@ -494,7 +509,9 @@ export function MenuCatalogPage() {
               />
             </div>
 
-            <PhotoPicker value={photo} original={editingProduct?.imageUrl} change={setPhoto} />
+            {owner && <PhotoUpload file={file} change={setFile} />}
+            {!file && <PhotoPicker value={photo} original={editingProduct?.imageUrl || photo} change={setPhoto} />}
+            {pageError && <MessageBox tone="error">{pageError}</MessageBox>}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="space-y-1.5">
                 <label htmlFor="prod-cat" className="block text-sm font-medium text-slate-900">
@@ -670,6 +687,7 @@ export function MenuCatalogPage() {
                 {saveProductMut.isPending ? "Đang lưu..." : "Lưu thay đổi"}
               </Button>
             </div>
+            </fieldset>
           </form>
         </div>
       )}
