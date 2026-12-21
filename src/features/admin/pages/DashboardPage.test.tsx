@@ -80,3 +80,50 @@ it("distinguishes denied schedule access from an unavailable mailbox", async () 
   expect(await screen.findByText(/chưa được phép cài đặt lịch/)).toBeInTheDocument();
   expect(screen.queryByText("Thử lại tải lịch")).not.toBeInTheDocument();
 });
+
+it("keeps the history separate from current sales, with no claim on sparse data", async () => {
+  const requests = renderDashboard([]);
+  fireEvent.click(await screen.findByRole("button", { name: "Kiểm tra bất thường" }));
+  await screen.findByText("Lượt hủy gửi bếp trên 100 món đã bán");
+  expect(screen.getAllByText("Hôm qua chưa có dữ liệu phù hợp.")).toHaveLength(2);
+  const dates = requests.mock.calls.filter(([url]) => url.includes("sales-report"))
+    .map(([url]) => new URL(url).searchParams.get("from"));
+  expect(new Set(dates).size).toBe(10);
+});
+
+it("automatically flags excessive cancellations for opted-in owners", async () => {
+  startSession(token({ branch_id: branchA }));
+  let day = 0;
+  mockInventory(async url => {
+    const path = new URL(url).pathname;
+    if (path.endsWith("/owner-digest")) return json({ daily: false, alerts: true, time: "21:00" });
+    if (path.endsWith("/tables/overview")) return json({ tenantId, branchId: branchA, occupiedCount: 0, billingCount: 0 });
+    if (path.endsWith("/sales-report")) {
+      const units = [1, 20, 1, 2, 3, 4, 5, 6, 7, 8][day++];
+      const item = { label: "Món", detail: "", units: 100, amount: 100, dimension: "ITEM" };
+      return json({ tenantId, branchId: branchA, rows: [item, { ...item, dimension: "CANCEL", units }] });
+    }
+    return json([]);
+  });
+  inventoryView(<DashboardPage />);
+  expect(await screen.findByText(/Cao bất thường/)).toHaveTextContent("Xem lại lý do hủy");
+  expect(screen.getByText(/Trung vị 4,5/)).toHaveTextContent("Ngưỡng 10,5");
+});
+
+it("rejects foreign history without hiding today's dashboard or the cash result", async () => {
+  startSession(token({ branch_id: branchA }));
+  let reports = 0;
+  mockInventory(async url => {
+    const path = new URL(url).pathname;
+    if (path.endsWith("/owner-digest")) return json(null, 403);
+    if (path.endsWith("/tables/overview")) return json({ tenantId, branchId: branchA, occupiedCount: 0, billingCount: 0 });
+    if (path.endsWith("/sales-report")) return json({ tenantId, branchId: reports++ ? tenantId : branchA, rows: [] });
+    return json([]);
+  });
+  inventoryView(<DashboardPage />);
+  fireEvent.click(await screen.findByRole("button", { name: "Kiểm tra bất thường" }));
+  expect(await screen.findByRole("button", { name: "Thử lại hủy món" })).toBeInTheDocument();
+  expect(screen.getByText("Hôm qua chưa có dữ liệu phù hợp.")).toBeInTheDocument();
+  expect(screen.getByText("Chưa có khoản thanh toán nào hôm nay.")).toBeInTheDocument();
+  expect(reports).toBe(2);
+});
