@@ -19,7 +19,7 @@ export function useStaffNames() {
   const session = useSession();
   const claims = session?.claims;
   const limited = !!claims?.branchId && ["CASHIER", "WAITER", "STOREKEEPER"].includes(claims.role);
-  const { data } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ["staff-names", getSessionEpoch(), claims?.tenantId, claims?.branchId],
     enabled: limited || claims?.role === "OWNER" || claims?.role === "MANAGER",
     retry: false, gcTime: 0, staleTime: 60000,
@@ -36,5 +36,5 @@ export function useStaffNames() {
   const names = new Map((data ?? []).map(row => [row.userId, row.fullName]));
   if (claims && session?.profile?.fullName) names.set(claims.subject, session.profile.fullName);
   const person = (id?: string | null) => id ? names.get(id) ?? "Nhân viên " + shortCode(id) : "Chưa rõ người thực hiện";
-  return { names, person };
+  return { names, person, loading: isLoading };
 }

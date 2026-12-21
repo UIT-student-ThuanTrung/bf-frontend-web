@@ -5,7 +5,7 @@ import type { components } from "@/shared/api/generated/schema";
 
 export const names = {
   DAY: "Ngày", SHIFT: "Ca", STAFF: "Người thu", METHOD: "Phương thức", TYPE: "Loại đơn",
-  HOUR: "Giờ tất toán", ITEM: "Món", CATEGORY: "Nhóm món", CANCEL: "Hủy món",
+  HOUR: "Giờ thanh toán", ITEM: "Món", CATEGORY: "Nhóm món", CANCEL: "Hủy món",
   DISCOUNT: "Giảm giá", REFUND: "Hoàn theo ca bán", FEE: "Phí dịch vụ",
 };
 const row = z.object({
@@ -44,7 +44,7 @@ const labels = new Map([
 ]);
 export function caption(r: Row) {
   if (r.dimension === "HOUR") return r.label + " giờ";
-  if (r.dimension === "ITEM" && r.detail) return r.detail + " · " + r.label;
+  if (r.dimension === "ITEM" && r.detail) return r.detail;
   return [labels.get(r.label) ?? r.label, labels.get(r.detail) ?? r.detail].filter(Boolean).join(" · ");
 }
 
