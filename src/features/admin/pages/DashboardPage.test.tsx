@@ -1,8 +1,10 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { StatisticalAlerts } from "./StatisticalAlerts";
+import type { BranchShift } from "@/features/pos/api/shift";
 import { DashboardPage } from "@/features/admin/pages/DashboardPage";
 import type { Row } from "@/features/admin/pages/sales";
-import { endSession, startSession } from "@/shared/auth/session";
+import { getSessionEpoch, endSession, startSession } from "@/shared/auth/session";
 import { branchA, inventoryView, json, mockInventory, tenantId, token } from "@/test/inventory-fixtures";
 
 function renderDashboard(rows: Row[], counts = { availableCount: 0, occupiedCount: 0, billingCount: 0, reservedCount: 0 }, digest = () => json(null, 503)) {
@@ -84,7 +86,7 @@ it("distinguishes denied schedule access from an unavailable mailbox", async () 
 it("keeps the history separate from current sales, with no claim on sparse data", async () => {
   const requests = renderDashboard([]);
   fireEvent.click(await screen.findByRole("button", { name: "Kiểm tra bất thường" }));
-  await screen.findByText("Lượt hủy gửi bếp trên 100 món đã bán");
+  await screen.findByText("Hủy món đã gửi bếp");
   expect(screen.getAllByText("Hôm qua chưa có dữ liệu phù hợp.")).toHaveLength(2);
   const dates = requests.mock.calls.filter(([url]) => url.includes("sales-report"))
     .map(([url]) => new URL(url).searchParams.get("from"));
@@ -106,7 +108,9 @@ it("automatically flags excessive cancellations for opted-in owners", async () =
     return json([]);
   });
   inventoryView(<DashboardPage />);
-  expect(await screen.findByText(/Cao bất thường/)).toHaveTextContent("Xem lại lý do hủy");
+  expect((await screen.findByText(/Cao bất thường/)).closest("[role=alert]")).toHaveTextContent("Xem lại lý do hủy");
+  expect(screen.getByText("20 lượt hủy · 100 món đã bán")).toBeInTheDocument();
+  expect(screen.getByText("4,4 lần")).toBeInTheDocument();
   expect(screen.getByText(/Trung vị 4,5/)).toHaveTextContent("Ngưỡng 10,5");
 });
 
@@ -127,3 +131,21 @@ it("rejects foreign history without hiding today's dashboard or the cash result"
   expect(screen.getByText("Chưa có khoản thanh toán nào hôm nay.")).toBeInTheDocument();
   expect(reports).toBe(2);
 });
+
+it.each([["-35000", "Thiếu 35.000 đ"], ["35000", "Thừa 35.000 đ"], ["0", "Két khớp sổ"]])(
+  "keeps the direction of the counted shift variance %s", async (variance, text) => {
+    startSession(token({ branch_id: branchA }));
+    const shift = { status: "CLOSED", statement: { countedAt: "2026-12-20T10:00:00Z",
+      openedAt: "2026-12-20T05:00:00Z", label: "Quầy 02", expected: "500000",
+      counted: String(500000 + Number(variance)), variance } } as BranchShift;
+    mockInventory(async () => json({ tenantId, branchId: branchA, rows: [] }));
+    inventoryView(<StatisticalAlerts today="2026-12-21" shifts={[shift]} enabled={false}
+      epoch={getSessionEpoch()} branch={branchA} tenant={tenantId} />);
+    fireEvent.click(screen.getByText("Kiểm tra bất thường"));
+    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.getByText(/Quầy 02/)).toHaveTextContent("17:00");
+    fireEvent.click(screen.getByText("Xem chi tiết ca"));
+    expect(screen.getByText(/Theo sổ/)).toBeVisible();
+    expect(screen.queryByText(/lần$/)).not.toBeInTheDocument();
+  },
+);
