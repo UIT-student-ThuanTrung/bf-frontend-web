@@ -1,3 +1,4 @@
+import { MenuOptions } from "@/features/catalog/MenuOptions";
 import { useSession } from "@/shared/auth/useSession";
 import { PhotoPicker, ProductPhoto, PhotoUpload, uploadPhoto } from "@/features/catalog/ProductPhoto";
 import { MessageBox } from "@/shared/ui/MessageBox";
@@ -65,7 +66,10 @@ export function MenuCatalogPage() {
   const [editingProduct, setEditingProduct] = useState<ProductResponse | null>(null);
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
   const [formCode, setFormCode] = useState("");
-  const owner = useSession()?.claims.role === "OWNER";
+  const role = useSession()?.claims.role;
+  const owner = role === "OWNER";
+  const manageOptions = owner || role === "MANAGER";
+  const [options, setOptions] = useState<{product?: ProductResponse}>();
   const [file, setFile] = useState<File>();
   const [photo, setPhoto] = useState("");
   const [formName, setFormName] = useState("");
@@ -369,6 +373,8 @@ export function MenuCatalogPage() {
       <div className="bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-slate-900">Danh sách Thực đơn &amp; Biến thể</h2>
+          {manageOptions && <Button variant="secondary" onClick={() => setOptions({})}>Nhóm tùy chọn</Button>}
+          {options && <MenuOptions product={options.product} close={() => setOptions(undefined)} />}
           <Button onClick={openCreateProduct}>+ Thêm món mới</Button>
         </div>
 
@@ -456,6 +462,7 @@ export function MenuCatalogPage() {
                       </button>
                     </td>
                     <td className="py-3 px-3 text-right space-x-2">
+                      {manageOptions && <Button size="sm" variant="secondary" onClick={() => setOptions({product:p})}>Tùy chọn</Button>}
                       <Button size="sm" variant="secondary" onClick={() => openEditProduct(p)}>
                         Sửa
                       </Button>
