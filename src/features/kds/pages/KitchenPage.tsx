@@ -1,3 +1,4 @@
+import { KitchenAccount } from "../KitchenAccount";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { MessageBox } from "@/shared/ui/MessageBox";
 import { Link, useOutletContext } from "react-router";
@@ -10,7 +11,6 @@ import {
   ChevronsRight,
   Clock,
   History,
-  LogOut,
   Printer,
   RefreshCw,
   RotateCcw,
@@ -402,7 +402,7 @@ export function KitchenPage() {
 
   return (
     <div className="h-full flex flex-col bg-[#eef2f6]">
-      <header className="grid shrink-0 grid-cols-1 items-center gap-2 border-b border-slate-700 bg-slate-950 px-3 py-2 text-white sm:px-5 lg:grid-cols-[minmax(0,1fr)_auto]">
+      <header className="grid shrink-0 grid-cols-1 items-center gap-2 border-b border-slate-700 bg-slate-950 px-3 py-2 text-white sm:px-5 xl:grid-cols-[minmax(0,1fr)_auto]">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-400 text-slate-950">
             <UtensilsCrossed aria-hidden="true" className="h-5 w-5" />
@@ -420,7 +420,7 @@ export function KitchenPage() {
           </div>
 
           {!stationsQuery.isError && stations.length > 0 && (
-            <div role="group" aria-label="Trạm chế biến" className="flex w-full min-w-0 items-center gap-1 overflow-x-auto rounded-lg bg-slate-800 p-1 lg:w-auto lg:flex-1">
+            <div role="group" aria-label="Trạm chế biến" className="flex w-full min-w-0 items-center gap-1 overflow-x-auto rounded-lg bg-slate-800 p-1 sm:w-auto sm:flex-1">
               {stations.map((st) => (
                 <button
                   key={st.id}
@@ -452,7 +452,7 @@ export function KitchenPage() {
             title="Bật / Tắt chuông khi có món mới"
           >
             {soundEnabled ? <Bell className="w-3.5 h-3.5 text-amber-300" /> : <BellOff className="w-3.5 h-3.5" />}
-            <span className="hidden md:inline">{soundEnabled ? "Chuông: Bật" : "Chuông: Tắt"}</span>
+            <span className="hidden lg:inline">{soundEnabled ? "Chuông: Bật" : "Chuông: Tắt"}</span>
           </button>
 
           <button
@@ -463,7 +463,7 @@ export function KitchenPage() {
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold transition-colors"
           >
             <History className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">Đã ra món</span>
+            <span className="hidden lg:inline">Đã ra món</span>
             <span className="rounded-full bg-white/25 px-1.5 py-0.2 text-[11px]">{servedItems.length}</span>
           </button>
 
@@ -503,21 +503,7 @@ export function KitchenPage() {
             </Link>
           )}
 
-          {layoutCtx && session?.claims.role !== "OWNER" &&
-            <Link to="/device/setup?area=kds" className="text-xs text-white">Đổi gian hàng</Link>}
-          {layoutCtx && (
-            <button
-              type="button"
-              disabled={layoutCtx.loggingOut}
-              onClick={() => void layoutCtx.logout()}
-              aria-label="Đăng xuất / Đổi nhân viên"
-              title="Đăng xuất để nhân viên khác đăng nhập"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900/40 hover:bg-slate-900/65 text-xs font-semibold text-blue-100 transition-colors"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden lg:inline">Đổi nhân viên</span>
-            </button>
-          )}
+          {layoutCtx && <KitchenAccount {...layoutCtx} />}
         </div>
       </header>
 
