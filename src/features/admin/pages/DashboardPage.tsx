@@ -13,6 +13,7 @@ import { ReadError } from "@/shared/ui/ReadFeedback";
 import { branchShifts } from "@/features/pos/api/shift";
 import { getTableOverview } from "@/features/tables/api/table-api";
 import { DashboardCharts } from "../components/DashboardCharts";
+import { StatisticalAlerts } from "./StatisticalAlerts";
 import { sales, sum } from "./sales";
 
 const digest = "/api/v1/cashbook/owner-digest";
@@ -48,7 +49,7 @@ function Today({ tenant, branch, owner }: { tenant: string; branch: string; owne
         new Date(Date.parse(s.countedAt) + 7 * 3600000).toISOString().slice(0,10) === today);
       const alerts = [cancelled >= 5 && "Đã hủy từ 5 món hôm nay", variance && "Chênh lệch két từ 500.000 đồng"]
         .filter(Boolean).join(" · ");
-      return { today, revenue: sum(rows,"DAY") - sum(rows,"REFUND"), orders: count("DAY"),
+      return { today, shifts, revenue: sum(rows,"DAY") - sum(rows,"REFUND"), orders: count("DAY"),
         tables: tables.occupiedCount + tables.billingCount, alerts,
         rows, tableCounts: {
           availableCount: tables.availableCount,
@@ -108,6 +109,8 @@ function Today({ tenant, branch, owner }: { tenant: string; branch: string; owne
             </div>
           ))}
         </dl>
+        {owner && <StatisticalAlerts key={data.today} today={data.today} shifts={data.shifts}
+          enabled={!!config?.alerts} epoch={epoch} tenant={tenant} branch={branch} />}
         <DashboardCharts rows={owner ? data.rows : undefined} counts={data.tableCounts} />
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm">
           <span className="font-medium text-slate-800">{data.openShifts || data.reviewShifts ? `${data.openShifts} ca đang mở · ${data.reviewShifts} ca chờ duyệt lệch` : "Không có ca đang mở hoặc chờ duyệt"}</span>
@@ -121,7 +124,7 @@ function Today({ tenant, branch, owner }: { tenant: string; branch: string; owne
     }}>
       <h2 className="text-lg font-semibold">Báo cáo cuối ngày</h2>
       <p>Thư thử nghiệm theo giờ Việt Nam. Lịch có hiệu lực đến khi dịch vụ khởi động lại.</p>
-      <p>Cảnh báo hủy món qua trình duyệt khi trang này mở. Cảnh báo lệch két và báo cáo qua hộp thư thử nghiệm.</p>
+      <p>Cảnh báo theo lịch sử và hủy món qua trình duyệt khi trang này mở. Cảnh báo lệch két và báo cáo qua hộp thư thử nghiệm.</p>
       <fieldset className="cp4-actions" disabled={saving}>
         <label><input name="daily" type="checkbox" defaultChecked={config.daily} /> Nhận báo cáo</label>
         <label>Giờ gửi<input name="time" type="time" required defaultValue={config.time} /></label>
