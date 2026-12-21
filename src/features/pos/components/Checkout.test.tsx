@@ -67,6 +67,15 @@ function setup(mode = "cash") {
       return json([]);
     }
     if (path.endsWith("/counter")) return json({ deviceId: receiptId, configured: true, status: mode === "closed" ? "IDLE" : "OPEN", shiftId: receiptId });
+    if (mode === "photos" && path.endsWith("/products")) return json([{
+      id: otherId, tenantId, productName: "Trà sữa", isAvailable: true, isTopping: false, status: "ACTIVE",
+      imageUrl: "/menu-cafe.jpg#milk-tea", categoryId: ingredientId, categoryName: "Đồ uống",
+      variants: [{ id: branchB, sizeName: "M", isActive: true, basePrice: 31000 },
+        { id: receiptId, sizeName: "L", isActive: true, basePrice: 39000 }],
+    }]);
+    if (mode === "photos" && path.endsWith("/pos-options")) return json({ tenantId, branchId: branchA,
+      productId: otherId, available: true, groups: [{ id: receiptId, name: "Topping", required: true,
+        minSelect: 1, maxSelect: 1, items: [{ id: ingredientId, name: "Trân châu", priceDelta: 5000, topping: true }] }] });
     if (path.endsWith("/products")) return json([]);
     if (path.endsWith("/contact/window")) return mode === "offQueue" ? failure("Disabled", 409) : json({ retentionDays: 3, version });
     if (path.endsWith("/contact")) {
@@ -552,4 +561,32 @@ it("binds the POS edit to current kitchen parts and keeps the table when prepara
   expect(writes[0].body).toMatchObject({ expected: [{ partId: ingredientId, state: "DONE" }],
     quantity: 2, approverId: receiptId, reason: "INPUT_ERROR" });
   expect(screen.queryByText(/Bếp đã xác nhận hủy/)).toBeNull();
+});
+it("groups sizes, shows an optional image and calculates the line including required toppings", async () => {
+  const { writes } = setup("photos");
+  await open();
+  fireEvent.click(await screen.findByText("Thêm món"));
+  const search = await screen.findByLabelText("Tìm món");
+  fireEvent.change(search, { target: { value: "sữa" } });
+  const card = await screen.findByRole("button", { name: /Trà sữa/ });
+  expect(screen.getAllByRole("button", { name: /Trà sữa/ })).toHaveLength(1);
+  expect(card.querySelector("[style*=menu-cafe]")).toBeTruthy();
+  await click("Ẩn ảnh");
+  expect(card.querySelector("[style*=menu-cafe]")).toBeNull();
+  fireEvent.click(card);
+  expect(await screen.findByText("Thêm vào đơn")).toBeDisabled();
+  await click("L · 39.000 đ");
+  expect(screen.getByText("Thêm vào đơn")).toBeDisabled();
+  fireEvent.click(screen.getByLabelText(/Trân châu/));
+  fireEvent.click(screen.getByLabelText("Tăng số lượng"));
+  expect(screen.getByText("Thêm vào đơn")).toBeEnabled();
+  expect(screen.getByText("88.000 đ")).toBeInTheDocument();
+  const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+  await click("← Thực đơn");
+  expect(screen.getByLabelText(/Trân châu/)).toBeChecked();
+  await click("← Thực đơn");
+  confirm.mockRestore();
+  expect(search).toHaveValue("sữa");
+  expect(screen.queryByText("Thêm vào đơn")).toBeNull();
+  expect(writes).toHaveLength(0);
 });

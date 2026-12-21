@@ -1,6 +1,6 @@
 import { MessageBox } from "@/shared/ui/MessageBox";
 import { shortCode } from "@/shared/auth/useStaffNames";
-import { clearItem, readItem, rememberItem } from "../api/itemDraft";
+import { OrderMenu } from "./OrderMenu";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
@@ -16,7 +16,7 @@ import { SentLineChange } from "./SentLineChange";
 import { TableTransfer } from "./TableTransfer";
 import { DemoDiscount, hasUnresolvedDiscount } from "./DemoDiscount";
 import { Checkout } from "./VietQrCheckoutModal";
-import { activeQr, commit, menu, menuOptions, orderDrawers, readTableOrder, readTicket, SubstituteRegisterRequired, unresolved, type Command, type Ticket } from "../api/tickets";
+import { activeQr, commit, orderDrawers, readTableOrder, readTicket, SubstituteRegisterRequired, unresolved, type Command, type Ticket } from "../api/tickets";
 import { change, type Device } from "../api/register";
 import type { PosTable } from "../types";
 import "./ticket.css";
@@ -176,7 +176,7 @@ export function OrderModal({ table, reservationId, tables = [], onClose, onTable
                 ["DRAFT","PENDING"].includes(order.status) &&
                 <TableTransfer key={"transfer-" + order.version} tables={tables} order={order}
                   waiter={waiter} disabled={orderDisabled} submit={send} />}
-              {!substitute && <Lines waiter={waiter} key={"lines-" + order.version} order={order} disabled={orderDisabled} submit={send} />}
+              {!substitute && <Lines waiter={waiter} key={"lines-" + order.orderId} order={order} disabled={orderDisabled} submit={send} />}
               {(cashier || role === "MANAGER") && order.status === "PENDING" && !activeQr(order.orderId)
                 && !order.payments.some(payment => payment.status !== "FAILED") &&
                 <SentLineChange key={"sent-" + order.orderId + "-" + order.version} order={order} disabled={orderDisabled}
@@ -245,7 +245,8 @@ function ReleaseTable({ order, disabled, submit }: TicketProps) {
 }
 
 function Lines({ order, disabled, submit, waiter }: TicketProps & { waiter: boolean }) {
-  const [discard, confirmDiscard] = useState(false);
+  const [discardVersion, confirmDiscard] = useState<number>();
+  const discard = discardVersion === order.version;
   const track = !!order.tableId && !!order.batches?.length;
   const kitchen = useQuery({
     queryKey: ["pos-line-progress", getSessionEpoch(), order.orderId, order.version],
@@ -271,88 +272,13 @@ function Lines({ order, disabled, submit, waiter }: TicketProps & { waiter: bool
       {item.note && <p>{item.note}</p>}
     </article>)}
     {!waiter && editable && order.status === "DRAFT" && !order.items.length && <button disabled={disabled} onClick={() => {
-      if (!discard) return confirmDiscard(true);
+      if (!discard) return confirmDiscard(order.version);
       submit({ kind: "discard", tableId: order.tableId, orderId: order.orderId, shiftId: order.shiftId, version: order.version, key: crypto.randomUUID() });
     }}>{discard ? (order.tableId === null ? "Xác nhận bỏ đơn mang đi" : "Xác nhận bỏ nháp và nhả bàn") : "Bỏ đơn nháp trống"}</button>}
-    {editable && <Menu key={order.version} order={order} disabled={disabled} submit={submit} />}
+    {editable && <OrderMenu order={order} disabled={disabled} submit={submit} />}
     {!!draft.length && !activeQr(order.orderId) && <button disabled={disabled} onClick={() => submit({
       kind: "send-to-kitchen", tableId: order.tableId, orderId: order.orderId, version: order.version, shiftId: order.shiftId,
       key: crypto.randomUUID(), body: { orderItemIds: draft.slice(0,100).map(item => item.orderItemId) },
     })}>Gửi bếp · {Math.min(draft.length, 100)} dòng nháp</button>}
   </>;
-}
-
-function Menu({ order, disabled, submit }: TicketProps) {
-  const query = useQuery({ queryKey: ["pos-menu", getSessionEpoch()], queryFn: ({ signal }) => menu(signal), retry: false, staleTime: 0 });
-  const [search, setSearch] = useState("");
-  const [restored] = useState(() => readItem(order));
-  const [size, select] = useState(restored?.variantId);
-  if (query.isError) return <ReadError error={query.error} retry={() => void query.refetch()} />;
-  if (!query.data) return <p>Đang tải thực đơn…</p>;
-  const items = query.data.filter(p => p.productName.toLocaleLowerCase("vi").includes(search.toLocaleLowerCase("vi").trim()));
-  const product = items.find(p => p.variants.some(v => v.id === size && v.isActive));
-  const variant = product?.variants.find(v => v.id === size);
-  return <details open={!order.items.length || !!restored}>
-    <summary>Thêm món</summary>
-    {restored && size === restored.variantId && <p role="status">Có lựa chọn chưa đồng bộ. Kiểm tra món và nhập lại ghi chú trước khi thêm.
-      <button type="button" disabled={disabled} onClick={() => { clearItem(order); select(undefined); }}>Bỏ lựa chọn</button></p>}
-    <label>Tìm món<input value={search} onChange={e => { clearItem(order); select(undefined); setSearch(e.target.value); }} /></label>
-    {!items.length && <p>Không có món phù hợp.</p>}
-    <div className="cp4-actions">{items.map(p => p.variants.map(v => {
-      const active = p.isAvailable && p.status === "ACTIVE" && v.isActive;
-      return <button type="button" disabled={disabled || query.isFetching || !active} aria-pressed={v.id === size}
-        onClick={() => { if (v.id !== size) { rememberItem(order, v.id, [], "1"); select(v.id); } }} key={v.id}>{p.productName} · {v.sizeName} · {active ? formatVnd(v.basePrice)
-          : "Tạm ngưng" + (p.unavailableReason ? " · " + p.unavailableReason : "")}</button>;
-    }))}</div>
-    {product?.isAvailable && product.status === "ACTIVE" && variant &&
-      <Customize key={variant.id} productId={product.id} variantId={variant.id} label={product.productName + " · " + variant.sizeName}
-        order={order} disabled={disabled || query.isFetching} submit={submit} />}
-  </details>;
-}
-
-function Customize({ order, disabled, submit, productId, variantId, label }: TicketProps & {
-  productId: string; variantId: string; label: string;
-}) {
-  const [draft] = useState(() => readItem(order));
-  const [selected, choose] = useState<string[]>(draft?.variantId === variantId ? draft.options : []);
-  const [quantity, change] = useState(draft?.variantId === variantId ? draft.quantity : "1");
-  const options = useQuery({ queryKey: ["pos-options", getSessionEpoch(), productId],
-    queryFn: ({ signal }) => menuOptions(productId, signal), retry: false, gcTime: 0 });
-  if (options.isError) return <ReadError error={options.error} retry={() => void options.refetch()} />;
-  if (!options.data) return <p>Đang tải tùy chọn…</p>;
-  if (!options.data.available) return <p role="status">Tạm ngưng · {options.data.unavailableReason}</p>;
-  const groups = options.data.groups.map(g => ({ ...g, count: g.items.filter(i => selected.includes(i.id)).length }));
-  const valid = groups.every(g => (!g.required && g.count === 0) ||
-    (g.count >= g.minSelect && g.count <= g.maxSelect)) &&
-    groups.reduce((sum, g) => sum + g.count, 0) === selected.length && selected.length <= 100;
-  const blocked = disabled || options.isFetching || !valid;
-  return <form onSubmit={event => {
-    event.preventDefault();
-    if (blocked) return;
-    const data = new FormData(event.currentTarget);
-    const note = String(data.get("note") ?? "").trim();
-    submit({ kind: "items", tableId: order.tableId, orderId: order.orderId, shiftId: order.shiftId,
-      version: order.version, key: crypto.randomUUID(), body: { variantId, optionItemIds: selected,
-        quantity: Number(data.get("quantity")), note: note || undefined } });
-  }}>
-    <strong>{label}</strong>
-    {groups.map(g => <fieldset key={g.id} disabled={disabled || options.isFetching}>
-      <legend>{g.name} · {g.required ? "Bắt buộc" : "Tùy chọn"} · Chọn {g.minSelect}–{g.maxSelect}</legend>
-      {g.items.map(i => <label key={i.id}><input type="checkbox" checked={selected.includes(i.id)}
-        disabled={!selected.includes(i.id) && (g.count >= g.maxSelect || selected.length >= 100)}
-        onChange={e => {
-          const next = e.target.checked ? [...selected, i.id] : selected.filter(id => id !== i.id);
-          rememberItem(order, variantId, next, quantity);
-          choose(next);
-        }} />
-        {i.name} · {i.priceDelta.toLocaleString("vi-VN")} đ</label>)}
-      {g.required && g.items.length < g.minSelect && <p role="alert">Không đủ tùy chọn đang bán.</p>}
-    </fieldset>)}
-    <label>Số lượng<input type="number" name="quantity" min="1" step="1" required value={quantity} onChange={e => {
-      rememberItem(order, variantId, selected, e.target.value);
-      change(e.target.value);
-    }} /></label>
-    <label>Ghi chú<input name="note" maxLength={200} /></label>
-    <button disabled={blocked}>Thêm vào đơn</button>
-  </form>;
 }
