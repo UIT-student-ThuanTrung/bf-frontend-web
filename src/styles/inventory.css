@@ -481,6 +481,13 @@
   .inventory-warehouse-tabs {
     order: 1;
     width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: visible;
+  }
+  .inventory-warehouse-header .inventory-warehouse-tabs button {
+    justify-content: flex-start;
+    white-space: normal;
   }
 }
 
@@ -709,6 +716,9 @@
   }
   .inventory-warehouse .receipt-list td {
     padding: 6px 0;
+  }
+  .inventory-warehouse .receipt-list .cp4-actions button {
+    min-height: 44px;
   }
   .inventory-warehouse main :is(button, summary) {
     min-height: 44px;

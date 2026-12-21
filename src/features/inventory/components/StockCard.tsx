@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { MovementDocument } from "./MovementDocument";
 import { useStaffNames } from "@/shared/auth/useStaffNames";
 import { useState } from "react";
@@ -54,9 +55,9 @@ export function StockCard({ id, close }: { id: string; close: () => void }) {
     </form>
     {validation && <p role="alert" className="cp4-error">{validation}</p>}
     <p className="inventory-meta">Bộ lọc đã áp dụng: {REASONS[filters.reason as keyof typeof REASONS] ?? "mọi loại"} · {filters.from && timezone ? branchDate(filters.from, timezone) : "không giới hạn từ"} → {filters.to && timezone ? branchDate(filters.to, timezone) : "không giới hạn đến"}. Ví dụ, chọn đến 10 giờ sẽ chỉ lấy các dòng trước 10 giờ. “Tồn sau” là số lượng thực tế ngay sau mỗi lần thay đổi, kể cả khi bạn lọc bớt các dòng.</p>
-    {notice && <p role="status" className="cp4-success">{notice}</p>}{action.message && <p role="alert" className="cp4-error">{action.message}</p>}{limit && <p>Hãy thu hẹp bộ lọc nếu vượt giới hạn. Không tải bản xuất bị cắt ngầm.</p>}
+    {notice && <MessageBox>{notice}</MessageBox>}{action.message && <MessageBox tone="error">{action.message}</MessageBox>}{limit && <p>Hãy thu hẹp bộ lọc nếu vượt giới hạn. Không tải bản xuất bị cắt ngầm.</p>}
     {history.isPending ? <p role="status">Đang tải phát sinh kho…</p> : history.isError ? <ReadError error={history.error} busy={history.isFetching} retry={() => void history.refetch()} /> : <>
-      {!history.data.content.length ? <p role="status">Chưa có phát sinh kho phù hợp bộ lọc.</p> : <div className="inventory-history-scroll" role="region" tabIndex={0} aria-label="Lịch sử thẻ kho có thể cuộn ngang"><table><thead><tr><th>Mã phát sinh</th><th>Thời gian</th><th>Thay đổi</th><th>Tồn sau</th><th>Loại</th><th>Chứng từ</th><th>Người tạo</th><th>Giá gốc</th><th>Giá hiệu lực</th><th>Điều chỉnh giá trị</th></tr></thead><tbody>{history.data.content.map(row => {
+      {!history.data.content.length ? <p role="status">Chưa có phát sinh kho phù hợp bộ lọc.</p> : <div className="inventory-history-scroll" role="region" tabIndex={0} aria-label="Lịch sử thẻ kho có thể cuộn ngang"><table><thead><tr><th>Mã phát sinh</th><th>Thời gian</th><th>Thay đổi</th><th>Tồn sau</th><th>Loại</th><th>Chứng từ</th><th>Giá gốc</th><th>Giá hiệu lực</th><th>Điều chỉnh giá trị</th></tr></thead><tbody>{history.data.content.map(row => {
         const delta = Number(row.qtyChange);
         const deltaClass = delta > 0 ? "inventory-pill is-active" : delta < 0 ? "inventory-pill is-danger" : "inventory-pill is-inactive";
         return <tr key={row.movementId}>

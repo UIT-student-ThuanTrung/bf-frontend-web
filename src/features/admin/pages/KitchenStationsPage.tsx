@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useScreens } from "../components/kds/screen-directory";
 import { shortCode } from "@/shared/auth/useStaffNames";
 import { useState } from "react";
@@ -129,17 +130,9 @@ export function KitchenStationsPage() {
         </div>
       </div>
 
-      {pageError && (
-        <div className="bg-red-50 border border-red-200 text-red-700 text-xs font-medium px-4 py-3 rounded-xl">
-          {pageError}
-        </div>
-      )}
+      {pageError && <MessageBox tone="error">{pageError}</MessageBox>}
 
-      {pageNotice && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium px-4 py-3 rounded-xl">
-          {pageNotice}
-        </div>
-      )}
+      {pageNotice && <MessageBox tone="success">{pageNotice}</MessageBox>}
 
       {prepAreasQuery.isLoading ? (
         <p role="status" className="text-sm text-slate-500 py-8 text-center">Đang tải danh sách trạm chế biến...</p>

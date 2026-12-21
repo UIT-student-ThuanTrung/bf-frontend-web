@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useState, type FormEvent } from "react";
 import { ReservationSettings } from "@/features/pos/components/Reservations";
 import { Navigate } from "react-router";
@@ -40,7 +41,7 @@ function OwnerBranches() {
         </div>
         <Button type="button" onClick={() => { setNotice(""); setOpen(true); }}>Tạo chi nhánh</Button>
       </header>
-      {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-800">{notice}</p>}
+      {notice && <MessageBox tone="success">{notice}</MessageBox>}
       {query.isPending && <p role="status" className="text-sm text-slate-500">Đang tải danh sách chi nhánh…</p>}
       {query.isError && <ReadError error={query.error} busy={query.isFetching} retry={() => void query.refetch()} />}
       {current && (
@@ -236,7 +237,7 @@ function CreateBranchDialog({ onClose, onCreated }: { onClose: () => void; onCre
         }}
         disabled={action.busy}
       />
-      {action.message && <p role="alert" className="text-sm text-red-700">{action.message}</p>}
+      {action.message && <MessageBox tone="error">{action.message}</MessageBox>}
       <Button type="submit" disabled={action.busy}>
         {action.busy ? "Đang tạo…" : "Lưu chi nhánh"}
       </Button>

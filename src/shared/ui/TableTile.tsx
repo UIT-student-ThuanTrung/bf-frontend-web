@@ -62,8 +62,8 @@ export function TableTile({ name, state, subtitle, amountText = "—", selected,
         className,
       )}
     >
-      <div className="flex items-center justify-between gap-2 w-full">
-        <span className="font-semibold text-base text-[var(--color-text-primary,#0f172a)] truncate">{name}</span>
+      <div className="flex w-full flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <span className="min-w-0 break-words text-base font-semibold text-[var(--color-text-primary,#0f172a)]">{name}</span>
         <Badge status={cfg.badgeStatus}>{cfg.badgeLabel}</Badge>
       </div>
       <p className="text-xs text-[var(--color-text-secondary,#334155)] truncate w-full">{subtitle}</p>

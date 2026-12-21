@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { shortCode } from "@/shared/auth/useStaffNames";
 import { OrderList } from "@/features/orders/OrderList";
 import { useRef, useState, type FormEvent } from "react";
@@ -25,18 +26,18 @@ const date = new Intl.DateTimeFormat("vi-VN", {
 });
 const touch = "min-h-12 text-base";
 
-export function PosRefundPage({ admin = false }: { admin?: boolean }) {
+export function PosRefundPage({ admin = false, initialOrderId }: { admin?: boolean; initialOrderId?: string }) {
   const claims = useSession()?.claims;
   if (claims?.profile !== "tenant" || !claims.branchId || !canRefund(claims.role))
     return <p role="alert" className="p-4">Cần quyền chủ cửa hàng hoặc quản lý tại chi nhánh để hoàn tiền.</p>;
-  return <RefundWorkspace admin={admin} key={getSessionEpoch()} />;
+  return <RefundWorkspace admin={admin} initialOrderId={initialOrderId} key={getSessionEpoch() + ":" + (initialOrderId ?? "")} />;
 }
 
-function RefundWorkspace({ admin }: { admin: boolean }) {
+function RefundWorkspace({ admin, initialOrderId }: { admin: boolean; initialOrderId?: string }) {
   const [prefix, setPrefix] = useState("");
-  const [browse, setBrowse] = useState(admin);
-  const [code, setCode] = useState("");
-  const [selected, select] = useState("");
+  const [browse, setBrowse] = useState(admin && !initialOrderId);
+  const [code, setCode] = useState(initialOrderId ? shortCode(initialOrderId) : "");
+  const [selected, select] = useState(initialOrderId ?? "");
   const [reason, setReason] = useState("");
   const [reference, setReference] = useState("");
   const [confirming, confirm] = useState(false);
@@ -159,7 +160,7 @@ function RefundWorkspace({ admin }: { admin: boolean }) {
               <input type="checkbox" checked={chosen.includes(line.orderItemId)} disabled={done}
                 onChange={e => choose(e.target.checked ? [...chosen, line.orderItemId]
                   : chosen.filter(id => id !== line.orderItemId))} />
-              {item.quote.productName || line.orderItemId} {item.quote.variantName} × {item.quantity}
+              {item.quote.productName || "Món chưa rõ tên"} {item.quote.variantName} × {item.quantity}
               {" · "}{formatVnd(line.gross)}{done && " · Đã hoàn"}
             </label>;
           })}
@@ -171,7 +172,7 @@ function RefundWorkspace({ admin }: { admin: boolean }) {
             : mixed ? "Hoàn tiền mặt và VietQR" : qr ? "Ghi nhận hoàn VietQR" : "Hoàn toàn bộ tiền mặt"}
         </Button>}
     </section>}
-    {!confirming && problem && <p role="alert" className="mt-4">{problem}</p>}
+    {!confirming && problem && <MessageBox tone="error">{problem}</MessageBox>}
     {!confirming && retry && <div className="mt-4 grid gap-2">
       <p>Đang chờ xác nhận kết quả. Gửi lại cùng yêu cầu để kiểm tra.</p>
       <Button type="button" className={touch} disabled={busy} onClick={() => void submit(retry)}>
@@ -219,7 +220,7 @@ function RefundWorkspace({ admin }: { admin: boolean }) {
         {overdue && !retry && <Input id="pos-refund-pin" label="PIN chủ cửa hàng" type="password"
           inputMode="numeric" autoComplete="off" maxLength={4} required value={pin}
           onChange={e => setPin(e.target.value)} disabled={busy} className={touch} />}
-        {problem && <p role="alert">{problem}</p>}
+        {problem && <MessageBox tone="error">{problem}</MessageBox>}
         {retry && !busy && <p>Đang chờ xác nhận kết quả. Gửi lại cùng yêu cầu để kiểm tra.</p>}
         <Button type="submit" className={touch} disabled={busy || (!retry && !canSubmit)}>
           {busy ? "Đang gửi…" : retry ? "Gửi lại đúng yêu cầu" : mixed ? "Xác nhận hoàn cả hai khoản" : qr ? "Xác nhận đã hoàn qua ngân hàng" : "Xác nhận hoàn tiền"}

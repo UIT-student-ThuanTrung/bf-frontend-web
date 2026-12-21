@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { SupplierName } from "@/features/inventory/components/SupplierName";
 import { businessLabel } from "@/shared/lib/business-labels";
 import { useState } from "react";
@@ -52,7 +53,7 @@ function BarcodeForm({ id, done }: { id: string; done: (message: string) => Prom
   return <form aria-label="Gán mã vạch" onSubmit={event => { event.preventDefault(); void action.run(async signal => { const value = requiredText(barcode, 40, "barcode"); await setBarcode(id, value, signal); await done("Đã gán mã vạch. Tải lại chi tiết để nhận phiên bản mới."); }); }}>
     <h3>Gán mã vạch</h3><p>Mã vạch đang dùng chưa hiển thị tại đây. Chỉ gửi khi chủ động gán mã mới.</p>
     <label>Mã vạch mới<input required maxLength={40} value={barcode} disabled={context.busy} onChange={event => setValue(event.target.value)} /></label>
-    {action.message && <p role="alert" className="cp4-error">{action.message}</p>}
+    {action.message && <MessageBox tone="error">{action.message}</MessageBox>}
     <button disabled={context.busy || !context.online}>{action.busy ? "Đang gán…" : "Gán mã vạch mới"}</button>
   </form>;
 }

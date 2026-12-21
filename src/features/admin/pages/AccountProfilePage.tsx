@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { Building2, KeyRound, Lock, LogOut, RefreshCw, ShieldCheck, UserCircle2, Users } from "lucide-react";
@@ -256,15 +257,7 @@ export function AccountProfilePage() {
             />
           </div>
 
-          {pinNotice && (
-            <p
-              className={`text-xs px-3 py-2 rounded-lg ${
-                pinNotice.type === "ok" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-600"
-              }`}
-            >
-              {pinNotice.text}
-            </p>
-          )}
+          {pinNotice && <MessageBox tone={pinNotice.type === "ok" ? "success" : "error"}>{pinNotice.text}</MessageBox>}
 
           <Button type="submit" size="sm" disabled={savingPin}>
             {savingPin ? "Đang lưu..." : "Lưu mã PIN duyệt phiếu"}
@@ -280,15 +273,7 @@ export function AccountProfilePage() {
             <h2 className="text-base font-semibold text-slate-900">Danh sách Gian hàng thuộc sở hữu</h2>
           </div>
 
-          {switchNotice && (
-            <p
-              className={`text-xs px-3 py-2 rounded-lg ${
-                switchNotice.type === "ok" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-600"
-              }`}
-            >
-              {switchNotice.text}
-            </p>
-          )}
+          {switchNotice && <MessageBox tone={switchNotice.type === "ok" ? "success" : "error"}>{switchNotice.text}</MessageBox>}
 
           <div className="space-y-2.5">
             {availableTenants.map((t) => {

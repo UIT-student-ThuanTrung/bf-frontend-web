@@ -5,7 +5,7 @@ import type { components } from "@/shared/api/generated/schema";
 import { getSessionSnapshot, registerSessionCleanup } from "@/shared/auth/session";
 import { uuidString } from "@/shared/lib/uuid-schema";
 import { branchShifts, counter } from "./shift";
-import { registers } from "./register";
+import { registers, type Device } from "./register";
 
 type Schema = components["schemas"];
 const uuid = uuidString();
@@ -62,23 +62,40 @@ function scope() {
 }
 function path(orderId: string) { scope(); return prefix + "/" + uuid.parse(orderId); }
 const choice = z.object({ shiftId: uuid, label: z.string().min(1) }) satisfies z.ZodType<Schema["Cashflow_OrderCounterChoice"]>;
+export class SubstituteRegisterRequired extends ApiError {
+  constructor(readonly devices: Device[]) {
+    super("Chọn quầy nhận tiền cho đơn của quầy đã thu hồi.", 403);
+  }
+}
+
 export async function orderDrawers(signal: AbortSignal, orderId?: string) {
   const { role } = scope();
   if (role === "WAITER") return choice.array().parse(await apiClient("/api/v1/cashbook/order-counters", { signal }));
   if (role === "CASHIER") return [await openDrawer(signal)];
   if (!orderId) throw new ApiError("Chỉ xử lý thay đơn tồn của quầy bị thu hồi.", 403);
   const [{ all, current }, shifts] = await Promise.all([registers(signal), branchShifts(signal)]);
-  if (!current) throw new ApiError("Chọn POS đang hoạt động để xử lý thay.", 403);
   const order = ticket.parse(await apiClient(path(orderId), { signal }));
   const shift = shifts.find(s => s.shiftId === order.shiftId && s.status === "OPEN" &&
     all.some(d => d.deviceId === s.deviceId && d.status === "REVOKED"));
   if (!shift || order.orderId !== orderId || order.balanceDue <= 0)
     throw new ApiError("Chỉ thu thay đơn còn nợ của quầy đã thu hồi.", 403);
+  if (!current) {
+    const active = all.filter(device => device.status === "ACTIVE");
+    if (active.length) throw new SubstituteRegisterRequired(active);
+    throw new ApiError("Chi nhánh cần quầy hoạt động để thu thay.", 409);
+  }
   return [{ shiftId: shift.shiftId, label: shift.label }];
 }
 async function openDrawer(signal: AbortSignal) {
-  const { current } = await registers(signal);
-  if (!current) throw new ApiError("Chọn quầy trước khi bán hàng.", 409);
+  const { all, current } = await registers(signal);
+  if (!current) {
+    const hasActiveRegister = all.some(device => device.status === "ACTIVE");
+    throw new ApiError(
+      hasActiveRegister ? "Chọn quầy trong Ca làm việc trước khi bán hoặc thu tiền."
+        : "Chi nhánh chưa có quầy hoạt động. Nhờ quản lý đăng ký quầy trong Ca làm việc.",
+      409,
+    );
+  }
   const state = await counter(current.deviceId, signal);
   if (!state.shiftId || state.status !== "OPEN") throw new ApiError("Cần ca đang mở tại quầy.", 409);
   return { label: current.label, shiftId: state.shiftId };
@@ -100,6 +117,16 @@ export function checked(data: unknown, sale: Sale, closing?: "CANCELLED" | "PAID
 export async function readTicket(sale: Sale, signal: AbortSignal) {
   const order = checked(await apiClient(path(sale.orderId), { signal }), sale);
   if (!signal.aborted && order.status === "PAID") codes.delete(order.orderId);
+  return order;
+}
+
+export async function readTableOrder(tableId: string, orderId: string, signal: AbortSignal) {
+  const { tenantId, branchId } = scope();
+  const order = ticket.parse(await apiClient(path(orderId), { signal, cache: "no-store" }));
+  if (order.tenantId !== tenantId || order.branchId !== branchId || order.orderId !== orderId ||
+      order.tableId !== tableId || order.orderType === "TAKEAWAY" || !order.holdsTable) {
+    throw new ApiError("Đơn không còn thuộc bàn này. Hãy cập nhật sơ đồ bàn.", 409);
+  }
   return order;
 }
 const breakdown = z.object({

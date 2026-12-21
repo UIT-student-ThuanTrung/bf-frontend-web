@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { businessLabel } from "@/shared/lib/business-labels";
 import { SupportPanel } from "../components/SupportPanel";
 import type { SupportView } from "../api/platform-api";
@@ -31,7 +32,7 @@ function ScopedDetail() {
     setSupport(view); setNotice(""); setTab("support");
   }} /><nav className="cp4-actions" aria-label="Nội dung chi tiết"><button aria-current={tab === "summary" ? "page" : undefined} onClick={() => { exit(""); setTab("summary"); }}>Tổng quan</button><button aria-current={tab === "support" ? "page" : undefined} onClick={() => setTab("support")}>Hỗ trợ</button><button aria-current={tab === "audit" ? "page" : undefined} onClick={() => { exit(""); setTab("audit"); }}>Nhật ký</button></nav>
     {tab === "support" && support && <SupportPanel key={support.sessionId} view={support} tenantLabel={`${t.tenantName} (${t.tenantCode})`} close={exit} />}
-    {tab === "support" && notice && <p role="status">{notice}</p>}
+    {tab === "support" && notice && <MessageBox tone="success">{notice}</MessageBox>}
     {tab === "summary" ? <section className="cp4-panel"><h2>Thông tin gian hàng</h2><dl className="cp4-grid"><div><dt>Chủ gian hàng</dt><dd>{t.ownerFullName ?? "—"}</dd><dt>Email</dt><dd>{t.ownerEmail ?? "—"}</dd></div><div><dt>Số điện thoại</dt><dd>{t.ownerPhone ?? "—"}</dd><dt>Ngày tạo</dt><dd>{formatDateTime(t.createdAt)}</dd></div><div><dt>Lý do khóa</dt><dd>{t.suspensionReason ?? "—"}</dd></div></dl></section> : <TenantHistory onRevoke={id => {
       if (id === support?.sessionId) exit("Đã đóng dữ liệu hỗ trợ.");
     }} key={`${tenantId}-${tab}`} tenantId={tenantId} tenantLabel={`${t.tenantName} (${t.tenantCode})`} kind={tab} />}</>;

@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { createStore, loginOwner, registerAccount } from "@/features/auth/api/auth-api";
@@ -145,7 +146,7 @@ export function RegisterPage() {
           từ POS, Bếp KDS đến Kho &amp; VietQR
         </h1>
         <ul className="space-y-2 text-sm text-blue-50">
-          <li>• Thiết lập tài khoản &amp; quán trong 2 bước (US-01)</li>
+          <li>• Thiết lập tài khoản &amp; quán trong 2 bước</li>
           <li>• Hỗ trợ chủ sở hữu nhiều quán &amp; đa chi nhánh</li>
           <li>• Đồng bộ Realtime: Bàn ăn, KDS Bếp/Bar, Máy in &amp; VietQR</li>
         </ul>
@@ -196,7 +197,7 @@ export function RegisterPage() {
                 onChange={(e) => setPhone(e.target.value)}
                 required
               />
-              {error && <p className="text-xs text-red-600 bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+              {error && <MessageBox tone="error">{error}</MessageBox>}
               <Button type="submit" disabled={submitting} className="w-full">
                 {submitting ? "Đang tạo tài khoản..." : "Tiếp tục sang Bước 2 →"}
               </Button>
@@ -239,7 +240,7 @@ export function RegisterPage() {
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
               />
-              {error && <p className="text-xs text-red-600 bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+              {error && <MessageBox tone="error">{error}</MessageBox>}
               <div className="flex gap-3 pt-1">
                 <Button variant="secondary" onClick={() => setStep(1)} className="w-32">
                   ← Quay lại

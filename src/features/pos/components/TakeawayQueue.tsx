@@ -1,4 +1,3 @@
-import { shortCode } from "@/shared/auth/useStaffNames";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getSessionEpoch, getSessionSnapshot } from "@/shared/auth/session";
@@ -32,7 +31,6 @@ export function TakeawayQueue({ back }: { back: () => void }) {
       {list.data.map(row => <button key={row.orderId} disabled={list.isFetching} onClick={() => select(row)}
         className="min-h-12 rounded-lg border bg-white p-4 text-left">
         <strong className="text-xl">#{row.queueNo}</strong>
-        <span className="block break-all">{shortCode(row.orderId)}</span>
         {cashier && <Pickup row={row} />}
       </button>)}
     </>}

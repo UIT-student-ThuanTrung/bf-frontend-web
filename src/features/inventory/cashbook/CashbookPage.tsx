@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useShiftLabel } from "./useShiftLabel";
 import { shortCode } from "@/shared/auth/useStaffNames";
 import { useEffect, useState } from "react";
@@ -62,7 +63,7 @@ function Ledger({ zone }: { zone: string }) {
     </form>
     {invalid && <p role="alert">Ngày kết thúc phải từ ngày bắt đầu trở đi.</p>}
     {options.isError && <ReadError error={options.error} retry={() => void options.refetch()} />}
-    {message && <p role="status">{message}</p>}
+    {message && <MessageBox>{message}</MessageBox>}
     {query.isError ? <ReadError error={query.error} retry={() => void query.refetch()} /> : !page ? <p role="status">Đang tải sổ quỹ…</p> : <>
       <div className="cp4-actions">{(["cash","bank"] as const).map(f => <section className="cp4-panel" key={f}>
         <h2>{f === "cash" ? "Tiền mặt" : "Ngân hàng"}</h2>

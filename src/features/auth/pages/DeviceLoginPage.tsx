@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
-import { ArrowRight, ChefHat, Eye, EyeOff, Store, Tablet, Warehouse } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChefHat, Eye, EyeOff, Store, Tablet, Warehouse } from "lucide-react";
 import { loginStaff } from "@/features/auth/api/auth-api";
 import { decodeJwtClaims } from "@/shared/auth/jwt";
 import { useAction } from "@/shared/lib/use-action";
@@ -98,6 +98,9 @@ export function DeviceLoginPage() {
           </nav>
         </aside>
         <section className="p-5 sm:p-8 lg:p-10">
+          <Link to="/" className="mb-3 inline-flex min-h-10 items-center gap-2 rounded text-sm font-medium text-slate-600 hover:text-blue-800">
+            <ArrowLeft aria-hidden="true" className="h-4 w-4" /> Về trang chủ
+          </Link>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">{areaLabel ? `Đăng nhập ${areaLabel}` : "Đăng nhập nhân viên"}</h1>
           <p className="mt-2 text-sm text-slate-600">{areaLabel ? `Đăng nhập vào ${areaLabel} bằng tên đăng nhập và mã PIN.` : "Đăng nhập ca làm việc bằng tài khoản và mã PIN của bạn."}</p>
 

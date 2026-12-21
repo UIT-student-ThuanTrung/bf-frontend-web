@@ -5,7 +5,7 @@ import { caption, type Row } from "../pages/sales";
 
 type TableCounts = Pick<TableOverviewResponse, "availableCount" | "occupiedCount" | "billingCount" | "reservedCount">;
 
-const shortNumber = new Intl.NumberFormat("vi-VN", { notation: "compact", maximumFractionDigits: 1 });
+const axisNumber = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 const markedHours = new Set([0, 6, 12, 18, 23]);
 
 function ChartCard({ title, detail, children }: { title: string; detail?: string; children: ReactNode }) {
@@ -28,6 +28,9 @@ function HourlySales({ rows }: { rows: Row[] }) {
   const peak = Math.max(...hours);
   const magnitude = peak ? 10 ** Math.floor(Math.log10(peak)) : 1;
   const scale = Math.ceil(peak / magnitude) * magnitude;
+  const unit = scale >= 1_000_000 ? { amount: 1_000_000, label: "triệu đồng" }
+    : scale >= 1_000 ? { amount: 1_000, label: "nghìn đồng" }
+    : { amount: 1, label: "đồng" };
 
   return (
     <ChartCard title="Tiền thu theo giờ" detail="Theo giờ Việt Nam · Chưa trừ tiền hoàn">
@@ -36,9 +39,11 @@ function HourlySales({ rows }: { rows: Row[] }) {
           Chưa có khoản thanh toán nào hôm nay.
         </p>
       ) : (
-        <div className="mt-6 flex gap-2 sm:gap-3">
+        <div className="mt-4">
+          <p className="mb-2 text-xs text-slate-600">Đơn vị: {unit.label}</p>
+          <div className="flex gap-2 sm:gap-3">
           <div aria-hidden="true" className="flex h-56 shrink-0 flex-col justify-between pb-px text-right text-xs text-slate-600 tabular-nums">
-            {[scale, scale * 0.75, scale * 0.5, scale * 0.25, 0].map((tick) => <span key={tick}>{shortNumber.format(tick)}</span>)}
+            {[scale, scale * 0.75, scale * 0.5, scale * 0.25, 0].map((tick) => <span key={tick}>{axisNumber.format(tick / unit.amount)}</span>)}
           </div>
           <div className="min-w-0 flex-1">
             <ol aria-label="Số tiền theo từng giờ" className="relative flex h-56 items-end gap-px border-b border-slate-200 bg-[linear-gradient(to_top,#e2e8f0_1px,transparent_1px)] bg-[length:100%_25%] sm:gap-1">
@@ -58,6 +63,7 @@ function HourlySales({ rows }: { rows: Row[] }) {
             <div aria-hidden="true" className="mt-2 flex justify-between text-[10px] text-slate-600 sm:text-xs">
               {Array.from(markedHours, (hour) => <span key={hour}>{String(hour).padStart(2, "0")}:00</span>)}
             </div>
+          </div>
           </div>
         </div>
       )}

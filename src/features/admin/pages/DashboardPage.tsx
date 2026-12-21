@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { Clock, Receipt, TrendingUp, Utensils } from "lucide-react";
 import { formatVnd } from "@/shared/lib/format";
 
@@ -127,7 +128,7 @@ function Today({ tenant, branch, owner }: { tenant: string; branch: string; owne
         <label><input name="alerts" type="checkbox" defaultChecked={config.alerts} /> Nhận cảnh báo</label>
         <button>Lưu lịch</button>
       </fieldset>
-      <p role="status">{message}</p>
+      <MessageBox>{message}</MessageBox>
     </form> : settings.isPaused ?
       <p role="alert">Đang ngoại tuyến. Lịch gửi báo cáo cuối ngày sẽ tải khi có mạng trở lại.</p> :
       settings.error instanceof ApiError && settings.error.status === 403 ?

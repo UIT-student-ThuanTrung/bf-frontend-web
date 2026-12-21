@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError } from "@/shared/api/client";
 import { canManageInventory, canSelectInventoryBranch } from "@/shared/auth/roles";
@@ -10,6 +11,7 @@ import type { Branch } from "@/features/inventory/api/schemas";
 
 interface Context {
   branch: Branch | null; ready: boolean; canWrite: boolean; busy: boolean; online: boolean;
+  branchCheckPendingOrFailed: boolean;
   run: <T>(action: () => Promise<T>) => Promise<T>;
 }
 const InventoryContext = createContext<Context | null>(null);
@@ -43,7 +45,10 @@ export function InventoryProvider({ children, compact = false, header, branchInH
   }, []);
   const branch = !query.isError ? query.data?.branches.find(item => item.branchId === query.data.currentBranchId) ?? null : null;
   const canWrite = !!scope.session && canManageInventory(scope.session.claims.role);
-  return <InventoryContext.Provider value={{ branch, ready: !!branch, canWrite, busy, online, run }}>
+  return <InventoryContext.Provider value={{
+    branch, ready: !!branch, canWrite, busy, online, run,
+    branchCheckPendingOrFailed: query.isPending || query.isError,
+  }}>
     {!online && <p role="alert" className="inventory-warning">Mất kết nối. Không có hàng đợi ghi ngoại tuyến; kiểm tra kết quả thao tác đã gửi trước khi thử lại.</p>}
     {header}
     {(!branchInHeader || !branch) && <BranchHeader compact={compact} branchInHeader={branchInHeader} />}
@@ -96,7 +101,11 @@ function BranchHeader({ compact, branchInHeader }: { compact: boolean; branchInH
       </details>}
       {!owner && !compact && <p className="inventory-meta">Nhân viên chỉ làm việc tại chi nhánh được phân công.</p>}
     </>}
-    {action.message && <p role="alert" className="cp4-error">{action.message}</p>}
+    {action.message && <MessageBox tone="error">{action.message}</MessageBox>}
   </section>;
 }
-export function MissingBranch() { return <p role="status" className="inventory-warning">Chưa có chi nhánh hợp lệ để xem tồn kho hoặc xác nhận tồn đầu kỳ. Hãy xác thực chi nhánh ở phía trên.</p>; }
+export function MissingBranch() {
+  const { branchCheckPendingOrFailed } = useInventoryContext();
+  if (branchCheckPendingOrFailed) return null;
+  return <p role="status" className="inventory-warning">Chưa có chi nhánh hợp lệ để sử dụng chức năng này.</p>;
+}

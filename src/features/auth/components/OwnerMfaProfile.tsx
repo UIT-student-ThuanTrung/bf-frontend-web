@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { beginOwnerEnrollment, confirmOwnerEnrollment, type OwnerMfaEnrollment } from "../api/owner-mfa-api";
@@ -68,7 +69,7 @@ export function OwnerMfaProfile() {
       <OwnerMfaTotpInput code={code} onChange={setCode} pending={busy} />
     </> : <Input id="owner-mfa-password" type="password" autoComplete="current-password" label="Mật khẩu hiện tại"
       required disabled={busy} value={password} onChange={event => setPassword(event.target.value)} />}
-    {message && <p role="alert" className="text-red-700">{message}</p>}
+    {message && <MessageBox tone="error">{message}</MessageBox>}
     <Button type="submit" disabled={busy}>
       {busy ? "Đang xác thực…" : enrollment ? "Bật xác thực hai bước" : "Tiếp tục"}
     </Button>

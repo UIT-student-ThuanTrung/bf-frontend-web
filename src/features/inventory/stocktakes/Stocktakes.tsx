@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/shared/api/client";
@@ -117,8 +118,8 @@ export function Stocktakes() {
           onClick={async () => { const result = await active.refetch(); if (result.isSuccess) { navigate(current); setRevision(n => n + 1); } }}>Tải lại</button>
       </div>
     </header>
-    {action.message && <p role="alert">{action.message}</p>}
-    {notice && <p role="status">{notice}</p>}
+    {action.message && <MessageBox tone="error">{action.message}</MessageBox>}
+    {notice && <MessageBox tone="success">{notice}</MessageBox>}
     {active.isError ? <ReadError error={active.error} retry={() => void active.refetch()} /> :
       active.isLoading ? <p role="status">Đang tải kỳ…</p> :
       <fieldset disabled={context.busy || !context.online || stale || active.isFetching} className="min-w-0 space-y-3">

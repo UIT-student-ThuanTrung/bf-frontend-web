@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { ArrowLeft, Eye, EyeOff, Lock, Mail } from "lucide-react";
@@ -169,7 +170,7 @@ export function OwnerLoginPage() {
             {choices.map(tenant => <option key={tenant.id} value={tenant.id}>{tenant.tenantName}</option>)}
           </select>
         </label>
-        {action.message && <p role="alert" className="text-red-700">{action.message}</p>}
+        {action.message && <MessageBox tone="error">{action.message}</MessageBox>}
         <div className="flex gap-3">
           <button disabled={action.busy || loggingOut} className="rounded bg-blue-600 px-4 py-2 text-white">Tiếp tục</button>
           <button type="button" disabled={action.busy || loggingOut} onClick={() => void logout()}>Đăng xuất</button>
@@ -189,7 +190,7 @@ export function OwnerLoginPage() {
             ? <label className="block">Mã dự phòng<input type="password" autoComplete="off" required disabled={action.busy}
               className="mt-1 block w-full rounded border p-2" value={backupCode} onChange={event => setBackupCode(event.target.value)} /></label>
             : !recoveryToken && <OwnerMfaTotpInput code={code} onChange={setCode} pending={action.busy} />}
-          {action.message && <p role="alert" className="text-red-700">{action.message}</p>}
+          {action.message && <MessageBox tone="error">{action.message}</MessageBox>}
           <button disabled={action.busy} className="rounded bg-indigo-600 px-4 py-2 text-white">
             {action.busy ? "Đang xác thực…" : "Tiếp tục"}
           </button>

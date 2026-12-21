@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { shortCode } from "@/shared/auth/useStaffNames";
 import { businessLabel } from "@/shared/lib/business-labels";
 import { useEffect, useState } from "react";
@@ -113,7 +114,7 @@ function RecipeDetail({ scope, target, variantId, graph, materials }: { scope: (
     {current.data && <RecipeRead graph={graph} recipe={current.data} labels={labels} />}
     {history.isError && <ReadError error={history.error} retry={() => void history.refetch()} />}
     {unknown && <div role="alert" className="recipe-alert-box"><p>Chưa xác định kết quả công bố. Không tự gửi lại. Hãy đọc lịch sử máy chủ; một phiên bản giống nội dung chưa chứng minh là lần gửi này.</p><button disabled={action.busy || history.isFetching} onClick={() => { void history.refetch().then(result => { setChecked(result.isSuccess); setHistoryOpen(result.isSuccess); }); }}>Kiểm tra lịch sử máy chủ</button>{checked && <><label><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} />Tôi đã đối chiếu lịch sử; lần tiếp theo là thao tác tạo mới có chủ ý, có thể tạo thêm phiên bản.</label><button disabled={!ack || action.busy} onClick={() => { finishPublish(attemptKey); setUnknown(false); setChecked(false); setAck(false); }}>Cho phép thao tác mới</button></>}</div>}
-    {action.message && <p role="alert" className="cp4-error">{action.message}</p>}{validation && <p role="alert" id="recipe-validation" className="cp4-error">{validation}</p>}{success && <p role="status" className="cp4-success">{success}</p>}
+    {action.message && <MessageBox tone="error">{action.message}</MessageBox>}{validation && <p role="alert" id="recipe-validation" className="cp4-error">{validation}</p>}{success && <MessageBox tone="success">{success}</MessageBox>}
     {editor && owner.data && <form aria-label="Phiên bản công thức mới" onSubmit={e => { e.preventDefault(); submit(); }} aria-describedby={validation ? "recipe-validation" : undefined}><fieldset disabled={blocked}><legend>Phiên bản mới — nhập và xác nhận lại toàn bộ</legend><p style={{ color: "#64748b", fontSize: 13 }}>Không sao chép xác nhận tùy chọn từ phiên bản cũ. Công bố thành công không sửa lịch sử đơn hàng.</p><label>Hiệu lực từ (giờ Việt Nam; trống = thời điểm máy chủ)<input type="datetime-local" value={effective} onChange={e => setEffective(e.target.value)} /></label>
       {lines.map((line, index) => <fieldset key={line.key} style={{ background: "#ffffff" }}><legend>Nguyên liệu {index + 1}</legend><div className="recipe-row"><label>Nguyên liệu {index + 1}<select required value={line.ingredientId} onChange={e => updateLine(line.key, { ingredientId: e.target.value })}><option value="">Chọn nguyên liệu thô đang sử dụng</option>{materials.filter(item => item.kind === "RAW" && item.isActive).map(item => <option key={item.ingredientId} value={item.ingredientId}>{labels.get(item.ingredientId)} · đơn vị kho {item.baseUnit}</option>)}</select></label><label>Định lượng {index + 1}<input required inputMode="decimal" value={line.quantity} onChange={e => updateLine(line.key, { quantity: e.target.value })} /></label><label>Đơn vị {index + 1}<input required maxLength={30} value={line.unit} onChange={e => updateLine(line.key, { unit: e.target.value })} /></label><label>Hao hụt % {index + 1}<input required inputMode="decimal" value={line.wastePct} onChange={e => updateLine(line.key, { wastePct: e.target.value })} /></label><label>Hệ số tùy chỉnh {index + 1}<input inputMode="decimal" value={line.customFactor} onChange={e => updateLine(line.key, { customFactor: e.target.value })} /></label></div><p style={{ color: "#64748b", fontSize: 12 }}>Hệ số: số đơn vị công thức trong1 đơn vị kho; trống dùng quy đổi chuẩn của máy chủ.</p><div><button type="button" onClick={() => setLines(rows => rows.filter(row => row.key !== line.key))}>Xóa nguyên liệu {index + 1}</button></div></fieldset>)}
       <div><button type="button" onClick={() => setLines(rows => [...rows, blankLine()])}>Thêm nguyên liệu</button></div><OptionPolicies owner={owner.data} lines={lines} labels={labels} value={policies} change={setPolicies} /><div className="cp4-actions"><button className="primary" type="submit">Công bố phiên bản</button><button type="button" onClick={() => setEditor(false)}>Hủy bản nhập</button></div></fieldset></form>}
@@ -138,7 +139,7 @@ function RecipeRead({ recipe, labels, graph }: { graph: api.Owner; recipe: api.R
         <thead><tr><th>Nguyên liệu</th><th>Định lượng</th><th>Hao hụt</th><th>Quy đổi kho</th></tr></thead>
         <tbody>
           {recipe.lines.map(row => <tr key={row.ingredientId}>
-            <td><strong>{labels.get(row.ingredientId) ?? shortCode(row.ingredientId)}</strong></td>
+            <td><strong>{labels.get(row.ingredientId) ?? "Nguyên liệu chưa có tên"}</strong></td>
             <td>{row.quantity} {row.unit}</td>
             <td>hao hụt {row.wastePct}%</td>
             <td>quy đổi {row.conversionFactor} ({row.stockUnit})</td>
@@ -146,6 +147,16 @@ function RecipeRead({ recipe, labels, graph }: { graph: api.Owner; recipe: api.R
         </tbody>
       </table>
     </div>
-    {recipe.optionPolicies.map(policy => <details key={policy.optionGroupId}><summary>Nhóm {graph.optionGroups.find(group => group.optionGroupId === policy.optionGroupId)?.groupName ?? shortCode(policy.optionGroupId)}: {policy.impact === "DISPLAY_ONLY" ? "Chỉ hiển thị" : "Thay định lượng"}</summary>{policy.options.map(option => <p key={option.optionItemId}>{graph.optionGroups.find(group => group.optionGroupId === policy.optionGroupId)?.options.find(item => item.optionItemId === option.optionItemId)?.itemName ?? shortCode(option.optionItemId)}: {option.action === "NO_CHANGE" ? "Không đổi" : option.replacements.map(row => `${labels.get(row.ingredientId) ?? shortCode(row.ingredientId)}: ${row.quantity} ${row.unit}`).join("; ")}</p>)}</details>)}
+    {recipe.optionPolicies.map((policy, index) => {
+      const group = graph.optionGroups.find(item => item.optionGroupId === policy.optionGroupId);
+      return <details key={policy.optionGroupId}>
+        <summary>{group?.groupName ?? `Nhóm tùy chọn ${index + 1}`} · {policy.impact === "DISPLAY_ONLY" ? "Chỉ hiển thị" : "Thay định lượng"}</summary>
+        {policy.options.map((option, optionIndex) => <p key={option.optionItemId}>
+          {group?.options.find(item => item.optionItemId === option.optionItemId)?.itemName ?? `Tùy chọn ${optionIndex + 1}`} ·{" "}
+          {option.action === "NO_CHANGE" ? "Không đổi" : option.replacements.map(row =>
+            `${labels.get(row.ingredientId) ?? "Nguyên liệu chưa có tên"} · ${row.quantity} ${row.unit}`).join(", ")}
+        </p>)}
+      </details>;
+    })}
   </article>;
 }

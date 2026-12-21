@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { forgotPassword, resetPassword, validateResetToken } from "@/features/auth/api/auth-api";
@@ -115,15 +116,7 @@ export function ResetPasswordAndBranchPage() {
           onChange={(e) => setEmail(e.target.value)}
           required
         />
-        {forgotMsg && (
-          <p
-            className={`text-xs px-3 py-2 rounded-lg ${
-              forgotMsg.type === "ok" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-600"
-            }`}
-          >
-            {forgotMsg.text}
-          </p>
-        )}
+        {forgotMsg && <MessageBox tone={forgotMsg.type === "ok" ? "success" : "error"}>{forgotMsg.text}</MessageBox>}
         <Button type="submit" disabled={sendingEmail} className="w-full">
           {sendingEmail ? "Đang gửi..." : "Gửi yêu cầu đặt lại mật khẩu"}
         </Button>
@@ -154,15 +147,7 @@ export function ResetPasswordAndBranchPage() {
             Kiểm tra
           </Button>
         </div>
-        {tokenValidMsg && (
-          <p
-            className={`text-xs px-3 py-2 rounded-lg ${
-              tokenValidMsg.type === "ok" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-600"
-            }`}
-          >
-            {tokenValidMsg.text}
-          </p>
-        )}
+        {tokenValidMsg && <MessageBox tone={tokenValidMsg.type === "ok" ? "success" : "error"}>{tokenValidMsg.text}</MessageBox>}
         <Input
           id="rst-new-pass"
           label="Mật khẩu mới"
@@ -181,15 +166,7 @@ export function ResetPasswordAndBranchPage() {
           onChange={(e) => setConfirmPassword(e.target.value)}
           required
         />
-        {statusMsg && (
-          <p
-            className={`text-xs px-3 py-2 rounded-lg ${
-              statusMsg.type === "ok" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-600"
-            }`}
-          >
-            {statusMsg.text}
-          </p>
-        )}
+        {statusMsg && <MessageBox tone={statusMsg.type === "ok" ? "success" : "error"}>{statusMsg.text}</MessageBox>}
         <Button type="submit" disabled={submitting} className="w-full">
           {submitting ? "Đang xử lý..." : "Xác nhận đổi mật khẩu & Thu hồi phiên cũ"}
         </Button>

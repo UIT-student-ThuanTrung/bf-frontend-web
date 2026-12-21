@@ -1,5 +1,5 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useRefundOrder } from "@/features/pos/api/refund";
-import { useStaffNames, shortCode } from "@/shared/auth/useStaffNames";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getSessionEpoch } from "@/shared/auth/session";
@@ -8,6 +8,8 @@ import { formatDateTime, vietnamLocalTimeToIso } from "@/shared/lib/date-time";
 import { ReadError } from "@/shared/ui/ReadFeedback";
 import { reasonLabels } from "@/shared/lib/cancellation-reasons";
 import { unavailable } from "./activity";
+import { CopyReference } from "@/shared/ui/CopyReference";
+import { useActivityStaff } from "./use-activity-staff";
 import { cancellations, delivery, downloadCancellations, reasonText, type ReportFilters } from "./cancellations";
 
 function CancelledDish({ orderId, itemId }: { orderId: string; itemId: string }) {
@@ -19,8 +21,8 @@ function CancelledDish({ orderId, itemId }: { orderId: string; itemId: string })
 }
 
 export function CancellationHistory() {
+  const staff = useActivityStaff();
   const [expanded, expand] = useState<Record<string, boolean>>({});
-  const { names, person } = useStaffNames();
   const [filters, filter] = useState<ReportFilters>({});
   const [page, turn] = useState(0);
   const action = useAction();
@@ -52,7 +54,9 @@ export function CancellationHistory() {
       turn(0);
     }}>
       <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">
-        <label>Nhân viên<select name="actor"><option value="">Tất cả nhân viên</option>{Array.from(names, ([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+        <label>Nhân viên<select name="actor"><option value="">Tất cả</option>
+          {[...staff.names].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </select>{staff.isError && <small>Chưa tải được danh sách nhân viên.</small>}</label>
         <label>Lý do<select name="reason"><option value="">Tất cả</option>
           {Array.from(reasonLabels).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
         </select></label>
@@ -61,7 +65,7 @@ export function CancellationHistory() {
         <button className="primary">Lọc hủy món</button>
       </fieldset>
     </form>
-    {action.message && <p role="status">{action.message}</p>}
+    {action.message && <MessageBox>{action.message}</MessageBox>}
     {query.isError ? <ReadError error={query.error} retry={() => void query.refetch()} /> :
       query.isPaused ? <p role="alert">Chưa kết nối để đọc nhật ký.</p> :
       !data ? <p role="status">Đang đọc nhật ký…</p> : <>
@@ -76,11 +80,11 @@ export function CancellationHistory() {
             expand(current => ({ ...current, [row.eventId]: open }));
           }}>
           <summary className="cursor-pointer">
-            {formatDateTime(row.occurredAt, true)} · {reasonText(row.reason)} · {person(row.actorId)}
+            {formatDateTime(row.occurredAt, true)} · {reasonText(row.reason)} · {staff.names.get(row.actorId) ?? "Chưa xác định nhân viên"}
           </summary>
-          <p>Đơn {shortCode(row.orderId)}</p>
+          <CopyReference value={row.orderId} label="Sao chép mã tra cứu đơn" />
+          {row.itemId && <CopyReference value={row.itemId} label="Sao chép mã dòng món" />}
           {expanded[row.eventId] && row.itemId && <CancelledDish orderId={row.orderId} itemId={row.itemId} />}
-          <p>Dòng {row.itemId ? shortCode(row.itemId) : unavailable}</p>
           <p>{delivery(row.kitchenAcknowledged)}</p>
           <p>Trước · {unavailable}</p>
           <p>Sau · Đã ghi nhận hủy</p>

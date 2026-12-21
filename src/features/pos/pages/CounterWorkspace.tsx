@@ -1,4 +1,4 @@
-import { shortCode } from "@/shared/auth/useStaffNames";
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { closing, counter, reports, settle, type Opening, type Count } from "@/features/pos/api/shift";
@@ -66,8 +66,8 @@ export function CounterWorkspace({ device, disabled }: { device: string; disable
       </div>
       <button disabled={busy || state.isFetching} onClick={() => void refresh()}>Cập nhật ca</button>
     </div>
-    {message && <p role="status" className="cp4-success">{message}</p>}
-    {problem && <p role="alert" className="cp4-error">{problem}</p>}
+    {message && <MessageBox tone="success">{message}</MessageBox>}
+    {problem && <MessageBox tone="error">{problem}</MessageBox>}
     {retry ? <button disabled={busy || disabled} onClick={() => void submit(retry)}>Gửi lại đúng yêu cầu</button> :
       state.isError ? <ReadError error={state.error} retry={() => void refresh()} /> : !row ? <p>Đang kiểm tra ca…</p> : <>
         {row.status === "IDLE" && (row.configured ? <>
@@ -89,7 +89,7 @@ export function CounterWorkspace({ device, disabled }: { device: string; disable
         {row.status === "CLOSED" && (last && last.closedBy === getSessionSnapshot()?.claims.subject ?
           <button disabled={blocked} onClick={() => void submit({ shiftId: last.shiftId, counted: last.counted, note: last.note })}>Tiếp tục khóa ca</button> : <p>Chờ quản lý hoàn tất khóa ca.</p>)}
         {row.status === "OPEN" && row.shiftId && <>
-          <p>Đang mở · Ca {row.shiftId ? shortCode(row.shiftId) : "chưa xác định"}</p>
+          <p>Ca đang mở</p>
           {checking !== row.shiftId ? <button className="primary" disabled={blocked} onClick={() => { check(row.shiftId ?? ""); warn(""); notify(""); }}>Chốt ca / Bàn giao</button> : <>
             {preview.isError ? <ReadError error={preview.error} retry={() => void preview.refetch()} /> : !preview.data ? <p>Đang kiểm tra đơn treo…</p> : <>
               <p>{preview.data.blind ? "Chốt mù · Nhập số đếm trước khi xem đối soát." : preview.data.expectedCash != null && "Kỳ vọng " + dong(preview.data.expectedCash)}</p>
@@ -106,7 +106,7 @@ export function CounterWorkspace({ device, disabled }: { device: string; disable
         </>}
       </>}
     <h3>Biên bản của tôi tại quầy</h3>
-    {history.isError ? <ReadError error={history.error} retry={() => void history.refetch()} /> :
+    {history.isError ? (!state.isError && <ReadError error={history.error} retry={() => void history.refetch()} />) :
       !history.data ? <p>Đang tải biên bản…</p> : !history.data.length ? <p>Chưa có biên bản.</p> :
       history.data.map(item => <ShiftReport key={item.statement.shiftId} data={item.statement} status={item.status} />)}
   </section>;

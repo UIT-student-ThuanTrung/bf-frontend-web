@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useState, type FormEvent } from "react";
 import { useAction } from "@/shared/lib/use-action";
 import { formatVnd } from "@/shared/lib/format";
@@ -44,8 +45,8 @@ export function BranchMenuDialog({ scope, name, onClose }: { scope: BranchScope;
         const updated = await query.refetch();
         if (!signal.aborted && updated.isSuccess) setNotice("Đã dùng lại cấu hình mặc định.");
       })} />}
-    {notice && <p role="status">{notice}</p>}
-    {action.message && <p role="alert">{action.message}</p>}
+    {notice && <MessageBox tone="success">{notice}</MessageBox>}
+    {action.message && <MessageBox tone="error">{action.message}</MessageBox>}
   </Dialog>;
 }
 

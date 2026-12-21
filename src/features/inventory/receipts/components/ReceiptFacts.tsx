@@ -2,6 +2,7 @@ import { SupplierName } from "@/features/inventory/components/SupplierName";
 import { StaffName } from "@/shared/ui/StaffName";
 import { shortCode } from "@/shared/auth/useStaffNames";
 import { formatVnd } from "@/shared/lib/format";
+import { CopyReference } from "@/shared/ui/CopyReference";
 import { branchDate, formatCost, formatFactor, formatQuantity } from "@/features/inventory/lib/inventory-format";
 import type { PurchaseReceipt, ReceiptSummary } from "@/features/inventory/receipts/api/receipt-schemas";
 import { financialLabel } from "@/features/inventory/receipts/lib/receipt-input";
@@ -11,7 +12,7 @@ export function FinancialStatus({ receipt }: { receipt: Pick<ReceiptSummary, "st
 }
 export function ReceiptFacts({ receipt, timezone, branchName }: { receipt: PurchaseReceipt; timezone: string; branchName: string }) {
   return <><FinancialStatus receipt={receipt} /><dl className="inventory-details">
-    <div><dt>Mã phiếu</dt><dd><code>{shortCode(receipt.receiptId)}</code></dd></div>
+    <div><dt>Mã phiếu</dt><dd><code>{shortCode(receipt.receiptId)}</code><CopyReference value={receipt.receiptId} /></dd></div>
     <div><dt>Chi nhánh ghi nhận</dt><dd>{branchName}</dd></div>
     <div><dt>Người tạo / thời gian</dt><dd><StaffName fallback="Chưa có tên trong danh bạ. Xem mã đối chiếu bên dưới." id={receipt.createdBy} /><br />{branchDate(receipt.createdAt, timezone)}</dd></div>
     <div><dt>Người xác nhận / thời gian</dt><dd>{receipt.confirmedBy ? <StaffName fallback="Chưa có tên trong danh bạ. Xem mã đối chiếu bên dưới." id={receipt.confirmedBy} /> : "Chưa xác nhận"}{receipt.confirmedAt && <><br />{branchDate(receipt.confirmedAt, timezone)}</>}</dd></div>

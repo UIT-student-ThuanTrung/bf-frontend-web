@@ -2,15 +2,15 @@ import { useStaffNames } from "@/shared/auth/useStaffNames";
 import { businessLabel } from "@/shared/lib/business-labels";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Download, LayoutGrid, Map, Minus, Plus, Printer, QrCode, RefreshCw, RotateCw, Trash2 } from "lucide-react";
-import QRCode from "qrcode";
+import { LayoutGrid, Map, Minus, Plus, QrCode, RotateCw, Trash2 } from "lucide-react";
+import { Link } from "react-router";
+import { MessageBox } from "@/shared/ui/MessageBox";
 import {
   createArea,
   createTable,
   deleteArea,
   deleteTable,
   getTableOverview,
-  getTableQr,
   updateTableLayout,
   type DiningTableResponse,
   type TablePositionItem,
@@ -127,39 +127,6 @@ export function TableLayoutPage() {
 
   const hasUnsavedChanges = changedItems.length > 0;
   const selectedDraft = selectedTable ? drafts[selectedTable.id] : undefined;
-
-  const qrQuery = useQuery({
-    queryKey: ["tables", "qr", selectedTable?.id],
-    queryFn: () => getTableQr(selectedTable!.id, branch?.branchId),
-    enabled: Boolean(selectedTable?.id),
-    retry: false,
-  });
-
-  const [qrImageUrl, setQrImageUrl] = useState<string | null>(null);
-  const [copiedLink, setCopiedLink] = useState(false);
-
-  useEffect(() => {
-    const url = qrQuery.data?.qrUrl;
-    if (!url) {
-      setQrImageUrl(null);
-      return;
-    }
-    let cancelled = false;
-    void QRCode.toDataURL(url, {
-      width: 240,
-      margin: 1,
-      color: { dark: "#0f172a", light: "#ffffff" },
-    })
-      .then((dataUrl) => {
-        if (!cancelled) setQrImageUrl(dataUrl);
-      })
-      .catch(() => {
-        if (!cancelled) setQrImageUrl(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [qrQuery.data?.qrUrl]);
 
   function showNotice(msg: string) {
     setPageNotice(msg);
@@ -294,64 +261,6 @@ export function TableLayoutPage() {
     onError: (err) => setPageError(err instanceof ApiError ? err.message : "Không thể lưu sơ đồ bàn."),
   });
 
-  function handleDownloadQr() {
-    if (!qrImageUrl || !selectedTable) return;
-    const link = document.createElement("a");
-    link.href = qrImageUrl;
-    link.download = `QR-${selectedTable.tableCode || selectedTable.tableName}.png`;
-    link.click();
-  }
-
-  function handlePrintQrSticker() {
-    if (!qrImageUrl || !selectedTable) return;
-    const printWin = window.open("", "_blank", "width=420,height=560");
-    if (!printWin) return;
-    const esc = (s: string) =>
-      s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-    const areaLabel = esc(selectedTable.areaName ?? activeArea?.areaName ?? "");
-    const tableName = esc(selectedTable.tableName);
-    const tableCode = esc(selectedTable.tableCode);
-    printWin.document.write(`<!doctype html>
-<html lang="vi">
-<head>
-  <meta charset="utf-8" />
-  <title>Tem QR — ${tableName}</title>
-  <style>
-    body { margin: 0; padding: 24px; font-family: system-ui, -apple-system, sans-serif; display: flex; justify-content: center; background: #fff; }
-    .card { width: 280px; border: 2px solid #0f172a; border-radius: 16px; padding: 20px; text-align: center; }
-    .area { font-size: 12px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.05em; }
-    .name { font-size: 22px; font-weight: 800; color: #0f172a; margin: 4px 0 2px; }
-    .code { font-size: 12px; font-family: monospace; color: #64748b; margin-bottom: 14px; }
-    .qr { width: 200px; height: 200px; display: block; margin: 0 auto 14px; }
-    .hint { font-size: 12px; color: #334155; font-weight: 500; }
-    @media print { body { padding: 0; } }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <div class="area">${areaLabel}</div>
-    <div class="name">${tableName}</div>
-    <div class="code">${tableCode}</div>
-    <img class="qr" src="${qrImageUrl}" alt="QR ${tableName}" />
-    <div class="hint">Quét mã QR để xem thực đơn &amp; gọi món</div>
-  </div>
-  <script>window.onload = function () { window.print(); };</script>
-</body>
-</html>`);
-    printWin.document.close();
-  }
-
-  async function handleCopyQrLink() {
-    const url = qrQuery.data?.qrUrl;
-    if (!url || !navigator.clipboard) return;
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopiedLink(true);
-      window.setTimeout(() => setCopiedLink(false), 2000);
-    } catch {
-      // Clipboard bị chặn trong ngữ cảnh không hỗ trợ
-    }
-  }
 
   const createAreaMut = useMutation({
     mutationFn: () =>
@@ -477,17 +386,9 @@ export function TableLayoutPage() {
 
   return (
     <div className="space-y-4">
-      {pageError && (
-        <div className="bg-red-50 border border-red-200 text-red-700 text-xs font-medium px-4 py-3 rounded-xl">
-          {pageError}
-        </div>
-      )}
+      {pageError && <MessageBox tone="error">{pageError}</MessageBox>}
 
-      {pageNotice && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium px-4 py-3 rounded-xl">
-          {pageNotice}
-        </div>
-      )}
+      {pageNotice && <MessageBox tone="success">{pageNotice}</MessageBox>}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left 2/3: Area Tabs & Interactive Floor Plan */}
@@ -498,7 +399,7 @@ export function TableLayoutPage() {
                 Sơ đồ Bố trí Bàn {activeArea ? `— ${activeArea.areaName} (${areaTables.length} bàn)` : "(Chưa có khu vực)"}
               </h2>
               <p className="text-xs text-slate-500">
-                Quản lý khu vực phục vụ, bố trí sơ đồ mặt bằng, dồn ghế và mã QR đặt món từng bàn
+                Quản lý khu vực phục vụ, bố trí sơ đồ mặt bằng, và sức chứa theo từng bàn
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -667,7 +568,7 @@ export function TableLayoutPage() {
         {/* Right 1/3: Table Inspector & QR */}
         <div className="bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-6 space-y-5 h-fit">
           <div className="flex items-center justify-between">
-            <h3 className="text-base font-semibold text-slate-900">Chi tiết &amp; Mã QR Bàn</h3>
+            <h3 className="text-base font-semibold text-slate-900">Chi tiết bàn</h3>
             {selectedTable && <Badge status="info">{selectedTable.areaName}</Badge>}
           </div>
 
@@ -746,29 +647,12 @@ export function TableLayoutPage() {
                 </div>
               )}
 
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-6 flex flex-col items-center gap-3 text-center">
-                <div className="h-44 w-44 rounded-xl bg-white border border-slate-200 flex items-center justify-center shadow-inner p-2">
-                  {qrImageUrl ? (
-                    <img
-                      src={qrImageUrl}
-                      alt={`Mã QR ${selectedTable.tableName}`}
-                      className="w-full h-full object-contain"
-                    />
-                  ) : (
-                    <QrCode className="w-24 h-24 text-slate-300" />
-                  )}
-                </div>
-                <div>
-                  <p className="font-semibold text-slate-900">{selectedTable.tableName}</p>
-                  <p className="text-xs font-mono text-slate-500">{selectedTable.tableCode}</p>
-                </div>
-                <p className="text-xs text-slate-500">
-                  {qrQuery.isLoading
-                    ? "Đang tạo mã QR..."
-                    : qrImageUrl
-                      ? "Quét mã QR để xem thực đơn & gọi món tại bàn"
-                      : "Bấm làm mới để tải mã QR bàn"}
-                </p>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <p className="font-semibold text-slate-900">{selectedTable.tableName} · {selectedTable.tableCode}</p>
+                <p className="mt-2 text-sm text-slate-600">Thu ngân cấp mã gọi món có thời hạn từ POS khi bàn trống và ca đang mở.</p>
+                <Link to="/pos/tables" className="mt-3 inline-flex items-center gap-2 font-semibold text-blue-700">
+                  <QrCode size={18} aria-hidden="true" /> Sang POS để cấp QR
+                </Link>
               </div>
 
               <div className="space-y-2 text-sm">
@@ -787,33 +671,6 @@ export function TableLayoutPage() {
               </div>
 
               <div className="flex flex-col gap-2">
-                <Button onClick={handlePrintQrSticker} disabled={!qrImageUrl} className="w-full">
-                  <Printer className="w-4 h-4" /> In tem QR dán bàn
-                </Button>
-                <div className="grid grid-cols-2 gap-2">
-                  <Button variant="secondary" onClick={handleDownloadQr} disabled={!qrImageUrl} className="w-full">
-                    <Download className="w-4 h-4" /> Tải ảnh PNG
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    onClick={() => void handleCopyQrLink()}
-                    disabled={!qrQuery.data?.qrUrl}
-                    className="w-full"
-                  >
-                    {copiedLink ? (
-                      <>
-                        <Check className="w-4 h-4 text-emerald-600" /> Đã sao chép
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-4 h-4" /> Sao chép link
-                      </>
-                    )}
-                  </Button>
-                </div>
-                <Button variant="ghost" onClick={() => void qrQuery.refetch()} className="w-full">
-                  <RefreshCw className="w-4 h-4" /> Làm mới mã QR
-                </Button>
                 <Button
                   variant="danger"
                   disabled={deleteTableMut.isPending || isEditMode}
@@ -825,7 +682,7 @@ export function TableLayoutPage() {
               </div>
             </>
           ) : (
-            <p className="text-sm text-slate-500">Chọn một bàn để xem chi tiết và mã QR.</p>
+            <p className="text-sm text-slate-500">Chọn một bàn để xem chi tiết.</p>
           )}
         </div>
       </div>

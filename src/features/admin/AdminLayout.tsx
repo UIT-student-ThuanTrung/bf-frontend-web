@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { ChevronDown, LogOut, Menu, UserCircle2 } from "lucide-react";
@@ -24,6 +25,7 @@ interface NavGroup {
 
 const NAV_GROUPS: NavGroup[] = [
   { id: "dashboard", label: "Tổng quan", to: "/admin/dashboard" },
+  { id: "orders", label: "Đơn hàng", to: "/admin/orders" },
   {
     id: "menu-tables",
     label: "Thực đơn & Bàn",
@@ -39,7 +41,6 @@ const NAV_GROUPS: NavGroup[] = [
     children: [
       { to: "/admin/printers", label: "Máy in & Két tiền" },
       { to: "/admin/kitchen-stations", label: "Trạm KDS Bếp/Bar" },
-      { to: "/admin/orders", label: "Đơn hàng & Hoàn đơn" },
     ],
   },
   {
@@ -238,12 +239,12 @@ export function AdminLayout() {
               aria-label="Đăng xuất"
               disabled={loggingOut}
               onClick={() => void logout()}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white/15 hover:bg-white/25 transition-colors whitespace-nowrap"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg bg-white/15 px-2.5 py-1.5 text-xs font-semibold transition-colors hover:bg-white/25 xl:min-h-0"
             >
               <LogOut className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden xl:inline">Đăng xuất</span>
             </button>
-            <button type="button" aria-label="Menu quản trị" aria-controls="store-admin-navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(!mobileOpen)} className="rounded-lg bg-white/15 p-2 lg:hidden">
+            <button type="button" aria-label="Menu quản trị" aria-controls="store-admin-navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(!mobileOpen)} className="grid h-11 w-11 place-items-center rounded-lg bg-white/15 lg:hidden">
               <Menu aria-hidden="true" className="h-4 w-4" />
             </button>
           </div>
@@ -251,7 +252,7 @@ export function AdminLayout() {
       </header>
 
       <main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 p-3 sm:p-6">
-        {branchAction.message && <p role="alert" className="mb-4 text-sm text-red-700">{branchAction.message}</p>}
+        {branchAction.message && <MessageBox tone="error">{branchAction.message}</MessageBox>}
         <Outlet />
       </main>
     </div>

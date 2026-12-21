@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { businessLabel } from "@/shared/lib/business-labels";
 import { shortCode } from "@/shared/auth/useStaffNames";
 import { useState } from "react";
@@ -46,6 +47,6 @@ function OutboxRecovery({ receiptId, refresh }: { receiptId: string; refresh: ()
       {query.data.filter(event => event.receiptId === receiptId).map(event => <div key={event.eventId}><p>Sự kiện {shortCode(event.eventId)} · {businessLabel(event.status)} · {event.attempts} lần thử</p>{event.status === "DEAD" && <button disabled={context.busy || !context.online} onClick={() => void action.run(async signal => { await replayOutbox(event.eventId, signal); setMessage("Đã yêu cầu xếp lại hàng đợi. Kiểm tra sổ quỹ trước khi ghi chi lần nữa."); await query.refetch(); await refresh(); })}>Xếp lại khoản chi {shortCode(event.eventId)}</button>}</div>)}
     </>}
     <button disabled={context.busy || !context.online} onClick={() => void action.run(async signal => { const delivered = await dispatchOutbox(signal); setMessage(`Đã chuyển ${delivered} khoản chi của chi nhánh. Kiểm tra trạng thái từng phiếu trong sổ quỹ.`); await query.refetch(); await refresh(); })}>{action.busy ? "Đang gửi…" : "Gửi các khoản chi đang chờ của chi nhánh"}</button>
-    {message && <p role="status">{message}</p>}{action.message && <p role="alert" className="cp4-error">{action.message}</p>}
+    {message && <MessageBox>{message}</MessageBox>}{action.message && <MessageBox tone="error">{action.message}</MessageBox>}
   </section>;
 }

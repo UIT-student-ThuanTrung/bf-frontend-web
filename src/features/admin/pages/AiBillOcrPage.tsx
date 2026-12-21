@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { Camera, CheckCircle2, FileImage, Sparkles, Upload, X } from "lucide-react";
+import { Camera, FileImage, Sparkles, Upload, X } from "lucide-react";
+import { MessageBox } from "@/shared/ui/MessageBox";
 import {
   extractBillOcr,
   recordBillOcrReview,
@@ -213,13 +214,10 @@ export function AiBillOcrPage() {
         </div>
       </div>
 
-      {error && <p className="text-xs text-red-600 bg-red-50 px-4 py-2.5 rounded-lg border border-red-200">{error}</p>}
+      {error && <MessageBox tone="error">{error}</MessageBox>}
 
       {reviewSuccess && (
-        <div className="bg-emerald-50 border border-emerald-300 rounded-xl px-4 py-3 flex items-center gap-2 text-sm text-emerald-900">
-          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-          Đã lưu nội dung kiểm tra ({correctedCount} trường đã chỉnh sửa). Tồn kho chưa thay đổi. Hãy tạo và xác nhận phiếu nhập để ghi tăng kho.
-        </div>
+        <MessageBox tone="success">{`Đã lưu nội dung kiểm tra (${correctedCount} trường đã chỉnh sửa). Tồn kho chưa thay đổi. Hãy tạo và xác nhận phiếu nhập để ghi tăng kho.`}</MessageBox>
       )}
 
       {!bill ? (

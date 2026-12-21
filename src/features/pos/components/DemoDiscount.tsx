@@ -1,4 +1,4 @@
-import { shortCode } from "@/shared/auth/useStaffNames";
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError, errorMessage } from "@/shared/api/client";
@@ -127,7 +127,7 @@ export function DemoDiscount({ order, disabled, lock, refresh }: {
         <label>Phạm vi <select value={target} onChange={event => choose(event.target.value)}>
           <option value="">Cả đơn</option>
           {order.items.filter(line => line.status !== "CANCELLED").map(line => (
-            <option key={line.orderItemId} value={line.orderItemId}>{line.quote.productName ?? shortCode(line.quote.variantId)} {line.quote.variantName}</option>
+            <option key={line.orderItemId} value={line.orderItemId}>{line.quote.productName ?? line.quote.variantName ?? "Món chưa có tên"} {line.quote.productName && line.quote.variantName}</option>
           ))}
         </select></label>
         <label>Kiểu giảm <select value={kind} onChange={event => setKind(event.target.value === "AMOUNT" ? "AMOUNT" : "PERCENT")}>
@@ -154,7 +154,7 @@ export function DemoDiscount({ order, disabled, lock, refresh }: {
         <label>PIN phê duyệt<input required type="password" autoComplete="off" inputMode="numeric" pattern="[0-9]{4}" maxLength={4}
           value={pin} onChange={event => setPin(event.target.value.replace(/[^0-9]/g, ""))} /></label>
       </fieldset>}
-      {message && <p role="status">{message}</p>}
+      {message && <MessageBox>{message}</MessageBox>}
       <button className="primary" disabled={disabled || busy || (!!approval && !pending && !approvers.data?.length)}>
         {pending ? "Gửi lại yêu cầu giảm giá" : approval ? "Xác nhận phê duyệt" : "Áp dụng giảm giá"}
       </button>

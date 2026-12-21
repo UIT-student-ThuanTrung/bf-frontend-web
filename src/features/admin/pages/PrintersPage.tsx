@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Printer, ShieldAlert, Lock, Trash2 } from "lucide-react";
@@ -5,6 +6,7 @@ import {
   createPrinter,
   deletePrinter,
   listPrintAuditLogs,
+  listPrintJobs,
   listPrinters,
   openCashDrawer,
   testPrinter,
@@ -14,10 +16,29 @@ import {
   type PrinterRole,
 } from "@/features/kds/api/kds-api";
 import { ApiError } from "@/shared/api/client";
+import { getSessionEpoch } from "@/shared/auth/session";
+import { formatDateTime } from "@/shared/lib/date-time";
 import { useActiveBranch } from "@/shared/auth/branch-context";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Input } from "@/shared/ui/Input";
+import { ReadError } from "@/shared/ui/ReadFeedback";
+
+const documentLabels: Record<string, string> = {
+  KITCHEN_TICKET: "Phiếu bếp", CUP_LABEL: "Tem ly", PRE_BILL: "Phiếu tạm tính",
+  RECEIPT: "Hóa đơn", CASH_DRAWER: "Mở két tiền", TEST_PAGE: "In thử",
+};
+
+const actionLabels: Record<string, string> = {
+  QUEUED: "Đang chờ in", DISPATCHING: "Đang chuyển tới máy in", PRINTED: "Đã in",
+  FAILED: "In thất bại", REROUTED: "Đã chuyển máy dự phòng", CANCELLED: "Đã hủy",
+  CREATED: "Đã tạo lệnh", CLAIMED: "Thiết bị đã nhận lệnh", REPRINTED: "Đã in lại",
+  RETRIED: "Đã thử lại", DRAWER_OPENED: "Đã mở két tiền",
+};
+
+const printerRoles: Record<PrinterRole, string> = {
+  CASHIER_RECEIPT: "Hóa đơn thu ngân", KITCHEN: "Bếp", BAR: "Quầy pha chế", CUP_LABEL: "Tem ly",
+};
 
 /**
  * Figma WEB-02 — Quản lý Máy in (LAN/USB/BT), Failover & Két tiền, nối trực tiếp kitchen-service /api/v1/print.
@@ -58,6 +79,13 @@ export function PrintersPage() {
   const auditsQuery = useQuery({
     queryKey: ["print", "audit-logs", branch?.branchId],
     queryFn: () => listPrintAuditLogs(branch?.branchId),
+  });
+  const queueKey = ["print", "jobs", getSessionEpoch(), branch?.branchId];
+  const queue = useQuery({
+    queryKey: queueKey,
+    enabled: !!branch,
+    queryFn: ({ signal }) => listPrintJobs(branch!.branchId, signal),
+    refetchInterval: 8_000,
   });
 
   const printers = printersQuery.data ?? [];
@@ -102,7 +130,11 @@ export function PrintersPage() {
 
   const testPrintMut = useMutation({
     mutationFn: (id: string) => testPrinter(id, branch?.branchId),
-    onSuccess: () => setPageNotice({ type: "ok", text: "Đã gửi lệnh in thử (TEST_PAGE) vào hàng đợi Print Hub." }),
+    onSuccess: () => {
+      setPageNotice({ type: "ok", text: "Đã đưa lệnh in thử vào hàng đợi in." });
+      void queryClient.invalidateQueries({ queryKey: queueKey });
+      void queryClient.invalidateQueries({ queryKey: ["print", "audit-logs"] });
+    },
     onError: (err) =>
       setPageNotice({ type: "err", text: err instanceof ApiError ? err.message : "Không thể gửi lệnh in thử." }),
   });
@@ -149,7 +181,7 @@ export function PrintersPage() {
     e.preventDefault();
     setDrawerError(null);
     if (drawerReason.trim().length < 5) {
-      setDrawerError("Quy định US-31: Mở két tiền thủ công bắt buộc nhập lý do rõ ràng (tối thiểu 5 ký tự).");
+      setDrawerError("Nhập lý do mở két tiền thủ công, tối thiểu 5 ký tự.");
       return;
     }
     openDrawerMut.mutate();
@@ -157,17 +189,7 @@ export function PrintersPage() {
 
   return (
     <div className="space-y-6">
-      {pageNotice && (
-        <div
-          className={`text-xs font-medium px-4 py-3 rounded-xl border ${
-            pageNotice.type === "ok"
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : "bg-red-50 border-red-200 text-red-700"
-          }`}
-        >
-          {pageNotice.text}
-        </div>
-      )}
+      {pageNotice && <MessageBox tone={pageNotice.type === "ok" ? "success" : "error"}>{pageNotice.text}</MessageBox>}
 
       {/* Printers Table */}
       <div className="bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-6 space-y-4">
@@ -180,7 +202,10 @@ export function PrintersPage() {
               Cấu hình máy in nhiệt LAN/USB/Bluetooth và cơ chế tự động chuyển máy in dự phòng
             </p>
           </div>
-          <Button onClick={() => setShowModal(true)}>+ Thêm máy in</Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <a href="#print-queue" className="text-sm font-semibold text-blue-700 hover:underline">Xem hàng đợi in</a>
+            <Button onClick={() => setShowModal(true)}>+ Thêm máy in</Button>
+          </div>
         </div>
 
         {printersQuery.isLoading ? (
@@ -211,11 +236,11 @@ export function PrintersPage() {
                     </td>
                     <td className="py-3 px-3">
                       <Badge status="info">
-                        {p.role} • {p.connectionType} • {p.commandProtocol ?? "ESC_POS"}
+                        {printerRoles[p.role]} • {p.connectionType} • {p.commandProtocol ?? "ESC_POS"}
                       </Badge>
                     </td>
                     <td className="py-3 px-3 font-mono text-xs text-slate-700">
-                      {p.ipAddress ? `${p.ipAddress}:${p.port ?? 9100}` : p.deviceIdentifier ?? "—"} ({p.paperWidth ?? "MM_80"})
+                      {p.ipAddress ? `${p.ipAddress}:${p.port ?? 9100}` : "—"} ({p.paperWidth === "MM_58" ? "58 mm" : "80 mm"})
                     </td>
                     <td className="py-3 px-3">
                       <Badge status={p.cashDrawerEnabled ? "success" : "neutral"}>
@@ -254,7 +279,7 @@ export function PrintersPage() {
             <h3 className="text-base font-semibold text-slate-900 flex items-center gap-2">
               <Lock className="w-4 h-4 text-amber-600" /> Bảo vệ Két tiền
             </h3>
-            <Badge status="danger">PRE_BILL cấm mở két</Badge>
+            <Badge status="neutral">Phiếu tạm tính không mở két</Badge>
           </div>
           {printers.length > 0 && (
             <div className="space-y-1">
@@ -302,18 +327,49 @@ export function PrintersPage() {
                   className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs"
                 >
                   <div>
-                    <p className="font-semibold text-slate-900">{a.reason ?? a.action}</p>
+                    <p className="font-semibold text-slate-900">{a.reason ?? documentLabels[a.documentType ?? ""] ?? "Lệnh in"}</p>
                     <p className="text-slate-500">
-                      {a.actorName ?? "Staff"} {a.createdAt ? `• ${a.createdAt}` : ""}
+                      {printers.find(p => p.id === a.printerId)?.name ?? "Máy in chưa xác định"}
+                      {a.createdAt && <> · <time dateTime={a.createdAt}>{formatDateTime(a.createdAt)}</time></>}
                     </p>
                   </div>
-                  <Badge status="warning">{a.action}</Badge>
+                  <Badge status="warning">{actionLabels[a.action] ?? "Đã ghi nhật ký"}</Badge>
                 </div>
               ))}
             </div>
           )}
         </div>
       </div>
+
+      <section id="print-queue" className="scroll-mt-24 space-y-4 rounded-2xl border border-slate-200 bg-white p-6" aria-labelledby="print-queue-title">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="print-queue-title" className="text-base font-semibold">Hàng đợi in</h2>
+          <Button variant="secondary" disabled={!branch || queue.isFetching} onClick={() => void queue.refetch()}>Làm mới hàng đợi</Button>
+        </div>
+        {!branch ? <p>Chọn chi nhánh để xem hàng đợi in.</p> :
+          queue.isError ? <ReadError error={queue.error} retry={() => void queue.refetch()} /> :
+          queue.isPending ? <p role="status">Đang tải lệnh in…</p> :
+          queue.data.length === 0 ? <p>Chi nhánh chưa có lệnh in.</p> :
+          <div className="max-h-96 overflow-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="sticky top-0 bg-slate-50">
+                <tr>{["Lệnh in", "Máy in", "Thời gian gửi", "Trạng thái"].map(label => <th className="px-3 py-2" key={label}>{label}</th>)}</tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {queue.data.map(job => <tr key={job.id}>
+                  <td className="p-3">{documentLabels[job.documentType] ?? "Lệnh in"}</td>
+                  <td className="p-3">{job.printerName ?? (job.printerId ? "Máy in hiện không khả dụng" : "Chưa có máy in đích")}</td>
+                  <td className="p-3"><time dateTime={job.createdAt}>{formatDateTime(job.createdAt)}</time></td>
+                  <td className="p-3">
+                    <Badge status={job.status === "PRINTED" ? "success" : job.status === "FAILED" ? "danger" : "warning"}>
+                      {actionLabels[job.status] ?? "Chưa rõ trạng thái"}
+                    </Badge>
+                  </td>
+                </tr>)}
+              </tbody>
+            </table>
+          </div>}
+      </section>
 
       {/* Add Printer Modal */}
       {showModal && (

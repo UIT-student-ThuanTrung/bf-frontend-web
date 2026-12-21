@@ -29,6 +29,8 @@ function toPosTable(tb: DiningTableResponse): PosTable {
   return {
     id: tb.id,
     orderId: tb.currentOrderId ?? undefined,
+    orderCode: tb.currentOrderCode ?? undefined,
+    billing: tb.status === "BILLING",
     locked: tb.isLocked ?? undefined,
     name: tb.tableName,
     area: tb.areaName,
@@ -58,6 +60,7 @@ function Tables() {
   const book = !!user?.branchId && (user.role === "CASHIER" || user.role === "WAITER");
   const holds = useReservations(book && !queue);
   const [activeTable, setActiveTable] = useState<PosTable | null>(null);
+  const [paymentRequested, setPaymentRequested] = useState(false);
 
 
   const overviewQuery = useQuery({
@@ -260,10 +263,13 @@ function Tables() {
                   amountText={tb.currentAmount ? formatVnd(tb.currentAmount) : "—"}
                   onClick={() => setActiveTable(posTb)}
                 />
-                {user?.role === "CASHIER" && tb.currentOrderId && (
+                {user?.role === "CASHIER" && tb.currentOrderId && tb.currentAmount !== 0 && (
                   <button
                     type="button"
-                    onClick={() => setActiveTable(posTb)}
+                    onClick={() => {
+                      setPaymentRequested(true);
+                      setActiveTable(posTb);
+                    }}
                     className="w-full min-h-12 py-1 text-base font-semibold text-[var(--color-bg-primary,#0070f4)] bg-blue-50 hover:bg-blue-100 rounded-md transition-colors"
                   >
                     VietQR / Thanh toán
@@ -279,9 +285,14 @@ function Tables() {
         <OrderModal
           onWaiterShift={setWaiterShift}
           table={activeTable}
+          paymentRequested={paymentRequested}
           tables={allTables.map(toPosTable)}
           reservationId={arrival}
-          onClose={() => { setArrival(undefined); setActiveTable(null); }}
+          onClose={() => {
+            setPaymentRequested(false);
+            setArrival(undefined);
+            setActiveTable(null);
+          }}
           onTableUpdate={handleTableUpdate}
         />
       )}

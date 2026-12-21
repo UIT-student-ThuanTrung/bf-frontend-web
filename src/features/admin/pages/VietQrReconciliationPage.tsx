@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { useState } from "react";
 import { OrderList } from "@/features/orders/OrderList";
 import { reviewCredit, readReviewOrder } from "@/features/pos/api/tickets";
@@ -22,7 +23,7 @@ function Review({orderId, reference, refresh}: {orderId: string; reference: stri
   const [problem, setProblem] = useState("");
   const [credit, setCredit] = useState<Awaited<ReturnType<typeof reviewCredit>>>();
   const [done, setDone] = useState(false);
-  if (done) return <p role="status">Đã ghi nhận đối soát.</p>;
+  if (done) return <MessageBox tone="success">Đã ghi nhận đối soát.</MessageBox>;
   return <form className="grid gap-2" onSubmit={async event => {
     event.preventDefault();
     if (busy) return;
@@ -41,7 +42,7 @@ function Review({orderId, reference, refresh}: {orderId: string; reference: stri
   }}>
     {credit && <><p>Giao dịch {credit.transactionId} · {formatVnd(credit.amount)}</p>
       <label>Lý do xác nhận <input name="reason" maxLength={255} required className="rounded border p-2" /></label></>}
-    {problem && <p role="alert">{problem}</p>}
+    {problem && <MessageBox tone="error">{problem}</MessageBox>}
     <Button type="submit" disabled={busy}>{credit ? "Xác nhận đối soát" : "Kiểm tra khoản nhận"}</Button>
   </form>;
 }

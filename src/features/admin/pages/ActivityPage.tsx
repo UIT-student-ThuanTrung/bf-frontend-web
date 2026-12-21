@@ -1,4 +1,5 @@
-import { useStaffNames, roleName, shortCode } from "@/shared/auth/useStaffNames";
+import { MessageBox } from "@/shared/ui/MessageBox";
+import { roleName } from "@/shared/auth/useStaffNames";
 import { useState } from "react";
 import { Navigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -7,7 +8,9 @@ import { getSessionEpoch } from "@/shared/auth/session";
 import { useAction } from "@/shared/lib/use-action";
 import { formatDateTime, vietnamLocalTimeToIso } from "@/shared/lib/date-time";
 import { ReadError } from "@/shared/ui/ReadFeedback";
-import { actions, posActions, authActions, priceActions, actionLabels, activity, display, downloadActivity, unavailable, type Filters } from "./activity";
+import { actions, posActions, authActions, priceActions, actionLabels, activity, display, downloadActivity, type Filters } from "./activity";
+import { CopyReference } from "@/shared/ui/CopyReference";
+import { useActivityStaff } from "./use-activity-staff";
 
 import { CancellationHistory } from "./CancellationHistory";
 
@@ -47,7 +50,7 @@ function Sources() {
 }
 
 function History({ prices, auth, pos }: { prices: boolean; auth: boolean; pos: boolean }) {
-  const { names, person } = useStaffNames();
+  const staff = useActivityStaff();
   const [filters, filter] = useState<Filters>({ prices, auth, pos });
   const [page, turn] = useState(0);
   const action = useAction();
@@ -91,7 +94,9 @@ function History({ prices, auth, pos }: { prices: boolean; auth: boolean; pos: b
       turn(0);
     }}>
       <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 items-end border-0 p-0">
-        <label>Nhân viên<select name="actor"><option value="">Tất cả nhân viên</option>{Array.from(names, ([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+        <label>Nhân viên<select name="actor"><option value="">Tất cả</option>
+          {[...staff.names].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </select>{staff.isError && <small>Chưa tải được danh sách nhân viên.</small>}</label>
         <label>Thao tác<select name="action"><option value="">Tất cả</option>
           {Object.entries(prices ? priceActions : auth ? authActions : pos ? posActions : actions).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
         </select></label>
@@ -100,7 +105,7 @@ function History({ prices, auth, pos }: { prices: boolean; auth: boolean; pos: b
         <button className="primary">Lọc nhật ký</button>
       </fieldset>
     </form>
-    {action.message && <p role="status" className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-medium text-blue-800">{action.message}</p>}
+    {action.message && <MessageBox>{action.message}</MessageBox>}
     {query.isError ? <ReadError error={query.error} retry={() => void query.refetch()} /> :
       query.isPaused ? <p role="alert" className="cp4-error">Chưa kết nối để đọc nhật ký.</p> :
       !data ? <p role="status" className="text-sm text-slate-500">Đang đọc nhật ký…</p> : <>
@@ -108,15 +113,15 @@ function History({ prices, auth, pos }: { prices: boolean; auth: boolean; pos: b
         <div className="space-y-2.5">
           {data.entries.map(row => <details className="break-all rounded-xl border border-slate-200 bg-white p-4 shadow-sm" key={row.eventKey}>
             <summary className="cursor-pointer text-sm font-medium text-slate-800">
-              {formatDateTime(row.occurredAt, true)} · {actionLabels[row.action]} · {person(row.actorId)}
-              {names.has(row.resourceId) && <> · Đối tượng: {names.get(row.resourceId)}</>}
+              {formatDateTime(row.occurredAt, true)} · {actionLabels[row.action]} · {staff.names.get(row.actorId) ?? "Chưa xác định nhân viên"}
             </summary>
             <div className="mt-3 grid gap-2 border-t border-slate-100 pt-3 text-sm text-slate-700 sm:grid-cols-2">
-              <p>Đối tượng · {names.get(row.resourceId) ?? shortCode(row.resourceId)}</p>
-              {row.detailId && <p>Dòng {shortCode(row.detailId)}</p>}
-              {row.requesterId && <p>Người yêu cầu · {person(row.requesterId)}</p>}
+              {staff.names.has(row.resourceId) && <p>Đối tượng · {staff.names.get(row.resourceId)}</p>}
+              <CopyReference value={row.resourceId} label="Sao chép mã đối tượng" />
+              {row.detailId && <CopyReference value={row.detailId} label="Sao chép mã dòng" />}
+              {row.requesterId && <p>Người yêu cầu · {staff.names.get(row.requesterId) ?? "Chưa xác định"}</p>}
               {row.amount != null && <p>Số tiền hoàn · {row.amount.toLocaleString("vi-VN")} đ</p>}
-              <p>Thiết bị · {row.deviceId ? shortCode(row.deviceId) : unavailable}</p>
+              {row.deviceId ? <CopyReference value={row.deviceId} label="Sao chép mã thiết bị" /> : <p>Thiết bị · Chưa có dữ liệu</p>}
               <p className="sm:col-span-2 rounded-lg bg-slate-50 p-2.5">Trước · {roleName(display(row.beforeValue))}</p>
               <p className="sm:col-span-2 rounded-lg bg-emerald-50/60 p-2.5">Sau · {roleName(display(row.afterValue))}</p>
             </div>

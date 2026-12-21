@@ -1,3 +1,4 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { shortCode } from "@/shared/auth/useStaffNames";
 import { useState } from "react";
 import { ApiError } from "@/shared/api/client";
@@ -32,6 +33,6 @@ export function ReceiptApprovalDialog({ target, close, approved }: { target: App
       <p>Sai PIN 3 lần sẽ bị server khóa duyệt 5 phút. PIN được xóa sau mỗi lần gửi.</p>
       <button className="primary" disabled={!selected}>{action.busy ? "Đang xin phê duyệt…" : "Xin phê duyệt"}</button>
     </fieldset></form>}
-    {action.message && <p role="alert" className="cp4-error">{action.message}</p>}
+    {action.message && <MessageBox tone="error">{action.message}</MessageBox>}
   </Dialog>;
 }

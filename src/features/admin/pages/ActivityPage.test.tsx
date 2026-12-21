@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { startSession, endSession } from "@/shared/auth/session";
-import { token, tenantId, branchA, branchB, otherId, receiptId, json, mockInventory, inventoryView } from "@/test/inventory-fixtures";
+import { token, tenantId, branchA, branchB, otherId, receiptId, json, defaultInventoryResponse, mockInventory as mockApi, inventoryView } from "@/test/inventory-fixtures";
 import { activity, activityCsv, downloadActivity } from "./activity";
 import { cancellations, cancellationCsv, downloadCancellations } from "./cancellations";
 import { ActivityPage } from "./ActivityPage";
@@ -14,18 +14,31 @@ const response = { tenantId, branchId: branchA, fromInclusive: "2025-12-01T00:00
   toExclusive: "2026-12-01T00:00:00Z", entries: [row], hasMore: false };
 const login = (role = "OWNER") => startSession(token({ role, branch_id: branchA }));
 
+function mockInventory(handler = defaultInventoryResponse) {
+  return mockApi(async (url, options) => {
+    if (url.endsWith("/auth/staffs")) {
+      return json([
+        { userId: otherId, tenantId, fullName: "Nhân viên Lan", username: "lan" },
+        { userId: receiptId, tenantId, fullName: "Nhân viên Huy", username: "huy" },
+      ]);
+    }
+    return handler(url, options);
+  });
+}
+
 it("ignores unrequested fields, shows missing devices and keeps only filtered CSV columns", async () => {
   login();
   const requests = mockInventory(async () => json(response));
   inventoryView(<ActivityPage />);
-  fireEvent.click(await screen.findByText(/Nhân viên #2222/));
+  fireEvent.click(await screen.findByText(/Xuất hủy · Nhân viên Lan/));
   expect(screen.getByText("Thiết bị · Chưa có dữ liệu")).toBeInTheDocument();
   expect(screen.getByText("Trước · 8.000")).toBeInTheDocument();
   expect(screen.queryByText(/private text/)).toBeNull();
   fireEvent.change(screen.getByLabelText("Thao tác"), { target: { value: "WASTE" } });
+  fireEvent.change(screen.getByLabelText("Nhân viên"), { target: { value: otherId } });
   fireEvent.click(screen.getByText("Lọc nhật ký"));
-  await screen.findByText(/Nhân viên #2222/);
-  expect(requests.mock.calls.some(([url]) => url.includes("action=WASTE"))).toBe(true);
+  await screen.findByText(/Xuất hủy · Nhân viên Lan/);
+  expect(requests.mock.calls.some(([url]) => url.includes("action=WASTE") && url.includes("actor=" + otherId))).toBe(true);
   const page = await activity({}, 0, new AbortController().signal);
   expect(activityCsv(page.entries)).not.toContain("private text");
   expect(activityCsv(page.entries)).toContain("Xuất hủy");
@@ -40,8 +53,8 @@ it("displays verified approval device and requester and excludes sensitive field
   inventoryView(<ActivityPage />);
   fireEvent.click(screen.getByText("Hoàn tiền và phê duyệt"));
   fireEvent.click(await screen.findByText(/Duyệt hoàn tiền · Nhân viên/));
-  screen.getByText("Thiết bị · #" + branchA.slice(0, 8));
-  screen.getByText("Người yêu cầu · Nhân viên #" + receiptId.slice(0, 8));
+  screen.getByRole("button", { name: "Sao chép mã thiết bị" });
+  screen.getByText("Người yêu cầu · Nhân viên Huy (huy)");
   const page = await activity({ pos: true, action: "REFUND_APPROVAL" }, 0, new AbortController().signal);
   expect(requests.mock.calls.some(([url]) => url.includes("action=REFUND_APPROVAL"))).toBe(true);
   expect(activityCsv(page.entries)).toContain(branchA);
@@ -143,7 +156,7 @@ it.each([
     ? { ...response, entries: [cancelled] } : response));
   inventoryView(<ActivityPage />);
   if (cancellation) fireEvent.click(screen.getByText("Hủy món"));
-  await screen.findByText(/Nhân viên #2222/);
+  await screen.findByText(/16:00:00 · .* · Nhân viên Lan/);
 
   fireEvent.change(screen.getByLabelText(/Từ lúc/), { target: { value: "2026-10-01T00:15" } });
   fireEvent.change(screen.getByLabelText(/Đến trước/), { target: { value: "2026-10-01T16:15" } });

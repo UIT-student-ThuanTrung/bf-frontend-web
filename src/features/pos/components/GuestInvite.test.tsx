@@ -3,8 +3,13 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { GuestInvite } from "./GuestInvite";
 import { apiClient } from "@/shared/api/client";
+import QRCode from "qrcode";
 
-vi.mock("@/shared/api/client", () => ({ apiClient: vi.fn().mockRejectedValue(new Error("stop after capture")) }));
+vi.mock("@/shared/api/client", async original => ({
+  ...await original<typeof import("@/shared/api/client")>(),
+  apiClient: vi.fn().mockRejectedValue(new Error("stop after capture")),
+}));
+vi.mock("qrcode", () => ({ default: { toDataURL: vi.fn().mockResolvedValue("data:image/png;base64,cXJjb2Rl") } }));
 vi.mock("@/shared/auth/session", () => ({ getSessionSignal: () => new AbortController().signal }));
 vi.mock("../api/tickets", () => ({
   orderDrawers: async () => [{ shiftId: "shift" }],
@@ -30,4 +35,17 @@ it("excludes locked tables, sold-out items and inactive variants from the guest 
   await waitFor(() => expect(apiClient).toHaveBeenCalledWith("/api/v1/orders/guest-tables", expect.objectContaining({
     body: { tableId: "table", shiftId: "shift", dishes: [{ variant: "available", name: "available · M", price: 35000, groups: [] }] },
   })));
+});
+
+it("encodes the guest route and opens the same link for testing", async () => {
+  const id = "6b148ee0-ead2-44d5-8e95-97731fd85074";
+  vi.mocked(apiClient).mockResolvedValueOnce({ invite: id, orderId: id, deadline: new Date(Date.now() + 60_000).toISOString() });
+  render(<QueryClientProvider client={new QueryClient()}>
+    <GuestInvite tables={[{ id, area: "A", name: "1", status: "AVAILABLE" }]} />
+  </QueryClientProvider>);
+  fireEvent.click(screen.getByText("QR gọi món tại bàn"));
+  fireEvent.click(screen.getByText("A · 1"));
+  const url = location.origin + "/guest#" + id;
+  expect(await screen.findByRole("link", { name: "Mở trang gọi món để thử" })).toHaveAttribute("href", url);
+  expect(QRCode.toDataURL).toHaveBeenCalledWith(url, expect.objectContaining({ margin: 4 }));
 });

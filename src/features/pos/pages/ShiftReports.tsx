@@ -1,5 +1,5 @@
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { StaffName } from "@/shared/ui/StaffName";
-import { shortCode } from "@/shared/auth/useStaffNames";
 import { useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { branchShifts, settle, type BranchShift, type Statement } from "@/features/pos/api/shift";
@@ -33,7 +33,7 @@ export function ShiftReport({ data: s, status }: { data: Statement; status: stri
     <summary>Biên bản · {s.label} · {time(s.countedAt)} · {statusName(status)}</summary>
     <div ref={ref} className="shift-report">
       <h3>{s.label} · {statusName(status)}</h3>
-      <p>Ca {shortCode(s.shiftId)} · {time(s.openedAt)} – {time(s.countedAt)}</p>
+      <p>Mở ca {time(s.openedAt)} · Chốt ca {time(s.countedAt)}</p>
       <p>Người mở <StaffName id={s.openedBy} /> · Người chốt <StaffName id={s.closedBy} /></p>
       <p>Tổng đơn {s.orders} · Đơn hủy {s.cancelled}</p>
       <p>{s.dineInOrders != null && s.takeawayOrders != null
@@ -95,7 +95,7 @@ export function BranchShifts({ disabled }: { disabled: boolean }) {
       <h3>Ca tại chi nhánh</h3>
       <button disabled={busy || query.isFetching} onClick={() => void query.refetch()}>Tải lại danh sách ca</button>
     </div>
-    {message && <p role="status" className="cp4-success">{message}</p>}
+    {message && <MessageBox tone="success">{message}</MessageBox>}
     {query.isError ? <ReadError error={query.error} retry={() => void query.refetch()} /> : !query.data ? <p>Đang tải ca…</p> : <>
       <div className="shift-kpi-grid" aria-label="Tổng quan ca chi nhánh">
         <div className="shift-kpi-card is-primary"><span className="shift-kpi-label">Tổng số ca</span><strong className="shift-kpi-value">{query.data.length}</strong></div>
@@ -110,7 +110,7 @@ export function BranchShifts({ disabled }: { disabled: boolean }) {
           <strong>{row.label} · {statusName(row.status)}</strong>
           <span className={row.status === "OPEN" ? "shift-pill is-open" : row.status === "VARIANCE_REVIEW" ? "shift-pill is-warning" : "shift-pill is-locked"}>{statusName(row.status)}</span>
         </div>
-        <p style={{ margin: 0, color: "#64748b", fontSize: 13 }}>{time(row.openedAt)} · Ca {shortCode(row.shiftId)} · Người mở <StaffName id={row.openedBy} /></p>
+        <p style={{ margin: 0, color: "#64748b", fontSize: 13 }}>Mở ca lúc {time(row.openedAt)} · Người mở <StaffName id={row.openedBy} /></p>
         {row.statement && <ShiftReport data={row.statement} status={row.status} />}
         {row.approvedBy && <p style={{ margin: 0, fontSize: 13 }}>Đã duyệt bởi <StaffName id={row.approvedBy} /> · {row.approvalReason}</p>}
         {((row.status === "OPEN" && row.openedBy !== actor) ||
@@ -122,7 +122,7 @@ export function BranchShifts({ disabled }: { disabled: boolean }) {
       </article>)}
     </>}
     {selected && <Dialog title={(approve ? "Duyệt chênh lệch · " : "Chốt thay · ") + selected.label} busy={busy} onClose={() => select(undefined)}>
-      <p>Ca {shortCode(selected.shiftId)}</p>
+      <p>{selected.label} · Mở lúc {time(selected.openedAt)}</p>
       {approve && selected.statement && <p>Chênh lệch {dong(selected.statement.variance)} · {selected.statement.note}</p>}
       <form onSubmit={submit}>
         <fieldset disabled={busy}>
@@ -130,7 +130,7 @@ export function BranchShifts({ disabled }: { disabled: boolean }) {
           <label><span>Lý do{selected.status !== "CLOSED" && <RequiredMark />}</span><input name="reason" required maxLength={1000} defaultValue={selected.status === "CLOSED" ? selected.approvalReason ?? selected.statement?.note : ""} readOnly={selected.status === "CLOSED"} /></label>
           <label><span>PIN đã đăng ký<RequiredMark /></span><input type="password" name="pin" required inputMode="numeric" pattern="[0-9]{4}" maxLength={4} autoComplete="off" /></label>
         </fieldset>
-        {problem && <p role="alert">{problem}</p>}
+        {problem && <MessageBox tone="error">{problem}</MessageBox>}
         <button className="primary" disabled={blocked}>Xác nhận bằng PIN</button>
       </form>
     </Dialog>}
