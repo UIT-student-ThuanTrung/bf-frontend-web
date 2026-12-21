@@ -1,0 +1,76 @@
+.cp4-dialog:has(.order-picker[open]) {
+  width: min(1240px, 97vw);
+  max-width: 97vw;
+  max-height: 96dvh;
+  padding: clamp(8px, 1.5vw, 20px);
+}
+.sale-ticket details.order-picker { min-width: 0; padding: 8px; }
+.order-picker summary span { font-size: 13px; }
+.picker-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(330px, 2fr);
+  gap: 14px;
+  height: min(72dvh, 780px);
+  min-height: 300px;
+}
+.picker-list, .picker-panel, .picker-panel form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+.picker-panel, .picker-options, .picker-grid, .picker-list { overflow: auto; }
+.picker-panel {
+  background: white;
+  border: 1px solid #dbe4ef;
+  border-radius: 14px;
+  padding: 12px;
+}
+.picker-panel form, .picker-options, .picker-grid { flex: 1; }
+.picker-panel form { margin: 0; }
+.picker-tools, .picker-title, .picker-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.picker-tools input, .picker-title strong { flex: 1; min-width: 0; }
+.picker-tools select { max-width: 36%; min-width: 0; }
+.picker-tools button, .picker-title button { white-space: nowrap; }
+.picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 184px), 1fr));
+  align-content: start;
+  gap: 10px;
+  padding: 3px;
+}
+.order-picker .picker-grid button {
+  text-align: left;
+  justify-content: flex-start;
+  padding: 10px;
+  white-space: normal;
+  min-height: 64px;
+  border-radius: 12px;
+}
+.picker-grid small { display: block; margin-top: 3px; font-size: 13px; color: #415671; }
+.picker-title strong { font-size: 17px; }
+.picker-empty { margin: auto; text-align: center; padding: 24px; color: #52657a; }
+.picker-options { padding: 4px; }
+.order-picker .picker-options fieldset { margin: 0 0 10px; gap: 4px; padding: 10px; }
+.picker-options legend { font-weight: 600; }
+.order-picker fieldset label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.order-picker input[type=checkbox] { min-width: 20px; min-height: 20px; }
+.picker-row { flex-wrap: wrap; align-items: end; margin-bottom: 8px; }
+.picker-row label { flex: 1; min-width: 72px; }
+.picker-row input { text-align: center; }
+.order-picker button.primary { justify-content: space-between; min-height: 50px; font-size: 16px; }
+@media (max-width: 820px) {
+  .picker-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 74dvh; }
+  .picker-layout[data-detail="true"] .picker-list, .picker-layout[data-detail="false"] .picker-panel { display: none; }
+  .picker-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .picker-grid button { flex-direction: column; align-items: flex-start; }
+  .picker-tools { flex-wrap: wrap; }
+  .picker-tools input[type=search] { flex-basis: 100%; }
+  .picker-tools select { max-width: none; flex: 1; }
+  .picker-panel { padding: 8px; }
+}

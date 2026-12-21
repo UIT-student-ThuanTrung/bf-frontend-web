@@ -171,7 +171,7 @@ export async function menu(signal: AbortSignal) {
   const c = scope();
   const variant = z.object({ id: uuid, sizeName: z.string(), basePrice: money, isActive: z.boolean() });
   const product = z.object({ id: uuid, tenantId: uuid, productName: z.string(), status: z.enum(["ACTIVE","INACTIVE","OUT_OF_STOCK"]),
-    isAvailable: z.boolean(), unavailableReason: optional,
+    isAvailable: z.boolean(), unavailableReason: optional, imageUrl: optional, categoryName: optional, categoryId: optional,
     variants: variant.array(), isTopping: z.boolean() }) satisfies z.ZodType<Schema["Catalog_ProductResponse"]>;
   const products = product.array().parse(await apiClient("/api/v1/products", { signal, params: { isTopping: false, branchId: c.branchId } }));
   if (products.some(p => p.tenantId !== c.tenantId)) throw new ApiError("Thực đơn không thuộc gian hàng.", 403);

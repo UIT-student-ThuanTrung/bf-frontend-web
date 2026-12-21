@@ -1,3 +1,4 @@
+import { PhotoPicker, ProductPhoto } from "@/features/catalog/ProductPhoto";
 import { MessageBox } from "@/shared/ui/MessageBox";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -63,6 +64,7 @@ export function MenuCatalogPage() {
   const [editingProduct, setEditingProduct] = useState<ProductResponse | null>(null);
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
   const [formCode, setFormCode] = useState("");
+  const [photo, setPhoto] = useState("");
   const [formName, setFormName] = useState("");
   const [formCatId, setFormCatId] = useState("");
   const [formPrice, setFormPrice] = useState("35000");
@@ -127,10 +129,12 @@ export function MenuCatalogPage() {
           unit: formUnit.trim() || "Phần",
           variants: variants.length > 0 ? variants : undefined,
           isTopping: formIsTopping,
+          imageUrl: photo || undefined,
           status: editingProduct.status,
         });
       }
       return createProduct({
+        imageUrl: photo || undefined,
         categoryId: formCatId,
         productCode: formCode.trim() || undefined,
         productName: formName.trim(),
@@ -184,6 +188,7 @@ export function MenuCatalogPage() {
     setPageError(null);
     setEditingProduct(null);
     setFormCode("");
+    setPhoto("");
     setFormName("");
     setFormCatId(selectedCat !== "ALL" ? selectedCat : categories[0].id);
     setFormPrice("35000");
@@ -197,6 +202,7 @@ export function MenuCatalogPage() {
     setPageError(null);
     setEditingProduct(p);
     setFormCode(p.productCode);
+    setPhoto(p.imageUrl ?? "");
     setFormName(p.productName);
     setFormCatId(p.categoryId);
     setFormPrice(String(p.price));
@@ -396,6 +402,7 @@ export function MenuCatalogPage() {
                 {filteredProducts.map((p) => (
                   <tr key={p.id} className="hover:bg-slate-50/70">
                     <td className="py-3 px-3">
+                      <ProductPhoto url={p.imageUrl} />
                       <p className="font-semibold text-slate-900">{p.productName}</p>
                       <p className="text-xs text-slate-500">{p.productCode}</p>
                     </td>
@@ -487,6 +494,7 @@ export function MenuCatalogPage() {
               />
             </div>
 
+            <PhotoPicker value={photo} original={editingProduct?.imageUrl} change={setPhoto} />
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="space-y-1.5">
                 <label htmlFor="prod-cat" className="block text-sm font-medium text-slate-900">
