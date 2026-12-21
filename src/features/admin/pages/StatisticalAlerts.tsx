@@ -1,3 +1,4 @@
+import { DashboardCancellations } from "./DashboardCancellations";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { BranchShift } from "@/features/pos/api/shift";
@@ -96,6 +97,7 @@ export function StatisticalAlerts({ today, shifts, enabled, epoch, tenant, branc
   const statements = days.map(day => peakStatement(day, shifts));
   const peak = statements[0];
   const cash = assess(statements.map(s => s ? Math.abs(Number(s.variance)) : undefined));
+  const [journal, setJournal] = useState(false);
   const [showReasons, setShowReasons] = useState(false);
   const weekday = new Date(days[0]).toLocaleDateString("vi-VN", { weekday: "long", timeZone: "UTC" });
   const sent = useRef(new Set<string>());
@@ -122,10 +124,14 @@ export function StatisticalAlerts({ today, shifts, enabled, epoch, tenant, branc
         {rates.isError ? <p role="alert">Chưa tải được lịch sử hủy món. <button type="button" className="font-semibold text-blue-700" onClick={() => void rates.refetch()}>Thử lại hủy món</button></p>
           : rates.isPaused ? <p>Đang ngoại tuyến.</p>
           : rates.data ? <Metric title="Hủy món đã gửi bếp" result={rates.data} hint="Xem lại lý do hủy trước khi kết luận."
-              detail={rates.data.reasons.length > 0 && <details onToggle={event => setShowReasons(event.currentTarget.open)}>
+              detail={<>{rates.data.reasons.length > 0 && <details onToggle={event => setShowReasons(event.currentTarget.open)}>
                 <summary className={action}>Xem lượt hủy theo nhân viên và lý do</summary>
                 {showReasons && <Reasons rows={rates.data.reasons} />}
-              </details>}>
+              </details>}
+              <button type="button" aria-expanded={journal} className="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white"
+                onClick={() => setJournal(!journal)}>{journal ? "Đóng nhật ký hủy món" : "Xem từng món bị hủy"}</button>
+              {journal && <DashboardCancellations key={days[0]} day={days[0]} branch={branch} />}
+              </>}>
               <p className="text-xl font-bold">{number(rates.data.events)} lượt hủy · {number(rates.data.sold)} món đã bán</p>
               <p>Một lượt có thể hủy nhiều món. Khi bán ít, mỗi lượt hủy làm tỷ lệ thay đổi nhiều.</p>
             </Metric>
