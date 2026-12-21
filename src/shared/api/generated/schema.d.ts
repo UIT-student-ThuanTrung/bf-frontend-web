@@ -3485,7 +3485,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description CASHIER/WAITER · current branch only */
+        /** @description CASHIER/WAITER/KITCHEN · current branch only */
         get: operations["currentStaffBranch"];
         put?: never;
         post?: never;
