@@ -3495,6 +3495,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Renew web session using a valid single-use refresh credential
+         * @description Single-use opaque credential, bound to the original staff identity, tenant, branch and security revisions. Access lasts at most 15 minutes; the session expires eight hours after PIN login without sliding renewal.
+         */
+        post: operations["Auth_refreshOwnerSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5872,6 +5892,10 @@ export interface components {
             /** Format: date-time */
             verifiedAt?: string;
             options?: components["schemas"]["Catalog_OptionQuote"][];
+            /** @description Display snapshot from Catalog at quote time */
+            productName?: string;
+            /** @description Display snapshot from Catalog at quote time */
+            variantName?: string;
         };
         Catalog_QuoteV2Request: {
             /** Format: int32 */
@@ -18703,6 +18727,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    Auth_refreshOwnerSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Auth_StaffRefreshRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Auth_ApiResponseStaffLoginResponse"];
+                };
             };
         };
     };
