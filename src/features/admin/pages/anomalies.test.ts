@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { BranchShift } from "@/features/pos/api/shift";
-import { assess, cancellations, comparisonDays, peakVariance } from "./anomalies";
+import { assess, cancellationStats, comparisonDays, peakStatement } from "./anomalies";
 
 it("compares yesterday only with the previous eight matching weekdays across years", () => {
   const days = comparisonDays("2027-01-01");
@@ -23,15 +23,15 @@ it("withholds alerts for missing observations and zero dispersion", () => {
 
 it("counts cancellation events per 100 sold units without double counting categories", () => {
   const item = { label: "", detail: "", units: 40, amount: 100, dimension: "ITEM" } as const;
-  expect(cancellations([])).toBeUndefined();
-  expect(cancellations([item])).toBe(0);
-  expect(cancellations([item, { ...item, dimension: "CATEGORY" }, { ...item, dimension: "CANCEL", units: 2 }])).toBe(5);
+  expect(cancellationStats([]).rate).toBeUndefined();
+  expect(cancellationStats([item]).rate).toBe(0);
+  expect(cancellationStats([item, { ...item, dimension: "CATEGORY" }, { ...item, dimension: "CANCEL", units: 2 }])).toEqual({ sold: 40, events: 2, rate: 5 });
 });
 
 it("uses the maximum magnitude on the local count date only for final shifts", () => {
   const shift = (status: string, variance: string, countedAt = "2026-12-20T17:00:00Z") =>
     ({ status, statement: { variance, countedAt } }) as BranchShift;
-  expect(peakVariance("2026-12-21", [shift("CLOSED", "10"), shift("LOCKED", "-70"),
-    shift("VARIANCE_REVIEW", "101"), shift("CLOSED", "90", "2026-12-20T16:59:59Z")])).toBe(70);
-  expect(peakVariance("2026-12-21", [])).toBeUndefined();
+  expect(peakStatement("2026-12-21", [shift("CLOSED", "10"), shift("LOCKED", "-70"),
+    shift("VARIANCE_REVIEW", "101"), shift("CLOSED", "90", "2026-12-20T16:59:59Z")])?.variance).toBe("-70");
+  expect(peakStatement("2026-12-21", [])).toBeUndefined();
 });

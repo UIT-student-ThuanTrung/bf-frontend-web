@@ -6,19 +6,22 @@ export function comparisonDays(today: string) {
     new Date(Date.parse(today) - (1 + 7 * week) * 86400000).toISOString().slice(0, 10));
 }
 
-export function cancellations(rows: Row[]) {
+export function cancellationStats(rows: Row[]) {
   const count = (dimension: Row["dimension"]) =>
     rows.reduce((n, row) => row.dimension === dimension ? n + row.units : n, 0);
   const sold = count("ITEM");
-  return sold ? 100 * count("CANCEL") / sold : undefined;
+  const events = count("CANCEL");
+  return { sold, events, rate: sold ? 100 * events / sold : undefined };
 }
 
-export function peakVariance(day: string, shifts: BranchShift[]) {
-  let peak: number | undefined;
+export function peakStatement(day: string, shifts: BranchShift[]) {
+  let peak: BranchShift["statement"];
   for (const { status, statement } of shifts) {
     if (!statement || !["CLOSED", "LOCKED"].includes(status)) continue;
     const date = new Date(Date.parse(statement.countedAt) + 7 * 3600000).toISOString().slice(0, 10);
-    if (date === day) peak = Math.max(peak ?? 0, Math.abs(Number(statement.variance)));
+    if (date === day && (!peak || Math.abs(Number(statement.variance)) > Math.abs(Number(peak.variance)))) {
+      peak = statement;
+    }
   }
   return peak;
 }
