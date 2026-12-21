@@ -46,7 +46,10 @@ export function StationFormModal({
     printer.active && (printer.role === "KITCHEN" || printer.role === "BAR"),
   );
   const selectedPrinter = printers.find((printer) => printer.id === printerChoice);
-  const tenantId = useSession()?.claims.tenantId;
+  const session = useSession();
+  const tenantId = session?.claims.tenantId;
+  const owner = session?.claims.role === "OWNER";
+  const [serviceMode, setServiceMode] = useState(initial?.serviceMode ?? "KDS");
   const epoch = getSessionEpoch();
   const registration = useAction();
   const [screenName, setScreenName] = useState("");
@@ -110,6 +113,10 @@ export function StationFormModal({
       return;
     }
 
+    if (serviceMode === "PRINTER" && (!printerChoice || printerChoice === LEGACY_PRINTER)) {
+      setFormError("Chọn máy in bếp hoặc bar đã đăng ký cho trạm này.");
+      return;
+    }
     const printerId = printerChoice !== originalPrinter ? selectedPrinter?.id : undefined;
     if (printerChoice && printerChoice !== originalPrinter && !printerId) {
       setFormError("Máy in đã chọn không còn khả dụng. Vui lòng chọn lại.");
@@ -120,6 +127,7 @@ export function StationFormModal({
 
     if (mode === "edit" && initial) {
       onSubmitEdit(initial.id, {
+        ...(owner && serviceMode !== (initial.serviceMode ?? "KDS") ? { serviceMode } : {}),
         areaCode: initial.areaCode,
         areaName: trimmedName,
         printerId,
@@ -131,6 +139,7 @@ export function StationFormModal({
       });
     } else {
       onSubmitCreate({
+        ...(owner && serviceMode !== "KDS" ? { serviceMode } : {}),
         areaName: trimmedName,
         printerId,
         kdsDeviceId: trimmedDevice || undefined,
@@ -173,6 +182,21 @@ export function StationFormModal({
           readOnly
           className="bg-slate-100 text-slate-500 cursor-not-allowed"
         />
+
+        {owner && <fieldset className="grid gap-2 rounded-lg border p-3">
+          <legend className="px-1 font-semibold">Cách nhận món mới</legend>
+          {(["KDS", "PRINTER", "MANUAL"] as const).map(value => (
+            <label key={value} className="flex min-h-10 items-center gap-2">
+              <input type="radio" name="serviceMode" checked={serviceMode === value}
+                disabled={isSubmitting} onChange={() => setServiceMode(value)} />
+              {{ KDS: "KDS · Theo dõi trên màn hình", PRINTER: "Máy in bếp · xác nhận trên POS", MANUAL: "Thủ công · xác nhận trên POS" }[value]}
+            </label>
+          ))}
+          {serviceMode !== "KDS" && <p className="text-sm text-amber-900">
+            Khi bếp nhận phiếu, hệ thống yêu cầu trừ kho. Không thể hủy món sau khi gửi.
+            {serviceMode === "PRINTER" ? " Cần bật in tự động cho máy đã chọn." : " Báo món cho bếp trực tiếp."}
+          </p>}
+        </fieldset>}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>

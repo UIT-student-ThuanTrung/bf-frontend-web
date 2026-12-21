@@ -6,7 +6,9 @@ export type PrinterConnectionType = "LAN" | "USB" | "BLUETOOTH";
 export type PaperWidth = "MM_58" | "MM_80" | "LABEL_40X30" | "LABEL_50X30";
 export type PrinterProtocol = "ESC_POS" | "TSPL" | "ZPL" | "HTML";
 
+export type ServiceMode = "KDS" | "PRINTER" | "MANUAL";
 export interface PrepAreaResponse {
+  serviceMode?: ServiceMode;
   id: string;
   tenantId: string;
   branchId: string;
@@ -24,6 +26,7 @@ export interface PrepAreaResponse {
 }
 
 export interface CreatePrepAreaRequest {
+  serviceMode?: ServiceMode;
   areaCode?: string;
   areaName: string;
   printerId?: string;
@@ -36,6 +39,7 @@ export interface CreatePrepAreaRequest {
 }
 
 export interface UpdatePrepAreaRequest {
+  serviceMode?: ServiceMode;
   areaCode?: string;
   areaName?: string;
   printerId?: string;
@@ -147,6 +151,7 @@ export function listPrintJobs(branchId: string, signal: AbortSignal) {
 export type BackendKitchenItemStatus = "QUEUED" | "IN_PROGRESS" | "DONE" | "SERVED" | "CANCELLED";
 
 export interface KitchenTicketItemResponse {
+  serviceMode?: ServiceMode;
   servingTableName?: string | null;
   id: string;
   ticketId: string;

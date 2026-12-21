@@ -187,6 +187,9 @@ export function KitchenStationsPage() {
                       <dd className="mt-1 break-words font-medium text-slate-900">{st.printerName || <Badge status="warning">Chưa gán máy in</Badge>}</dd>
                       {st.printerIp && <dd className="break-all text-xs text-slate-600">{st.printerIp}:{st.printerPort ?? 9100}</dd>}
                     </div>
+                    <div><dt>Cách nhận món</dt><dd className="font-semibold">
+                      {st.serviceMode === "MANUAL" ? "Thủ công" : st.serviceMode === "PRINTER" ? "Máy in bếp" : "Màn hình bếp"}
+                    </dd></div>
                     {st.kdsDeviceId && (
                       <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 sm:col-span-2">
                         <dt className="text-xs text-slate-600">Màn hình bếp</dt>

@@ -3515,6 +3515,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/kitchen/items/{ticketItemId}/manual-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description CASHIER/WAITER, active branch, full non-KDS line only, idempotent target. */
+        post: operations["Kitchen_confirmManualItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kitchen/prep-areas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Kitchen_listPreparationStations"];
+        put?: never;
+        post: operations["Kitchen_createPreparationStation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kitchen/prep-areas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["Kitchen_updatePreparationStation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7657,6 +7706,11 @@ export interface components {
             /** Format: int64 */
             prepDurationSeconds?: number;
             canUndo?: boolean;
+            /**
+             * @description OWNER only on write. Single-stage local/demo. Snapshot per sent ticket.
+             * @enum {string}
+             */
+            serviceMode?: "KDS" | "MANUAL" | "PRINTER";
         };
         Order_EqualBillRequest: {
             /** Format: int32 */
@@ -8865,6 +8919,51 @@ export interface components {
         MenuOptionAssignment: {
             previous: string[];
             groups: string[];
+        };
+        Kitchen_StationSettings: {
+            /**
+             * @description OWNER only on write. Single-stage local/demo. Snapshot per sent ticket.
+             * @enum {string}
+             */
+            serviceMode?: "KDS" | "MANUAL" | "PRINTER";
+            areaName?: string;
+            areaCode?: string;
+            printerName?: string;
+            printerIp?: string;
+            /** Format: uuid */
+            kdsDeviceId?: string;
+            /** Format: uuid */
+            printerId?: string;
+            printerPort?: number;
+            sortOrder?: number;
+            isDefault?: boolean;
+            isActive?: boolean;
+            clearPrinter?: boolean;
+        };
+        Kitchen_StationView: {
+            /**
+             * @description OWNER only on write. Single-stage local/demo. Snapshot per sent ticket.
+             * @enum {string}
+             */
+            serviceMode?: "KDS" | "MANUAL" | "PRINTER";
+            areaName?: string;
+            areaCode?: string;
+            printerName?: string;
+            printerIp?: string;
+            /** Format: uuid */
+            kdsDeviceId?: string;
+            /** Format: uuid */
+            printerId?: string;
+            printerPort?: number;
+            sortOrder?: number;
+            isDefault?: boolean;
+            isActive?: boolean;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: uuid */
+            tenantId?: string;
         };
     };
     responses: never;
@@ -18750,6 +18849,118 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Auth_ApiResponseStaffLoginResponse"];
+                };
+            };
+        };
+    };
+    Kitchen_confirmManualItem: {
+        parameters: {
+            query: {
+                target: "DONE" | "SERVED";
+            };
+            header?: never;
+            path: {
+                ticketItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success?: boolean;
+                        data?: components["schemas"]["Kitchen_KitchenTicketItemResponse"];
+                    };
+                };
+            };
+        };
+    };
+    Kitchen_listPreparationStations: {
+        parameters: {
+            query?: {
+                branchId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success?: boolean;
+                        data?: components["schemas"]["Kitchen_StationView"][];
+                    };
+                };
+            };
+        };
+    };
+    Kitchen_createPreparationStation: {
+        parameters: {
+            query?: {
+                branchId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Kitchen_StationSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success?: boolean;
+                        data?: components["schemas"]["Kitchen_StationView"];
+                    };
+                };
+            };
+        };
+    };
+    Kitchen_updatePreparationStation: {
+        parameters: {
+            query?: {
+                branchId?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Kitchen_StationSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        success?: boolean;
+                        data?: components["schemas"]["Kitchen_StationView"];
+                    };
                 };
             };
         };
