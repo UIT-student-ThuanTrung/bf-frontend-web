@@ -3373,6 +3373,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ai/sales/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Ai_salesHistory"];
+        put?: never;
+        post: operations["Ai_askSales"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -8644,6 +8660,56 @@ export interface components {
             /** Format: uuid */
             userId?: string;
             fullName?: string;
+        };
+        Ai_ApiResponseListAnswer: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Ai_Answer"][];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Ai_Answer: {
+            question?: string;
+            /** Format: date-time */
+            askedAt?: string;
+            status?: string;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            message?: string;
+            results?: components["schemas"]["Ai_Result"][];
+        };
+        Ai_Result: {
+            criterion?: string;
+            unit?: string;
+            answer?: string;
+            points?: components["schemas"]["Ai_Point"][];
+        };
+        Ai_Point: {
+            label?: string;
+            /** Format: int64 */
+            value?: number;
+        };
+        Ai_Question: {
+            question?: string;
+        };
+        Ai_ApiResponseAnswer: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Ai_Answer"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
         };
     };
     responses: never;
@@ -18127,6 +18193,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Auth_ApiResponse"];
+                };
+            };
+        };
+    };
+    Ai_salesHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Ai_ApiResponseListAnswer"];
+                };
+            };
+        };
+    };
+    Ai_askSales: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Ai_Question"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Ai_ApiResponseAnswer"];
                 };
             };
         };
