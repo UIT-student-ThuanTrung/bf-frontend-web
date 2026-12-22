@@ -1,20 +1,22 @@
-import { useState } from "react";
+import { IngredientSearch, useIngredientMatches, useIngredientSearch } from "@/features/inventory/components/IngredientSearch";
 import { errorMessage } from "@/shared/api/client";
 import { formatVnd } from "@/shared/lib/format";
 import { ReadError } from "@/shared/ui/ReadFeedback";
-import { useIngredient, useIngredients } from "@/features/inventory/api/use-inventory";
+import { useIngredient } from "@/features/inventory/api/use-inventory";
 import type { Ingredient } from "@/features/inventory/api/schemas";
 import { formatFactor, formatQuantity } from "@/features/inventory/lib/inventory-format";
 import { lineAmount, lineConversion, type DraftLine } from "@/features/inventory/receipts/lib/receipt-input";
 
 export function ReceiptIngredientLookup({ disabled, add }: { disabled: boolean; add: (ingredient: Ingredient) => void }) {
-  const [text, setText] = useState(""); const [search, setSearch] = useState(""); const query = useIngredients(search, true, 0, 20, true);
-  return <section aria-label="Tìm nguyên liệu nhập"><form className="inventory-filters" onSubmit={event => { event.preventDefault(); setSearch(text.trim()); }}>
-    <label>Tên, mã hoặc mã vạch nguyên liệu<input value={text} disabled={disabled} onChange={event => setText(event.target.value)} /></label><button type="submit" disabled={disabled || !text.trim()}>Tìm / quét mã</button>
+  const search = useIngredientSearch();
+  const query = useIngredientMatches(search.q, true);
+  return <section aria-label="Tìm nguyên liệu nhập"><form className="inventory-filters" onSubmit={event => { event.preventDefault(); search.apply(); }}>
+    <IngredientSearch search={search} disabled={disabled} />
+    <button type="submit" disabled={disabled || !search.text.trim()}>Tìm / quét mã</button>
   </form><p className="inventory-meta">Máy quét có thể nhập mã như bàn phím rồi Enter. Chỉ chọn nguyên liệu thô đang hoạt động đã có trong danh mục.</p>
-    {search && (query.isPending ? <p role="status">Đang tìm nguyên liệu…</p> : query.isError ? <ReadError error={query.error} busy={query.isFetching} retry={() => void query.refetch()} /> : <>
-      {!query.data.content.some(row => row.kind === "RAW") && <p role="status">Không tìm thấy nguyên liệu thô phù hợp.</p>}
-      <div className="receipt-lookup">{query.data.content.filter(row => row.kind === "RAW" && row.isActive).map(row => <button key={row.ingredientId} type="button" disabled={disabled} onClick={() => add(row)}>Thêm {row.name} ({row.ingredientCode})</button>)}</div>
+    {search.text.trim() && (search.waiting || query.isPending ? <p role="status">Đang tìm nguyên liệu…</p> : query.isError ? <ReadError error={query.error} busy={query.isFetching} retry={() => void query.refetch()} /> : <>
+      {!query.data.some(row => row.kind === "RAW") && <p role="status">Không tìm thấy nguyên liệu thô phù hợp.</p>}
+      <div className="receipt-lookup">{query.data.filter(row => row.kind === "RAW" && row.isActive).map(row => <button key={row.ingredientId} type="button" disabled={disabled} onClick={() => add(row)}>Thêm {row.name} ({row.ingredientCode})</button>)}</div>
     </>)}
   </section>;
 }

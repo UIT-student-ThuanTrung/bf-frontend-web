@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { onlineManager } from "@tanstack/react-query";
 import { startSession, endSession } from "@/shared/auth/session";
 import { RecipePage } from "@/features/recipes/pages/RecipePage";
-import { inventoryView, token, ingredientId, failure, json, otherId, bodyOf } from "@/test/inventory-fixtures";
+import { inventoryView, ingredient, page, token, ingredientId, failure, json, otherId, bodyOf } from "@/test/inventory-fixtures";
 import { recipeService, variantId, productId, groupId, lessId, toppingId, material } from "@/test/recipe-fixtures";
 
 async function openRecipe() {
@@ -29,6 +29,24 @@ describe("US06 approved recipe workspace — API fixtures MOCK", () => {
   it("new version is blank, never copies old option confirmations", async () => {
     recipeService(); await openRecipe(); fireEvent.click(screen.getByRole("button", { name: "Tạo phiên bản mới" }));
     expect(screen.getByLabelText("Định lượng 1")).toHaveValue(""); expect(screen.getByLabelText("Hao hụt % 1")).toHaveValue(""); expect(screen.getByLabelText("Ảnh hưởng nhóm Tùy chọn")).toHaveValue("");
+  });
+  it("tìm trong công thức không tự công bố hoặc xóa dòng đã chọn", async () => {
+    const service = recipeService();
+    const handler = service.handler.getMockImplementation()!;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) =>
+      new URL(url).searchParams.get("q") === "xyz" ? json(page([])) :
+        new URL(url).searchParams.get("q") === "BOT" ? json(page([{ ...ingredient, ...material }])) : handler(url, options)));
+    await draft();
+    const search = screen.getByLabelText("Tìm nguyên liệu 1");
+    fireEvent.change(search, { target: { value: "xyz" } });
+    fireEvent.keyDown(search, { key: "Enter" });
+    expect(await screen.findByText("Không tìm thấy nguyên liệu thô đang dùng.")).toBeVisible();
+    expect(screen.getByLabelText("Nguyên liệu 1")).toHaveValue(ingredientId);
+    expect(screen.getByLabelText("Định lượng 1")).toHaveValue("30");
+    fireEvent.change(search, { target: { value: "BOT" } });
+    fireEvent.keyDown(search, { key: "Enter" });
+    await waitFor(() => expect(screen.queryByText("Đang tìm nguyên liệu…")).toBeNull());
+    expect(service.state.writes).toBe(0);
   });
   it("publishes explicit new version once and shows authoritative returned version", async () => {
     const service = recipeService(); await draft(); fireEvent.click(screen.getByRole("button", { name: "Công bố phiên bản" })); fireEvent.click(screen.getByRole("button", { name: "Công bố phiên bản" }));

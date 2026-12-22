@@ -1,3 +1,4 @@
+import { IngredientSearch, useIngredientMatches, useIngredientSearch } from "@/features/inventory/components/IngredientSearch";
 import { MessageBox } from "@/shared/ui/MessageBox";
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,6 +17,11 @@ function Details({ period, write }: { period: Period; write: (input: Change) => 
   const role = useInventoryScope().session?.claims.role;
   const manage = role === "MANAGER" || role === "OWNER";
   const [editing, edit] = useState("");
+  const search = useIngredientSearch();
+  const matches = useIngredientMatches(search.q, false);
+  const ranks = new Map(matches.data?.map((row, index) => [row.ingredientId, index]));
+  const visible = search.q ? period.details.filter(line => line.detailId === editing || ranks.has(line.ingredientId))
+    .sort((a, b) => (ranks.get(a.ingredientId) ?? 0) - (ranks.get(b.ingredientId) ?? 0)) : period.details;
   const [command, select] = useState<Transition>();
   const open = period.status === "OPEN";
   const actions: Transition[] = open ? ["submit"] : [];
@@ -26,7 +32,11 @@ function Details({ period, write }: { period: Period; write: (input: Change) => 
   return <section className="space-y-3">
     <h3>{period.groupName ?? "Toàn bộ nguyên liệu"} · {states[period.status]}</h3>
     <p>Chốt lúc {new Date(period.snapshotAt).toLocaleString("vi-VN")} · {period.details.filter(d => d.countedQty != null).length}/{period.details.length} dòng đã đếm</p>
-    {period.details.map(line => <article key={line.detailId} className="space-y-2 rounded-lg border p-3">
+    <IngredientSearch search={search} disabled={!!editing} />
+    {search.waiting || (search.q && matches.isPending) ? <p role="status">Đang tìm nguyên liệu…</p> :
+      search.q && matches.isError ? <ReadError error={matches.error} retry={() => void matches.refetch()} /> :
+      !visible.length && <p role="status">Không có nguyên liệu phù hợp trong đợt kiểm kê.</p>}
+    {(search.waiting ? [] : visible).map(line => <article key={line.detailId} className="space-y-2 rounded-lg border p-3">
       <strong>{line.name} · {line.baseUnit}</strong>
       {line.reasonCode && <p>Lý do · {({ PREP_LOSS: "Hao hụt chế biến", SPOILAGE: "Hư hỏng", COUNT_ERROR: "Đếm sai", UNKNOWN: "Chưa rõ" })[line.reasonCode]}</p>}
       <p>Đầu kỳ {line.systemQty} · Đếm quy đổi {line.countedQty ?? "Chưa đếm"} · Lệch {line.diffQty ?? "—"} · Giá trị lệch {line.diffValue ?? "—"} đ</p>

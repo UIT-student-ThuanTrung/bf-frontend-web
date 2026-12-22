@@ -10236,6 +10236,7 @@ export interface operations {
     list_1: {
         parameters: {
             query?: {
+                /** @description Tên không phân biệt dấu tiếng Việt, mã nguyên liệu, mã vạch chính xác hoặc tên trên phiếu nhập đã xác nhận tại chi nhánh. Ưu tiên mã khớp chính xác. */
                 q?: string;
                 isActive?: boolean;
                 page?: number;
@@ -10839,6 +10840,7 @@ export interface operations {
     balances: {
         parameters: {
             query?: {
+                /** @description Tên không phân biệt dấu tiếng Việt, mã nguyên liệu, mã vạch chính xác hoặc tên trên phiếu nhập đã xác nhận tại chi nhánh. Ưu tiên mã khớp chính xác. */
                 q?: string;
                 isActive?: boolean;
                 belowMin?: boolean;
@@ -10887,6 +10889,7 @@ export interface operations {
     exportBalances: {
         parameters: {
             query?: {
+                /** @description Tên không phân biệt dấu tiếng Việt, mã nguyên liệu, mã vạch chính xác hoặc tên trên phiếu nhập đã xác nhận tại chi nhánh. Ưu tiên mã khớp chính xác. */
                 q?: string;
                 isActive?: boolean;
                 belowMin?: boolean;

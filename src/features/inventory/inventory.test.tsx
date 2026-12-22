@@ -30,7 +30,7 @@ describe("Inventory screens theo approved scope", () => {
     expect(grid.getAllByText("1")).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
     expect(grid.getByText(/99.000/)).toBeVisible();
-    fireEvent.change(screen.getByLabelText("Tìm tồn theo tên hoặc mã"), { target: { value: "BOT" } });
+    fireEvent.change(screen.getByLabelText("Tìm nguyên liệu"), { target: { value: "BOT" } });
     fireEvent.click(screen.getByRole("button", { name: "Lọc tồn kho" }));
     expect(await screen.findByText("Không có nguyên liệu âm kho")).toBeVisible();
     expect(screen.getByText("Chưa đủ dữ liệu")).toBeVisible();
@@ -81,8 +81,8 @@ describe("Inventory screens theo approved scope", () => {
     await waitFor(() => expect(finish).toBeTypeOf("function")); await act(async () => { finish?.(failure("Không đọc được danh mục", 503)); });
     expect(await screen.findByText("Không đọc được danh mục")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Thử tải lại" })); expect(await screen.findByText("Chưa có nguyên liệu trong danh mục.")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Tên nguyên liệu"), { target: { value: "Không có" } }); fireEvent.click(screen.getByRole("button", { name: "Tìm nguyên liệu" }));
-    expect(await screen.findByText(/Không có nguyên liệu khớp bộ lọc/)).toBeInTheDocument(); expect(screen.getByLabelText("Tên nguyên liệu")).toHaveValue("Không có");
+    fireEvent.change(screen.getByLabelText("Tìm nguyên liệu"), { target: { value: "Không có" } }); fireEvent.click(screen.getByRole("button", { name: "Tìm nguyên liệu" }));
+    expect(await screen.findByText(/Không có nguyên liệu khớp bộ lọc/)).toBeInTheDocument(); expect(screen.getByLabelText("Tìm nguyên liệu")).toHaveValue("Không có");
     expect(fetcher.mock.calls.some(([url]) => new URL(url).searchParams.get("q") === "Không có")).toBe(true);
   });
   it("STOREKEEPER chỉ đọc catalogue/balance/card, không thấy write hoặc Admin entry", async () => {
@@ -168,10 +168,13 @@ describe("Inventory screens theo approved scope", () => {
     fireEvent.click(screen.getByRole("button", { name: "Chi tiết BOT" })); fireEvent.click(await screen.findByRole("button", { name: "Nhập tồn đầu kỳ" })); fireEvent.click(screen.getByRole("button", { name: "Thử lại cùng mã và nội dung" }));
     expect(await screen.findByText("Đã xác nhận phiếu đầu kỳ")).toBeInTheDocument(); expect(requests).toHaveLength(2); expect(requests[0]).toEqual(requests[1]); expect(screen.queryByRole("button", { name: "Xác nhận tồn đầu kỳ" })).not.toBeInTheDocument();
   });
-  it("lookup gọi API chuyên biệt và nêu giới hạn active20; barcode đúng body", async () => {
+  it("tìm mã vạch có phân trang và giữ thao tác gán mã", async () => {
     const fetcher = mockInventory(); inventoryView(<AdminIngredientsPage />); await screen.findByText("Bột mì");
-    fireEvent.change(screen.getByLabelText("Cách tìm"), { target: { value: "lookup" } }); fireEvent.change(screen.getByLabelText("Tên, mã hoặc mã vạch"), { target: { value: "012345" } }); fireEvent.click(screen.getByRole("button", { name: "Tìm nguyên liệu" }));
-    expect(await screen.findByText(/Tra cứu nhanh chỉ trả tối đa 20/)).toBeInTheDocument(); await waitFor(() => expect(fetcher.mock.calls.some(([url]) => new URL(url).pathname.endsWith("/lookup"))).toBe(true));
+    expect(screen.queryByLabelText("Cách tìm")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Tìm nguyên liệu"), { target: { value: "012345" } });
+    await waitFor(() => expect(fetcher.mock.calls.some(([url]) => new URL(url).pathname.endsWith("/ingredients") &&
+      new URL(url).searchParams.get("q") === "012345")).toBe(true));
+    expect(fetcher.mock.calls.some(([url]) => new URL(url).pathname.endsWith("/lookup"))).toBe(false);
     fireEvent.click(await screen.findByRole("button", { name: "Chi tiết BOT" })); const dialog = within(screen.getByRole("dialog")); fireEvent.change(await dialog.findByLabelText("Mã vạch mới"), { target: { value: "012345" } }); fireEvent.click(dialog.getByRole("button", { name: "Gán mã vạch mới" }));
     await screen.findByText(/Đã gán mã vạch/); const call = fetcher.mock.calls.find(([url]) => url.endsWith("/barcode")); expect(bodyOf(call?.[1])).toEqual({ barcode: "012345" });
   });
@@ -197,7 +200,7 @@ describe("Inventory screens theo approved scope", () => {
     });
     inventoryView(<AdminStockPage />); await screen.findByRole("table", { name: "Danh sách tồn kho" });
     expect(screen.getByRole("option", { name: "Hiển thị trong danh mục" })).toHaveValue("true");
-    fireEvent.change(screen.getByLabelText("Tìm tồn theo tên hoặc mã"), { target: { value: "BOT" } }); fireEvent.change(screen.getByLabelText("Trạng thái nguyên liệu"), { target: { value: "false" } }); fireEvent.click(screen.getByRole("checkbox", { name: "Chỉ xem nguyên liệu dưới mức tối thiểu" })); fireEvent.click(screen.getByRole("button", { name: "Lọc tồn kho" }));
+    fireEvent.change(screen.getByLabelText("Tìm nguyên liệu"), { target: { value: "BOT" } }); fireEvent.change(screen.getByLabelText("Trạng thái nguyên liệu"), { target: { value: "false" } }); fireEvent.click(screen.getByRole("checkbox", { name: "Chỉ xem nguyên liệu dưới mức tối thiểu" })); fireEvent.click(screen.getByRole("button", { name: "Lọc tồn kho" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Trang sau" })).toBeEnabled()); fireEvent.click(screen.getByRole("button", { name: "Trang sau" })); await screen.findByText("Trang 2 · Tổng 21");
     fireEvent.click(screen.getByRole("button", { name: "Xuất Excel tồn kho" })); expect(await screen.findByText(/Export exceeds 10000/)).toBeInTheDocument(); expect(screen.getByText(/Dữ liệu quá lớn/)).toBeInTheDocument();
     const call = fetcher.mock.calls.find(([url]) => new URL(url).pathname.endsWith("/export")); expect(Object.fromEntries(new URL(call?.[0] ?? "http://unused.invalid").searchParams)).toEqual({ q: "BOT", isActive: "false", belowMin: "true" });
