@@ -1,3 +1,5 @@
+import { AssistantWorkspace } from "./pages/SalesAssistant";
+import { getSessionEpoch } from "@/shared/auth/session";
 import { MessageBox } from "@/shared/ui/MessageBox";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
@@ -61,8 +63,9 @@ const NAV_GROUPS: NavGroup[] = [
       { to: "/admin/sales", label: "Doanh thu", ownerOnly: true },
       { to: "/admin/cashflow", label: "Sổ quỹ" },
       { to: "/admin/shifts", label: "Ca làm việc" },
-      { to: "/admin/employees", label: "Nhân viên & VietQR" },
-      { to: "/admin/vietqr-reconciliation", label: "Đối soát VietQR" },
+      { to: "/admin/employees", label: "Nhân viên" },
+      { to: "/admin/payment-settings", label: "Cấu hình thanh toán", ownerOnly: true },
+      { to: "/admin/vietqr-reconciliation", label: "Đối soát chuyển khoản QR" },
     ],
   },
   {
@@ -71,7 +74,7 @@ const NAV_GROUPS: NavGroup[] = [
     children: [
       { to: "/admin/branches", label: "Chi nhánh" },
       { to: "/admin/activity", label: "Nhật ký hoạt động", ownerOnly: true },
-      { to: "/admin/ai-reports", label: "Báo cáo AI" },
+      { to: "/admin/ai-reports", label: "Báo cáo AI", ownerOnly: true },
     ],
   },
 ];
@@ -83,6 +86,9 @@ export function AdminLayout() {
   const { branchId, branch, branches } = useActiveBranch();
   const branchAction = useAction();
   const role = session?.claims.role;
+
+  const scope = [getSessionEpoch(), session?.claims.tenantId, session?.claims.subject, session?.claims.branchId].join(":");
+  const assistant = role === "OWNER" && session?.claims.branchId && branchId === session.claims.branchId;
 
   const [openGroupId, setOpenGroupId] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -253,7 +259,9 @@ export function AdminLayout() {
 
       <main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 p-3 sm:p-6">
         {branchAction.message && <MessageBox tone="error">{branchAction.message}</MessageBox>}
-        <Outlet />
+        {assistant ? <AssistantWorkspace key={scope} scope={scope}>
+          <div className="pb-20 print:pb-0"><Outlet /></div>
+        </AssistantWorkspace> : <Outlet />}
       </main>
     </div>
   );

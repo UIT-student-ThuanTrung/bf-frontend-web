@@ -25,19 +25,19 @@ import { Button } from "@/shared/ui/Button";
 import { Input } from "@/shared/ui/Input";
 
 const BANKS = [
-  { bin: "970422", name: "MB Bank (970422)" },
-  { bin: "970436", name: "Vietcombank (970436)" },
-  { bin: "970407", name: "Techcombank (970407)" },
-  { bin: "970415", name: "VietinBank (970415)" },
-  { bin: "970418", name: "BIDV (970418)" },
-  { bin: "970416", name: "ACB (970416)" },
-  { bin: "970432", name: "VPBank (970432)" },
-  { bin: "970423", name: "TPBank (970423)" },
-  { bin: "970403", name: "Sacombank (970403)" },
-  { bin: "970448", name: "OCB (970448)" },
-  { bin: "970426", name: "MSB (970426)" },
-  { bin: "970452", name: "KienlongBank (970452)" },
-  { bin: "970424", name: "Shinhan Bank (970424)" },
+  { bin: "970422", name: "MB Bank" },
+  { bin: "970436", name: "Vietcombank" },
+  { bin: "970407", name: "Techcombank" },
+  { bin: "970415", name: "VietinBank" },
+  { bin: "970418", name: "BIDV" },
+  { bin: "970416", name: "ACB" },
+  { bin: "970432", name: "VPBank" },
+  { bin: "970423", name: "TPBank" },
+  { bin: "970403", name: "Sacombank" },
+  { bin: "970448", name: "OCB" },
+  { bin: "970426", name: "MSB" },
+  { bin: "970452", name: "KienlongBank" },
+  { bin: "970424", name: "Shinhan Bank" },
 ];
 
 const STAFF_ROLES: { value: StaffRole; label: string }[] = [
@@ -49,9 +49,15 @@ const STAFF_ROLES: { value: StaffRole; label: string }[] = [
 ];
 
 /**
- * Quản lý Nhân viên & Cấu hình Thanh toán VietQR theo Chi nhánh.
+ * Quản lý Nhân viên & Cấu hình thanh toán.
  */
-export function PaymentAndStaffPage() {
+export function PaymentAndStaffPage({ payment = false }: { payment?: boolean }) {
+  const session = useSession();
+  if (payment && session?.claims.role !== "OWNER") return <p>Chỉ chủ quán được cấu hình thanh toán.</p>;
+  return <StaffOrPayment key={session?.claims.branchId} payment={payment} />;
+}
+
+function StaffOrPayment({ payment }: { payment: boolean }) {
   const session = useSession();
   const queryClient = useQueryClient();
   const { branchId: ctxBranchId, branches: ctxBranches } = useActiveBranch();
@@ -69,8 +75,7 @@ export function PaymentAndStaffPage() {
 
   const defaultBranchId = branchOptions[0]?.id ?? "";
 
-  const [activeTab, setActiveTab] = useState<"staff" | "vietqr">("staff");
-  const [targetBranchId, setTargetBranchId] = useState(defaultBranchId);
+  const [targetBranchId, setTargetBranchId] = useState(ctxBranchId || session?.claims.branchId || defaultBranchId);
   const [cashEnabled, setCashEnabled] = useState(true);
   const [vietQrEnabled, setVietQrEnabled] = useState(false);
   const [cardEnabled, setCardEnabled] = useState(false);
@@ -100,7 +105,7 @@ export function PaymentAndStaffPage() {
   const staffsQuery = useQuery({
     queryKey: ["auth", "staffs", session?.claims.tenantId],
     queryFn: ({ signal }) => listStaffs(signal),
-    enabled: Boolean(session?.claims.tenantId),
+    enabled: !payment && Boolean(session?.claims.tenantId),
   });
   const staffs = staffsQuery.data ?? [];
 
@@ -108,7 +113,7 @@ export function PaymentAndStaffPage() {
   const settingsQuery = useQuery({
     queryKey: settingsKey,
     queryFn: () => getBranchPaymentSettings(targetBranchId),
-    enabled: targetBranchId.trim().length >= 32,
+    enabled: payment && targetBranchId.trim().length >= 32,
     retry: false,
   });
   const savedSettings = settingsQuery.data;
@@ -178,13 +183,13 @@ export function PaymentAndStaffPage() {
       if (err instanceof ApiError && err.status === 401) {
         setConfigNotice({
           type: "err",
-          text: "Máy chủ từ chối tạo phiên xác minh. Quản trị viên cần kiểm tra kết nối nhận thông báo thanh toán VietQR của chi nhánh.",
+          text: "Máy chủ từ chối tạo phiên xác minh. Quản trị viên cần kiểm tra kết nối nhận thông báo thanh toán bằng mã QR của chi nhánh.",
         });
         return;
       }
       setConfigNotice({
         type: "err",
-        text: err instanceof ApiError ? err.message : "Không thể khởi tạo phiên xác minh VietQR.",
+        text: err instanceof ApiError ? err.message : "Không thể khởi tạo phiên xác minh tài khoản.",
       });
     },
   });
@@ -294,33 +299,7 @@ export function PaymentAndStaffPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
-        <button
-          type="button"
-          onClick={() => setActiveTab("staff")}
-          className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
-            activeTab === "staff"
-              ? "bg-[var(--color-bg-primary,#0070f4)] text-white"
-              : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
-          }`}
-        >
-          Tạo &amp; Quản lý Nhân viên
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("vietqr")}
-          className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
-            activeTab === "vietqr"
-              ? "bg-[var(--color-bg-primary,#0070f4)] text-white"
-              : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
-          }`}
-        >
-          Cấu hình Thanh toán VietQR
-        </button>
-      </div>
-
-      {/* Tab 1: Staff Management */}
-      {activeTab === "staff" && (
+      {!payment && (
         <div className="bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -432,19 +411,20 @@ export function PaymentAndStaffPage() {
         </div>
       )}
 
-      {/* Tab 2: VietQR Payment Settings */}
-      {activeTab === "vietqr" && (
+      {payment && settingsQuery.isPending && <p role="status">Đang tải cấu hình thanh toán…</p>}
+      {payment && settingsQuery.isError && <MessageBox tone="error">Không tải được cấu hình thanh toán. <button type="button" onClick={() => void settingsQuery.refetch()}>Thử lại</button></MessageBox>}
+      {payment && (
         <form
           onSubmit={handleSavePaymentConfig}
           className="bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-6 space-y-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-semibold text-slate-900">Cấu hình Thanh toán VietQR theo Chi nhánh</h2>
-              <p className="text-xs text-slate-500">Thiết lập tài khoản ngân hàng nhận tiền chuyển khoản động tại quầy thu ngân</p>
+              <h2 className="text-lg font-semibold text-slate-900">Cấu hình thanh toán</h2>
+              <p className="text-xs text-slate-500">Nhận tiền bằng mã QR (VietQR) · Chọn chi nhánh, lưu tài khoản ngân hàng rồi xác minh trước khi bật.</p>
             </div>
             <Badge status={verifiedAt ? "success" : "warning"}>
-              {verifiedAt ? "Đã xác minh VietQR" : "Chưa xác minh VietQR"}
+              {verifiedAt ? "Đã xác minh tài khoản" : "Chưa xác minh tài khoản"}
             </Badge>
           </div>
 
@@ -459,6 +439,9 @@ export function PaymentAndStaffPage() {
                 disabled={paymentActionPending}
                 onChange={(e) => {
                   setTargetBranchId(e.target.value);
+                  setAccountName("");
+                  setAccountNumber("");
+                  setVietQrEnabled(false);
                   setConfigNotice(null);
                   setVerifySession(null);
                 }}
@@ -473,7 +456,7 @@ export function PaymentAndStaffPage() {
             </div>
             <div className="space-y-1.5">
               <label htmlFor="bank-bin" className="block text-sm font-medium text-slate-900">
-                Ngân hàng (BIN 6 số)
+                Ngân hàng nhận tiền
               </label>
               <select
                 id="bank-bin"
@@ -523,7 +506,7 @@ export function PaymentAndStaffPage() {
               </label>
               <label className="inline-flex items-center gap-1.5">
                 <input type="checkbox" checked={Boolean(verifiedAt) && vietQrEnabled} disabled={!verifiedAt || paymentActionPending}
-                  onChange={(e) => setVietQrEnabled(e.target.checked)} /> VietQR
+                  onChange={(e) => setVietQrEnabled(e.target.checked)} /> Nhận tiền bằng mã QR
               </label>
               <label className="inline-flex items-center gap-1.5">
                 <input type="checkbox" checked={cardEnabled} onChange={(e) => setCardEnabled(e.target.checked)} /> Thẻ
@@ -538,27 +521,27 @@ export function PaymentAndStaffPage() {
 
           {!accountSaved && <p className="text-sm text-slate-600">Lưu thông tin tài khoản nhận tiền trước khi tạo phiên xác minh.</p>}
           {accountSaved && !verifiedAt && !verifySession && (
-            <p className="text-sm text-slate-600">Tạo phiên xác minh để mở tùy chọn bật VietQR.</p>
+            <p className="text-sm text-slate-600">Tạo phiên xác minh để mở tùy chọn bật nhận tiền bằng mã QR.</p>
           )}
           {accountSaved && !verifiedAt && verifySession && (
-            <section className="grid gap-4 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm sm:grid-cols-[auto_minmax(0,1fr)]" aria-label="Phiên xác minh VietQR">
+            <section className="grid gap-4 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm sm:grid-cols-[auto_minmax(0,1fr)]" aria-label="Phiên xác minh tài khoản">
               {verifySession.imageUrl && <img src={verifySession.imageUrl} width={224} height={224}
-                className="max-w-full rounded-lg border border-blue-100 bg-white" referrerPolicy="no-referrer" alt="Mã VietQR xác minh" />}
+                className="max-w-full rounded-lg border border-blue-100 bg-white" referrerPolicy="no-referrer" alt="Mã QR xác minh tài khoản" />}
               <div className="min-w-0 space-y-3">
-              <Badge status="warning">Chờ báo có</Badge>
+              <Badge status="warning">Chờ nhận tiền</Badge>
               <h3 className="text-lg font-semibold tabular-nums">Chuyển thử {formatVnd(verifySession.amount)}</h3>
               <p>Nội dung chuyển khoản{" "}
                 <code className="break-all rounded bg-white px-1.5 py-0.5">{verifySession.reference.startsWith("T") ? `SEVQR ${verifySession.reference}` : verifySession.reference}</code>
               </p>
               <p className="text-xs text-slate-600">Hết hạn lúc {new Date(verifySession.expiresAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Ho_Chi_Minh" })} (giờ Việt Nam)</p>
-              <Button aria-label="Kiểm tra báo có" aria-busy={settingsQuery.isFetching} disabled={paymentActionPending || settingsQuery.isFetching} onClick={async () => {
+              <Button aria-label="Kiểm tra tiền đã vào tài khoản" aria-busy={settingsQuery.isFetching} disabled={paymentActionPending || settingsQuery.isFetching} onClick={async () => {
                 const result = await settingsQuery.refetch();
                 setConfigNotice(result.isError
                   ? { type: "err", text: "Không đọc được trạng thái xác minh. Vui lòng thử lại." }
                   : result.data?.vietQrVerifiedAt
-                    ? { type: "ok", text: "Đã xác minh. Bạn có thể bật VietQR và lưu cấu hình." }
-                    : { type: "info", text: "Chưa nhận được báo có cho phiên xác minh." });
-              }}>{settingsQuery.isFetching ? "Đang kiểm tra báo có…" : "Kiểm tra báo có"}</Button>
+                    ? { type: "ok", text: "Đã xác minh. Bạn có thể bật nhận tiền bằng mã QR và lưu cấu hình." }
+                    : { type: "info", text: "Chưa nhận được thông báo tiền vào cho phiên xác minh." });
+              }}>{settingsQuery.isFetching ? "Đang kiểm tra giao dịch…" : "Kiểm tra tiền đã vào tài khoản"}</Button>
               </div>
             </section>
           )}

@@ -9,7 +9,7 @@ import { formatVnd } from "@/shared/lib/format";
 
 export function VietQrReconciliationPage() {
   return <section key={getSessionEpoch()}>
-    <h1 className="text-2xl font-bold">Đối soát VietQR</h1>
+    <h1 className="text-2xl font-bold">Đối soát chuyển khoản QR</h1>
     <p>Kiểm tra khoản chuyển tiền với đơn hàng và sao kê ngân hàng trước khi xác nhận.
       Chỉ khoản khớp số tiền từ quầy bị thu hồi mới được xác nhận tại đây.</p>
     <OrderList reviews action={(row, refresh) => row.reference && row.reviewStatus === "REVIEW_COUNTER_REVOKED"

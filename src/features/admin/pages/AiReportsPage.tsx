@@ -22,10 +22,9 @@ export function AiReportsPage() {
   });
   const rows = query.data ?? [];
   const top = rows.filter(r => r.dimension === "ITEM").sort((a,b) => b.units - a.units).slice(0, 5);
-  const scope = [getSessionEpoch(), claims?.tenantId, claims?.branchId, claims?.subject].join(":");
   return <section className="space-y-5">
     <h1 className="text-2xl font-bold">Phân tích bán hàng</h1>
-    {authorized && <SalesAssistant key={scope} scope={scope} />}
+    {authorized && <SalesAssistant />}
     <h2 className="text-lg font-semibold">Báo cáo bán hàng</h2>
     <p>Báo cáo hoạt động độc lập với trợ lý. Dự báo thất thoát chưa khả dụng.</p>
     {!authorized ? <p>Chủ cửa hàng cần chọn chi nhánh để xem số liệu bán hàng.</p> : <>

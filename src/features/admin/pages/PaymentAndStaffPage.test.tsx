@@ -42,11 +42,10 @@ it("saves the receiving account before verification and only then allows enablin
     if (path.endsWith("/staffs")) return json([]);
     return defaultInventoryResponse(url, options);
   });
-  inventoryView(<PaymentAndStaffPage />);
-  fireEvent.click(screen.getByRole("button", { name: "Cấu hình Thanh toán VietQR" }));
+  inventoryView(<PaymentAndStaffPage payment />);
   const save = await screen.findByRole("button", { name: "Lưu cấu hình thanh toán" });
   const verify = screen.getByRole("button", { name: "Tạo phiên xác minh" });
-  const toggle = screen.getByRole("checkbox", { name: "VietQR" });
+  const toggle = screen.getByRole("checkbox", { name: "Nhận tiền bằng mã QR" });
   await waitFor(() => expect(save).toBeEnabled());
   expect(toggle).toBeDisabled();
 
@@ -66,8 +65,8 @@ it("saves the receiving account before verification and only then allows enablin
   fireEvent.click(verify);
   expect(await screen.findByText("SEVQR T000000000001")).toBeVisible();
   expect(screen.getByText(/Chuyển thử 2\.000/)).toBeVisible();
-  expect(screen.getByRole("img", { name: "Mã VietQR xác minh" })).toHaveAttribute("src", expect.stringContaining("amount=2000"));
-  const checkCredit = screen.getByRole("button", { name: "Kiểm tra báo có" });
+  expect(screen.getByRole("img", { name: "Mã QR xác minh tài khoản" })).toHaveAttribute("src", expect.stringContaining("amount=2000"));
+  const checkCredit = screen.getByRole("button", { name: "Kiểm tra tiền đã vào tài khoản" });
   await waitFor(() => expect(checkCredit).toBeEnabled());
   settings = { ...settings, vietQrVerifiedAt: new Date().toISOString() };
   fireEvent.click(checkCredit);
@@ -82,4 +81,17 @@ it("saves the receiving account before verification and only then allows enablin
   expect(verify).toBeDisabled();
   fireEvent.click(save);
   await waitFor(() => expect(updates[2]).toMatchObject({ accountNumber: "00654321", vietQrEnabled: false }));
+});
+
+it("denies a manager reaching payment settings directly without loading account data", () => {
+  startSession(token({ branch_id: branchA, role: "MANAGER" }));
+  const requests: string[] = [];
+  mockInventory(async (url, init) => {
+    requests.push(url);
+    return defaultInventoryResponse(url, init);
+  });
+  inventoryView(<PaymentAndStaffPage payment />);
+  expect(screen.getByText(/Chỉ chủ quán/)).toBeVisible();
+  expect(screen.queryByLabelText("Số tài khoản nhận tiền")).toBeNull();
+  expect(requests.some(url => url.endsWith("/payment-settings"))).toBe(false);
 });
