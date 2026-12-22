@@ -8698,6 +8698,13 @@ export interface components {
                 orderItemId?: string;
                 reason?: string;
             }[];
+            draftDiscard?: {
+                /** Format: date-time */
+                occurredAt: string;
+                /** Format: uuid */
+                actorId?: string | null;
+                reason?: string | null;
+            } | null;
         };
         Order_ApiResponseListOrderLookup: {
             success?: boolean;
@@ -14004,7 +14011,14 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        /** @description Required for new discards. Existing bodyless commands may only replay. */
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
         responses: {
             /** @description OK */
             200: {

@@ -248,6 +248,9 @@ function ReleaseTable({ order, disabled, submit }: TicketProps) {
 
 function Lines({ order, disabled, submit, waiter }: TicketProps & { waiter: boolean }) {
   const [discardVersion, confirmDiscard] = useState<number>();
+  const [choice, setChoice] = useState("");
+  const [detail, setDetail] = useState("");
+  const reason = choice === "Khác" ? detail.trim() : choice;
   const discard = discardVersion === order.version;
   const track = !!order.batches?.length;
   const kitchen = useQuery({
@@ -261,10 +264,32 @@ function Lines({ order, disabled, submit, waiter }: TicketProps & { waiter: bool
   return <>
     <ServiceProgress order={order} disabled={disabled} lines={kitchen.data}
       unavailable={kitchen.isPaused || kitchen.isError} refresh={async () => { await kitchen.refetch(); }} />
-    {!waiter && editable && order.status === "DRAFT" && !order.items.length && <button disabled={disabled} onClick={() => {
-      if (!discard) return confirmDiscard(order.version);
-      submit({ kind: "discard", tableId: order.tableId, orderId: order.orderId, shiftId: order.shiftId, version: order.version, key: crypto.randomUUID() });
-    }}>{discard ? (order.tableId === null ? "Xác nhận bỏ đơn mang đi" : "Xác nhận bỏ nháp và nhả bàn") : "Bỏ đơn nháp trống"}</button>}
+    {!waiter && editable && order.status === "DRAFT" && !track && (discard ?
+      <section className="grid gap-3 rounded-xl border border-red-200 bg-red-50 p-4">
+        <strong>Bỏ toàn bộ đơn nháp{order.tableId ? " và nhả bàn" : ""}?</strong>
+        <label>Lý do hủy đơn
+          <select className="mt-1 w-full rounded-lg border bg-white p-3" disabled={disabled}
+            value={choice} onChange={e => setChoice(e.target.value)}>
+            <option value="">Chọn lý do</option>
+            {["Khách đổi ý", "Nhập nhầm đơn", "Tạo trùng đơn", "Khách không nhận hàng", "Khác"].map(x =>
+              <option key={x}>{x}</option>)}
+          </select>
+        </label>
+        {choice === "Khác" && <label>Lý do khác
+          <textarea className="mt-1 w-full rounded-lg border bg-white p-3" disabled={disabled}
+            maxLength={250} value={detail} onChange={e => setDetail(e.target.value)} />
+        </label>}
+        <div className="flex flex-wrap gap-3">
+          <button type="button" disabled={disabled} onClick={() => confirmDiscard(undefined)}>Giữ đơn</button>
+          <button type="button" className="rounded-lg bg-red-700 p-3 text-white disabled:opacity-50"
+            disabled={disabled || !reason} onClick={() => submit({ kind: "discard", body: { reason },
+              tableId: order.tableId, orderId: order.orderId, shiftId: order.shiftId,
+              version: order.version, key: crypto.randomUUID() })}>Xác nhận bỏ đơn</button>
+        </div>
+      </section> :
+      <button type="button" disabled={disabled} className="text-red-700" onClick={() => {
+        setChoice(""); setDetail(""); confirmDiscard(order.version);
+      }}>Bỏ đơn nháp</button>)}
     {!!draft.length && !activeQr(order.orderId) && <div className="grid gap-2 rounded-xl bg-blue-50 p-3">
       <p className="text-sm text-slate-700">Ở trạm không dùng màn hình bếp, gửi món sẽ ghi nhận tiêu hao kho và khóa hủy món.</p>
       <button className="bg-blue-700 text-white" disabled={disabled} onClick={() => submit({

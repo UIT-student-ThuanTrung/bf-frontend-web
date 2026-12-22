@@ -42,7 +42,7 @@ export type Ticket = z.infer<typeof ticket>;
 export type QrSession = z.infer<typeof session>;
 export type Sale = { tableId: string | null; orderId: string; shiftId: string };
 export type Command = Sale & { key: string; version: number } & (
-  | { kind: "discard" }
+  | { kind: "discard"; body: { reason: string } }
   | { kind: "release-table" }
   | { kind: "move-table"; body: Schema["Order_MoveTableInput"] }
   | { kind: "move-items" | "split"; body: Schema["Order_SplitOrderInput"] }
@@ -190,7 +190,7 @@ export async function commit(command: Command, signal: AbortSignal) {
     const data = await apiClient(kind === "create" ? prefix : path(orderId) + "/" + kind, {
       method: "POST", signal, idempotencyKey: key,
       headers: kind === "create" || kind === "vietqr" ? {} : { "If-Match": '"' + version + '"' },
-      body: kind === "vietqr" || kind === "discard" || kind === "release-table" ? undefined : command.body,
+      body: kind === "vietqr" || kind === "release-table" ? undefined : command.body,
     });
     if (kind === "vietqr") {
       const qr = session.parse(data);
