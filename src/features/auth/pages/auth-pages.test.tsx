@@ -44,6 +44,8 @@ describe("CP4 approved auth screens", () => {
     expect(await screen.findByText(/Bạn đang dùng phiên Thu ngân/)).toBeInTheDocument();
     expect(screen.queryByText("Ca POS sẵn sàng")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Đổi nhân viên" }));
+    expect(getSessionSnapshot()).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận đăng xuất" }));
     expect(await screen.findByText(/Đăng nhập vào Bếp \/ Bar/)).toBeInTheDocument();
     expect(getSessionSnapshot()).toBeNull();
     expect(isBootstrapBlocked()).toBe(true);

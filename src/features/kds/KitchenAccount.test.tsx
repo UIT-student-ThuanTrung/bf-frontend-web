@@ -20,13 +20,15 @@ it("shows the active kitchen identity and only logs out on confirmation", async 
   expect(screen.getByText("An")).toBeVisible();
   expect(screen.getByText("Bếp / Bar")).toBeVisible();
   fireEvent.click(screen.getByLabelText("Thông tin của tôi"));
-  expect(screen.getByText("Cửa hàng · Quán A")).toBeVisible();
-  expect(screen.getByText("Đổi gian hàng")).toHaveAttribute("href", "/device/setup?area=kds");
+  expect(screen.getByText("Gian hàng · Quán A")).toBeVisible();
+  expect(screen.getByRole("link", { name: /Đổi gian hàng trên thiết bị/ })).toHaveAttribute("href", "/device/setup?area=kds");
   fireEvent.click(screen.getByText("Đóng"));
-  fireEvent.click(screen.getByText("Đổi nhân viên"));
+  fireEvent.click(screen.getByLabelText("Thông tin của tôi"));
+  fireEvent.click(screen.getByText("Đăng xuất"));
   fireEvent.click(screen.getByText("Ở lại"));
   expect(logout).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText("Đổi nhân viên"));
+  fireEvent.click(screen.getByLabelText("Thông tin của tôi"));
+  fireEvent.click(screen.getByText("Đăng xuất"));
   fireEvent.click(screen.getByText("Xác nhận đăng xuất"));
   expect(logout).toHaveBeenCalledTimes(1);
 });
@@ -47,5 +49,5 @@ it.each(["OWNER", "MANAGER"])("uses the selected branch for %s", async role => {
   expect(await screen.findByText("Kho A")).toBeVisible();
   expect(screen.queryByText("Kho B")).toBeNull();
   fireEvent.click(screen.getByLabelText("Thông tin của tôi"));
-  expect(!!screen.queryByText("Đổi gian hàng")).toBe(role !== "OWNER");
+  expect(!!screen.queryByText("Đổi gian hàng trên thiết bị")).toBe(role !== "OWNER");
 });

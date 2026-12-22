@@ -45,6 +45,19 @@ describe("Warehouse approved roles/navigation", () => {
     route(`/admin/stock?ingredientId=${ingredientId}`, true);
     expect(await screen.findByRole("region", { name: "Thẻ kho" })).toBeInTheDocument();
   });
+  it("Kho giữ nguyên phiên khi hủy đăng xuất và chuyển đúng khu vực khi đổi gian hàng", async () => {
+    startSession(token({ role: "STOREKEEPER", branch_id: branchA }));
+    mockInventory();
+    route("/warehouse", true);
+    await screen.findByRole("table", { name: "Danh sách tồn kho" });
+    expect(screen.queryByText("Đăng xuất")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Thông tin của tôi"));
+    expect(screen.getByRole("link", { name: /Đổi gian hàng trên thiết bị/ })).toHaveAttribute("href", "/device/setup?area=warehouse");
+    fireEvent.click(screen.getByText("Đăng xuất"));
+    fireEvent.click(screen.getByText("Ở lại"));
+    expect(getSessionSnapshot()?.claims.role).toBe("STOREKEEPER");
+    expect(screen.queryByText("Xác nhận đăng xuất")).toBeNull();
+  });
   it("STOREKEEPER PIN → warehouse giữ refresh lifecycle và cấu hình thiết bị", async () => {
     saveDeviceConfig({ tenantId, tenantCode: "test", tenantName: "Kho thử" });
     const fetcher = mockInventory(); fetcher.mockImplementation(async (url, options) => {

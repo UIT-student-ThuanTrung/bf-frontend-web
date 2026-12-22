@@ -1,6 +1,7 @@
+import { StaffAccount } from "@/shared/auth/StaffAccount";
 import { useState, type ReactNode } from "react";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
-import { ClipboardCheck, Layers, LogOut, Package, Truck, Warehouse } from "lucide-react";
+import { Navigate, useNavigate, useSearchParams } from "react-router";
+import { ClipboardCheck, Layers, Package, Truck, Warehouse } from "lucide-react";
 import { canManageInventory, ROLE_LABELS, warehouseLoginPath } from "@/shared/auth/roles";
 import { useLogout } from "@/shared/auth/useLogout";
 import { useSession } from "@/shared/auth/useSession";
@@ -68,7 +69,7 @@ export function WarehousePage() {
 }
 function WarehouseHeader({ view, setView }: { view: WarehouseView; setView: (next: WarehouseView) => void }) {
   const { session } = useInventoryScope();
-  const { busy } = useInventoryContext();
+  const { busy, branch } = useInventoryContext();
   const role = session?.claims.role;
   const staffName = session?.profile?.fullName?.trim() || session?.profile?.username?.trim();
   const { logout, pending } = useLogout(warehouseLoginPath(role));
@@ -86,10 +87,8 @@ function WarehouseHeader({ view, setView }: { view: WarehouseView; setView: (nex
         <Icon aria-hidden="true" className="h-4 w-4" /> {label}
       </button>)}
     </nav>
-    {role !== "OWNER" && !busy && <Link to="/device/setup?area=warehouse">Đổi gian hàng</Link>}
-    <button type="button" className="inventory-warehouse-logout" disabled={busy || pending} onClick={() => void logout()}>
-      <LogOut aria-hidden="true" className="h-4 w-4" /> {pending ? "Đang đăng xuất…" : "Đăng xuất"}
-    </button>
+    <StaffAccount area="warehouse" logout={logout} loggingOut={pending} disabled={busy}
+      branch={branch ? branch.name + " (" + branch.branchCode + ")" : "Chưa đọc được chi nhánh"} />
   </header>;
 }
 function WarehouseBody({ view, setView }: { view: WarehouseView; setView: (next: WarehouseView) => void }) {

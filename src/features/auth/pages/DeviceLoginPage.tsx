@@ -1,3 +1,4 @@
+import { LogoutConfirmation } from "@/shared/auth/StaffAccount";
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { ArrowLeft, ArrowRight, ChefHat, Eye, EyeOff, Store, Tablet, Warehouse } from "lucide-react";
@@ -25,6 +26,7 @@ export function DeviceLoginPage() {
   const area = isDeviceArea(target) ? target : undefined;
   const areaLabel = area ? deviceAreaLabel(area) : undefined;
   const setupPath = area ? `/device/setup?area=${area}` : "/device/setup";
+  const [confirmExit, setConfirmExit] = useState(false);
   const { logout, pending: switching } = useLogout(deviceLoginPath(area));
   const device = getDeviceConfig();
 
@@ -46,9 +48,10 @@ export function DeviceLoginPage() {
         <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
           Bạn đang dùng phiên {ROLE_LABELS[role]}. Hãy đổi nhân viên để vào {areaLabel}.
         </p>
-        <button type="button" disabled={switching} onClick={() => void logout()} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
+        <button type="button" disabled={switching} onClick={() => setConfirmExit(true)} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
           {switching ? "Đang đóng phiên…" : "Đổi nhân viên"}
         </button>
+        {confirmExit && <LogoutConfirmation logout={logout} loggingOut={switching} close={() => setConfirmExit(false)} />}
         <Link className="block text-sm text-blue-700 hover:underline" to={defaultRouteForRole(role)}>Quay lại phiên đang dùng</Link>
       </section>
     </main>;
