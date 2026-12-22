@@ -4,15 +4,15 @@ import { numericField, requiredText } from "@/features/inventory/lib/ingredient-
 import type { DraftInput } from "@/features/inventory/receipts/api/receipt-api";
 import type { PurchaseReceipt, ReceiptApproval, ReceiptQuote } from "@/features/inventory/receipts/api/receipt-schemas";
 
-export interface DraftLine { key: string; ingredientId: string; rawName: string; unit: string; quantity: string; price: string; reason: string }
+export interface DraftLine { key: string; ingredientId: string; rawName: string; unit: string; quantity: string; price: string; reason: string; lotCode?: string; expiryDate?: string }
 export interface ReceiptForm { supplier: string; payment: "PAID" | "DEBT"; fund: string; image: string; lines: DraftLine[] }
 export const emptyReceipt = (): ReceiptForm => ({ supplier: "", payment: "PAID", fund: "", image: "", lines: [] });
 export function formFromReceipt(receipt: PurchaseReceipt): ReceiptForm {
-  return { supplier: receipt.supplierId ?? "", payment: receipt.paymentMode, fund: receipt.fund ?? "", image: receipt.invoiceImageUrl ?? "", lines: receipt.lines.map(line => ({ key: line.lineId, ingredientId: line.ingredientId, rawName: line.rawName, unit: line.purchaseUnit, quantity: String(line.quantity), price: String(line.unitPrice), reason: line.zeroPriceReason ?? "" })) };
+  return { supplier: receipt.supplierId ?? "", payment: receipt.paymentMode, fund: receipt.fund ?? "", image: receipt.invoiceImageUrl ?? "", lines: receipt.lines.map(line => ({ key: line.lineId, ingredientId: line.ingredientId, rawName: line.rawName, unit: line.purchaseUnit, quantity: String(line.quantity), price: String(line.unitPrice), reason: line.zeroPriceReason ?? "", lotCode: line.lotCode ?? "", expiryDate: line.expiryDate ?? "" })) };
 }
 export function formFromInput(input: DraftInput): ReceiptForm {
   if (input.paymentMode !== "PAID" && input.paymentMode !== "DEBT") throw new ApiError("Hình thức thanh toán không hợp lệ.", 400);
-  return { supplier: input.supplierId ?? "", payment: input.paymentMode, fund: input.fund ?? "", image: input.invoiceImageUrl ?? "", lines: input.lines.map(line => ({ key: crypto.randomUUID(), ingredientId: line.ingredientId, rawName: line.rawName, unit: line.purchaseUnit, quantity: String(line.quantity), price: String(line.unitPrice), reason: line.zeroPriceReason ?? "" })) };
+  return { supplier: input.supplierId ?? "", payment: input.paymentMode, fund: input.fund ?? "", image: input.invoiceImageUrl ?? "", lines: input.lines.map(line => ({ key: crypto.randomUUID(), ingredientId: line.ingredientId, rawName: line.rawName, unit: line.purchaseUnit, quantity: String(line.quantity), price: String(line.unitPrice), reason: line.zeroPriceReason ?? "", lotCode: line.lotCode ?? "", expiryDate: line.expiryDate ?? "" })) };
 }
 export function selectedLine(ingredient: Ingredient): DraftLine {
   if (!ingredient.isActive || ingredient.kind !== "RAW") throw new ApiError("Chỉ chọn nguyên liệu RAW đang hoạt động để nhập mua.", 400);
@@ -35,9 +35,13 @@ export function draftInput(form: ReceiptForm, review = false): DraftInput {
     if (!line.ingredientId) throw new ApiError("Chọn nguyên liệu từ danh mục.", 400);
     const quantity = numericField(line.quantity, 9, 3, true, "quantity"); const unitPrice = numericField(line.price, 12, 2, false, "unitPrice");
     const rawName = requiredText(line.rawName, 200, "rawName"); const purchaseUnit = requiredText(line.unit, 20, "purchaseUnit");
+    const lotCode = line.lotCode?.trim();
+    const expiryDate = line.expiryDate;
+    if (!!lotCode !== !!expiryDate || (lotCode && lotCode.length > 80))
+      throw new ApiError("Nhập cả mã lô và hạn sử dụng hoặc để trống cả hai.", 400);
     const reason = unitPrice === 0 ? requiredText(line.reason, 255, "zeroPriceReason") : line.reason.trim();
     total += lineAmount(line.quantity, line.price);
-    return { ingredientId: line.ingredientId, rawName, purchaseUnit, quantity, unitPrice, ...(reason ? { zeroPriceReason: reason } : {}) };
+    return { ingredientId: line.ingredientId, rawName, purchaseUnit, quantity, unitPrice, ...(lotCode && expiryDate ? { lotCode, expiryDate } : {}), ...(reason ? { zeroPriceReason: reason } : {}) };
   });
   if (total > 99999999999999n) throw new ApiError("Tổng tiền vượt giới hạn phiếu. Hãy kiểm tra các dòng.", 400);
   if (review && form.payment === "PAID" && total > 0n && !form.fund) throw new ApiError("Chọn quỹ Tiền mặt hoặc Ngân hàng cho khoản trả ngay.", 400);

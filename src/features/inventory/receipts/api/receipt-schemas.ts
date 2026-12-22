@@ -14,7 +14,7 @@ export const attachmentPath = z.string().regex(/^\/api\/v1\/inventory\/attachmen
 export const financialStatuses = ["NONE", "NOT_REQUIRED", "DEBT_RECORDED", "PENDING", "DELIVERED", "DEAD", "ADJUSTED"] as const;
 const line = z.object({
   lineId: uuid, ingredientId: uuid, rawName: z.string(), purchaseUnit: z.string(), quantity: number.positive(), unitPrice: number.nonnegative(),
-  zeroPriceReason: optionalText, conversionFactor: optionalNumber, baseQuantity: optionalNumber, lineTotal: optionalNumber,
+  lotCode: optionalText, expiryDate: optionalText, zeroPriceReason: optionalText, conversionFactor: optionalNumber, baseQuantity: optionalNumber, lineTotal: optionalNumber,
   baselinePrice: optionalNumber, baseUnitPrice: optionalNumber, priceChangePercent: optionalNumber,
 }) satisfies z.ZodType<Schema["Line"]>;
 const summary = z.object({
