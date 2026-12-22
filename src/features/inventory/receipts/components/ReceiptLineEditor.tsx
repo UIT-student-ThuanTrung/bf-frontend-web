@@ -35,6 +35,9 @@ export function ReceiptLineEditor({ line, disabled, change, remove }: { line: Dr
       <label>Đơn giá mua (đ)<input required inputMode="decimal" value={line.price} onChange={event => change({ ...line, price: event.target.value })} /></label>
     </div>
     {line.price !== "" && Number(line.price) === 0 && <label>Lý do đơn giá bằng 0 đồng<input required maxLength={255} value={line.reason} onChange={event => change({ ...line, reason: event.target.value })} /></label>}
+    <label>Mã lô<input maxLength={80} required={!!line.expiryDate} value={line.lotCode ?? ""} onChange={event => change({ ...line, lotCode: event.target.value })} /></label>
+    <label>Hạn sử dụng<input type="date" required={!!line.lotCode?.trim()} value={line.expiryDate ?? ""} onChange={event => change({ ...line, expiryDate: event.target.value })} /></label>
+    <p className="inventory-meta">Mỗi lô nhập một dòng. Hạn dùng tính đến hết ngày đã chọn theo giờ Việt Nam. Bỏ trống cả hai ô nếu không theo dõi hạn.</p>
     <p className="inventory-number">{preview}</p><button type="button" onClick={remove}>Bỏ dòng {line.rawName}</button>
   </fieldset>;
 }

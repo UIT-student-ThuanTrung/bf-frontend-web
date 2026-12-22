@@ -8,6 +8,16 @@ import type { ReceiptApproval } from "@/features/inventory/receipts/api/receipt-
 const item = ingredientSchema.parse(ingredient);
 const valid = () => ({ ...emptyReceipt(), fund: "CASH", lines: [{ ...selectedLine(item), quantity: "1.125", price: "1000.25" }] });
 describe("US44/14 input và dự kiến theo approved addendum", () => {
+  it("giữ mã lô và hạn dùng cùng nhau, cho phép hàng không theo dõi hạn", () => {
+    const form = valid();
+    expect(draftInput(form).lines[0]).not.toHaveProperty("lotCode");
+    Object.assign(form.lines[0]!, { lotCode: " A1 " });
+    expect(() => draftInput(form)).toThrow(/mã lô/);
+    Object.assign(form.lines[0]!, { expiryDate: "2027-10-01" });
+    expect(draftInput(form).lines[0]).toMatchObject({ lotCode: "A1", expiryDate: "2027-10-01" });
+    Object.assign(form.lines[0]!, { lotCode: " " });
+    expect(() => draftInput(form)).toThrow(/mã lô/);
+  });
   it("lưu nháp0 dòng, nhưng không cho review0 dòng", () => { expect(draftInput(emptyReceipt()).lines).toEqual([]); expect(() => draftInput(emptyReceipt(), true)).toThrow(/ít nhất một dòng/); });
   it("thiếu giá không thành0; số thừa precision/âm/scientific bị từ chối", () => {
     for (const price of ["", "-1", "1.001", "1e2"]) { const form = valid(); form.lines[0].price = price; expect(() => draftInput(form)).toThrow(); }

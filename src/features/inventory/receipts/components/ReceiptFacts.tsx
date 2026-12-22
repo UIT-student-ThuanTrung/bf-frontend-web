@@ -27,7 +27,7 @@ export function ReceiptFacts({ receipt, timezone, branchName }: { receipt: Purch
 }
 export function ReceiptLines({ receipt }: { receipt: PurchaseReceipt }) {
   return <table className="inventory-summary receipt-lines" aria-label="Các dòng phiếu nhập"><thead><tr><th>Nguyên liệu</th><th>Lượng mua</th><th>Đơn giá mua</th><th>Quy đổi</th><th>Thành tiền</th></tr></thead><tbody>{receipt.lines.map(line => <tr key={line.lineId}>
-    <td data-label="Nguyên liệu"><strong>{line.rawName}</strong><details><summary>Mã nguyên liệu</summary><code className="break-all">{line.ingredientId}</code></details>{line.zeroPriceReason && <p>Lý do giá 0: {line.zeroPriceReason}</p>}</td>
+    <td data-label="Nguyên liệu"><strong>{line.rawName}</strong><details><summary>Mã nguyên liệu</summary><code className="break-all">{line.ingredientId}</code></details>{line.lotCode && <p>Lô {line.lotCode} · Hạn dùng {line.expiryDate?.split("-").reverse().join("/")}</p>}{line.zeroPriceReason && <p>Lý do giá 0: {line.zeroPriceReason}</p>}</td>
     <td data-label="Lượng mua" className="inventory-number">{formatQuantity(line.quantity)} {line.purchaseUnit}</td>
     <td data-label="Đơn giá mua" className="inventory-number">{formatCost(line.unitPrice)}</td>
     <td data-label="Quy đổi">{line.conversionFactor === undefined || line.baseQuantity === undefined ? "Số lượng nhập kho được tính khi xác nhận phiếu" : <>Hệ số {formatFactor(line.conversionFactor)} · Lượng gốc {formatQuantity(line.baseQuantity)}</>}</td>

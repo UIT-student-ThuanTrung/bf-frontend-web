@@ -1,4 +1,5 @@
 import { MessageBox } from "@/shared/ui/MessageBox";
+import { ExpiryPanel } from "./ExpiryPanel";
 import { StockAlerts } from "./StockAlerts";
 import { useState, useRef, useEffect } from "react";
 import { ApiError } from "@/shared/api/client";
@@ -64,6 +65,7 @@ export function StockBalances({ initialIngredientId = "" }: { initialIngredientI
         </div>
       </div>
     )}
+    <ExpiryPanel />
     <StockAlerts />
     <h2 className="mb-2 text-sm font-semibold text-slate-800">Lọc tồn kho</h2>
     <form className="inventory-filters" aria-label="Lọc tồn kho" onSubmit={event => { event.preventDefault(); setQ(search.trim()); setPage(0); setSelected(""); }}>

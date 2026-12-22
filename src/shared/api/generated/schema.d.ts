@@ -3564,6 +3564,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inventory/expiry-lots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["expiryLots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/expiry-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["proposeExpiry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/expiry-requests/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["decideExpiry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3584,6 +3632,9 @@ export interface components {
             quantity: number;
             unitPrice: number;
             zeroPriceReason?: string;
+            lotCode?: string;
+            /** Format: date */
+            expiryDate?: string;
         };
         ApiResponsePurchaseReceipt: {
             success?: boolean;
@@ -3613,6 +3664,9 @@ export interface components {
             baselinePrice?: number;
             baseUnitPrice?: number;
             priceChangePercent?: number;
+            lotCode?: string;
+            /** Format: date */
+            expiryDate?: string;
         };
         PurchaseReceipt: {
             /** Format: uuid */
@@ -8994,6 +9048,83 @@ export interface components {
             branchId?: string;
             /** Format: uuid */
             tenantId?: string;
+        };
+        ExpiryEntry: {
+            /** Format: uuid */
+            lotId: string;
+            /** Format: uuid */
+            ingredientId: string;
+            lotCode: string;
+            name: string;
+            unit: string;
+            kind: string;
+            /** Format: date-time */
+            receivedAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            remaining: number;
+            expired: boolean;
+        };
+        ExpiryRequest: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            lotId: string;
+            lotCode: string;
+            name: string;
+            unit: string;
+            quantity: number;
+            reason: string;
+            status: string;
+            /** Format: date-time */
+            requestedAt: string;
+            /** Format: date-time */
+            decidedAt?: string;
+            /** Format: uuid */
+            documentId?: string;
+        };
+        ExpiryProposal: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            lotId: string;
+            quantity: number;
+            reason: string;
+        };
+        ExpiryDecision: {
+            approve: boolean;
+        };
+        ExpiryOverview: {
+            /** Format: uuid */
+            tenantId: string;
+            /** Format: uuid */
+            branchId: string;
+            lots: components["schemas"]["ExpiryEntry"][];
+            requests: components["schemas"]["ExpiryRequest"][];
+        };
+        ApiResponseExpiryOverview: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ExpiryOverview"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        ApiResponseExpiryRequest: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["ExpiryRequest"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
         };
     };
     responses: never;
@@ -19013,6 +19144,76 @@ export interface operations {
                         success?: boolean;
                         data?: components["schemas"]["Kitchen_StationView"];
                     };
+                };
+            };
+        };
+    };
+    expiryLots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseExpiryOverview"];
+                };
+            };
+        };
+    };
+    proposeExpiry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpiryProposal"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseExpiryRequest"];
+                };
+            };
+        };
+    };
+    decideExpiry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpiryDecision"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseExpiryRequest"];
                 };
             };
         };
