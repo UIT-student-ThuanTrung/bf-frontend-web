@@ -18809,6 +18809,12 @@ export interface operations {
                             /** Format: uuid */
                             branchId: string;
                             name: string;
+                            /** @description CASHIER only, current branch */
+                            vietQrReady?: boolean;
+                            /** @description CASHIER only, current branch */
+                            address?: string;
+                            /** @description CASHIER only, current branch */
+                            phone?: string;
                         };
                     };
                 };
