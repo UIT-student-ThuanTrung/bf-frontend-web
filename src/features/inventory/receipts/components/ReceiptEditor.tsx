@@ -49,7 +49,7 @@ export function ReceiptEditor({ initial, original, close, confirmed }: { initial
   async function prepareReview(signal: AbortSignal) {
     draftInput(form, true); const current = await persist(signal);
     const quote = await quoteReceipt(current.receipt.receiptId, signal);
-    if (quote.version !== current.receipt.version) throw new ApiError("Phiếu đã đổi sau khi lưu. Đọc lại và so sánh trước khi đối soát.", 409);
+    if (quote.version !== current.receipt.version) throw new ApiError("Phiếu đã đổi sau khi lưu. Đọc lại và so sánh trước khi kiểm tra phiếu.", 409);
     const saved = formFromReceipt(current.receipt);
     const cash = !original && saved.payment === "PAID" && saved.fund === "CASH"
       && saved.lines.some(line => lineAmount(line.quantity, line.price) > 0n);
@@ -58,10 +58,10 @@ export function ReceiptEditor({ initial, original, close, confirmed }: { initial
     setReview(quote);
   }
   async function confirm(signal: AbortSignal) {
-    if (!snapshot) throw new ApiError("Cần lưu và đối soát trước khi xác nhận.", 400);
+    if (!snapshot) throw new ApiError("Cần lưu và kiểm tra phiếu trước khi xác nhận.", 400);
     let pending = getAttempt(confirmSlot);
     if (!pending) {
-      if (!review) throw new ApiError("Cần đối soát trước khi xác nhận.", 400);
+      if (!review) throw new ApiError("Cần kiểm tra phiếu trước khi xác nhận.", 400);
       if (drawers.length && !drawers.some(row => row.shiftId === shiftId)) {
         throw new ApiError("Chọn két chi tiền mặt đang mở.", 400);
       }
@@ -78,20 +78,20 @@ export function ReceiptEditor({ initial, original, close, confirmed }: { initial
       if (definitiveRejection(error)) {
         clearAttempt(confirmSlot); setGrant(null); setReview(null); setAck(false); setShiftId(""); setDrawers([]);
         if (error instanceof ApiError && error.status === 409 && snapshot.receipt.fund === "CASH") {
-          setNotice("Kiểm tra lại phiếu và chọn Lưu và đối soát để tải lại các két đang mở.");
+          setNotice("Kiểm tra lại phiếu và chọn Lưu và kiểm tra phiếu để tải lại các két đang mở.");
         }
       }
       throw error;
     }
-    clearAttempt(confirmSlot); confirmed(receipt, "Đã xác nhận kho. Trạng thái tài chính được hiển thị riêng theo kết quả máy chủ.");
+    clearAttempt(confirmSlot); confirmed(receipt, "Đã nhập kho. Xem tình trạng thanh toán trong chi tiết phiếu.");
     void cache.invalidateQueries({ queryKey: scope.key });
   }
   return <section aria-label="Soạn phiếu nhập"><div className="inventory-title"><h2>{original ? "Nháp thay thế để điều chỉnh" : snapshot ? "Tiếp tục phiếu nháp" : "Tạo phiếu nhập thủ công"}</h2><button disabled={context.busy} onClick={close}>Về danh sách phiếu</button></div>
     {original && <p className="inventory-warning">Phiếu gốc: {original}. Nháp này phải đi qua xác nhận điều chỉnh, không xác nhận kho riêng.</p>}
     {snapshot && context.branch && <ReceiptFacts receipt={snapshot.receipt} timezone={context.branch.timezone} branchName={context.branch.name} />}
     {notice && <MessageBox tone="success">{notice}</MessageBox>}{action.message && <MessageBox tone="error">{action.message}</MessageBox>}
-    {(pendingSave || pendingConfirm) && <p role="status" className="inventory-warning">Lần gửi đã có mã/nội dung cố định. Nếu mất phản hồi, chưa thể kết luận chưa ghi. Chỉ chủ động đọc kết quả hoặc thử lại đúng lần gửi này.</p>}
-    {stale && <p role="alert" className="inventory-warning">Phiên bản đã thay đổi. Nội dung đang nhập được giữ; đọc bản máy chủ để so sánh, không tự ghi đè.</p>}
+    {(pendingSave || pendingConfirm) && <p role="status" className="inventory-warning">Chưa rõ kết quả lưu phiếu. Hãy kiểm tra trạng thái trước khi thử lại. Không tạo phiếu mới để tránh nhập trùng.</p>}
+    {stale && <p role="alert" className="inventory-warning">Phiếu đã được cập nhật. Nội dung bạn nhập vẫn được giữ. Hãy xem lại phiếu mới nhất trước khi lưu.</p>}
     <fieldset disabled={locked || stale}><legend>Nội dung nháp</legend><div className="inventory-form-grid">
       <label>Hình thức thanh toán<select value={form.payment} onChange={event => { const payment = event.target.value; if (payment === "PAID" || payment === "DEBT") change({ ...form, payment }); }}><option value="PAID">Đã trả ngay</option><option value="DEBT">Ghi nợ nhà cung cấp</option></select></label>
       {form.payment === "PAID" && <label>Quỹ thanh toán<select value={form.fund} onChange={event => change({ ...form, fund: event.target.value })}><option value="">Chọn quỹ khi có tiền phải trả</option><option value="CASH">Tiền mặt</option><option value="BANK">Ngân hàng</option></select></label>}
@@ -99,21 +99,21 @@ export function ReceiptEditor({ initial, original, close, confirmed }: { initial
     {!snapshot && !original && !form.lines.length && !form.image && scope.session?.claims.role === "STOREKEEPER" &&
       <ReceiptOcr disabled={locked || stale || !context.online} apply={(image, lines) => change({ ...form, image, lines })} />}
     <ReceiptIngredientLookup disabled={locked || stale} add={ingredient => { try { change({ ...form, lines: [...form.lines, selectedLine(ingredient)] }); } catch (error) { action.setMessage(error instanceof Error ? error.message : "Không chọn được nguyên liệu."); } }} />
-    {!form.lines.length && <p role="status">Chưa có dòng nguyên liệu. Có thể lưu nháp rỗng; cần thêm dòng trước khi đối soát.</p>}
+    {!form.lines.length && <p role="status">Chưa có dòng nguyên liệu. Có thể lưu nháp rỗng; cần thêm dòng trước khi kiểm tra phiếu.</p>}
     {form.lines.map(line => <ReceiptLineEditor key={line.key} line={line} disabled={locked || stale} change={next => change({ ...form, lines: form.lines.map(row => row.key === line.key ? next : row) })} remove={() => change({ ...form, lines: form.lines.filter(row => row.key !== line.key) })} />)}
     <ReceiptImageUpload path={form.image} disabled={locked || stale} change={image => change({ ...form, image })} />
     <p className="inventory-meta">Lượng quy đổi và thành tiền khi nhập là dự kiến, không phải giá vốn hay tiền đã ghi sổ. Khi xác nhận, hệ thống lưu lại đơn giá và lượng quy đổi tại thời điểm nhập. Nháp không làm thay đổi tồn.</p>
-    <div className="cp4-actions"><button disabled={context.busy || !context.online || stale || !!pendingConfirm || !!pendingAdjustment} onClick={() => void action.run(signal => persist(signal).then(() => undefined))}>{action.busy ? "Đang lưu…" : pendingSave ? "Thử lại đúng lần lưu nháp" : "Lưu nháp"}</button>
-      <button className="primary" disabled={context.busy || !context.online || stale || !!pendingConfirm || !!pendingAdjustment || !form.lines.length} onClick={() => void action.run(prepareReview)}>Lưu và đối soát</button>
+    <div className="cp4-actions"><button disabled={context.busy || !context.online || stale || !!pendingConfirm || !!pendingAdjustment} onClick={() => void action.run(signal => persist(signal).then(() => undefined))}>{action.busy ? "Đang lưu…" : pendingSave ? "Thử lưu lại bản nháp" : "Lưu nháp"}</button>
+      <button className="primary" disabled={context.busy || !context.online || stale || !!pendingConfirm || !!pendingAdjustment || !form.lines.length} onClick={() => void action.run(prepareReview)}>Lưu và kiểm tra phiếu</button>
       {snapshot && <button disabled={context.busy} onClick={() => void action.run(async signal => {
         const server = await getReceipt(snapshot.receipt.receiptId, signal);
-        if (server.receipt.status === "CONFIRMED") { clearAttempt(confirmSlot); clearAttempt(saveSlot); if (original && server.receipt.replacesReceiptId === original) clearAttempt(adjustmentSlot); confirmed(server.receipt, "Đã đọc được phiếu xác nhận từ máy chủ."); }
+        if (server.receipt.status === "CONFIRMED") { clearAttempt(confirmSlot); clearAttempt(saveSlot); if (original && server.receipt.replacesReceiptId === original) clearAttempt(adjustmentSlot); confirmed(server.receipt, "Phiếu đã được xác nhận."); }
         else setComparison(server);
-      })}>Đọc bản máy chủ để so sánh</button>}
+      })}>Xem phiếu mới nhất để so sánh</button>}
     </div>
     {pendingConfirm && !review && <button className="primary" disabled={context.busy || !context.online} onClick={() => void action.run(confirm)}>Thử lại cùng mã và nội dung xác nhận</button>}
     {pendingAdjustment && !review && snapshot && original && <ReceiptAdjustment original={original} replacement={snapshot.receipt} quote={null} acknowledged={false} priceGrant={null} confirmed={confirmed} />}
-    {comparison && <section className="inventory-warning" aria-label="So sánh phiên bản máy chủ"><h3>Bản máy chủ — phiên bản {comparison.receipt.version}</h3><p>{comparison.receipt.paymentMode} · Nhà cung cấp {comparison.receipt.supplierId ?? "không chọn"}</p><ul>{comparison.receipt.lines.map(line => <li key={line.lineId}>{line.rawName}: {line.quantity} {line.purchaseUnit} × {line.unitPrice} đ</li>)}</ul><p>Bản đang nhập chưa bị thay thế. Chỉ chọn dùng bản máy chủ sau khi đã đối chiếu.</p><button disabled={context.busy || !!pendingConfirm || !!pendingAdjustment} onClick={() => { clearAttempt(saveSlot); setSnapshot(comparison); setForm(formFromReceipt(comparison.receipt)); setComparison(null); setStale(false); setReview(null); setGrant(null); setAck(false); }}>Tôi đã so sánh, dùng bản máy chủ</button></section>}
+    {comparison && <section className="inventory-warning" aria-label="So sánh với phiếu mới nhất"><h3>Phiếu đã lưu · Lần cập nhật {comparison.receipt.version}</h3><p>{comparison.receipt.paymentMode} · Nhà cung cấp {comparison.receipt.supplierId ?? "không chọn"}</p><ul>{comparison.receipt.lines.map(line => <li key={line.lineId}>{line.rawName}: {line.quantity} {line.purchaseUnit} × {line.unitPrice} đ</li>)}</ul><p>Bản đang nhập chưa bị thay thế. Chỉ chọn dùng phiếu mới nhất sau khi đã đối chiếu.</p><button disabled={context.busy || !!pendingConfirm || !!pendingAdjustment} onClick={() => { clearAttempt(saveSlot); setSnapshot(comparison); setForm(formFromReceipt(comparison.receipt)); setComparison(null); setStale(false); setReview(null); setGrant(null); setAck(false); }}>Tôi đã so sánh, dùng phiếu mới nhất</button></section>}
     {review && snapshot && <section aria-label="Đối soát phiếu trước khi ghi kho"><ReceiptWarnings names={new Map(snapshot.receipt.lines.map(row => [row.ingredientId, row.rawName]))} quote={review} acknowledged={ack} change={setAck} disabled={context.busy || !!pendingConfirm || !!pendingAdjustment} />
       {drawers.length > 0 && <label>Két chi tiền mặt
         <select required value={shiftId} disabled={locked || !context.online} onChange={event => setShiftId(event.target.value)}>

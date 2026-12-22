@@ -30,7 +30,7 @@ export function ReceiptLines({ receipt }: { receipt: PurchaseReceipt }) {
     <td data-label="Nguyên liệu"><strong>{line.rawName}</strong><details><summary>Mã nguyên liệu</summary><code className="break-all">{line.ingredientId}</code></details>{line.zeroPriceReason && <p>Lý do giá 0: {line.zeroPriceReason}</p>}</td>
     <td data-label="Lượng mua" className="inventory-number">{formatQuantity(line.quantity)} {line.purchaseUnit}</td>
     <td data-label="Đơn giá mua" className="inventory-number">{formatCost(line.unitPrice)}</td>
-    <td data-label="Quy đổi">{line.conversionFactor === undefined || line.baseQuantity === undefined ? "Máy chủ chốt quy đổi khi xác nhận" : <>Hệ số {formatFactor(line.conversionFactor)} · Lượng gốc {formatQuantity(line.baseQuantity)}</>}</td>
+    <td data-label="Quy đổi">{line.conversionFactor === undefined || line.baseQuantity === undefined ? "Số lượng nhập kho được tính khi xác nhận phiếu" : <>Hệ số {formatFactor(line.conversionFactor)} · Lượng gốc {formatQuantity(line.baseQuantity)}</>}</td>
     <td data-label="Thành tiền" className="inventory-number">{line.lineTotal === undefined ? "Chưa chốt" : formatVnd(line.lineTotal)}</td>
   </tr>)}</tbody></table>;
 }

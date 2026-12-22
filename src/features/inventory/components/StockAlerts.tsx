@@ -27,7 +27,7 @@ export function StockAlerts() {
     queryKey: [...key, "alerts"], retry: false, enabled, gcTime: 0, refetchInterval: 60000,
     queryFn: async ({ signal }) => {
       const alerts: string[] = [];
-      const expiring: { time: number; text: string; id: string }[] = [];
+      const expiring: { expired: boolean; time: number; text: string; id: string }[] = [];
       const missing: string[] = [];
       const current = () => {
         if (epoch !== getSessionEpoch() || signal.aborted) throw new ApiError("Đã đổi phiên kho.", 403);
@@ -57,35 +57,44 @@ export function StockAlerts() {
               throw new ApiError("Sai phạm vi lô.", 403);
             const status = expiryLabel(l.expiresAt, Date.now());
             if (!status || !l.remainingQuantity || l.blocked) continue;
-            expiring.push({ id: l.lotId, time: Date.parse(l.expiresAt), text: status + " · " + i.name + " · Lô " +
+            expiring.push({ expired: status === "Đã hết hạn", id: l.lotId, time: Date.parse(l.expiresAt), text: i.name + " · Lô " +
               l.lotId.slice(0, 8).toUpperCase() + (l.producedAt ? " · Sản xuất " +
-              new Date(l.producedAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "") + " · " + formatQuantity(l.remainingQuantity) + " " + i.baseUnit + " · HSD " +
+              new Date(l.producedAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "") + " · " + formatQuantity(l.remainingQuantity) + " " + i.baseUnit +  " · Hạn dùng " +
               new Date(l.expiresAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) });
           }
         }
         if (page + 1 >= ingredients.totalPages) break;
       }
       current();
-      return { entries: [...expiring.sort((a,b) => a.time - b.time), ...alerts], missing };
+      expiring.sort((a,b) => a.time - b.time);
+      return { expired: expiring.filter(l => l.expired), soon: expiring.filter(l => !l.expired), alerts, missing };
     },
   });
   if (!enabled) return null;
   if (query.isError) return <ReadError error={query.error} retry={() => void query.refetch()} />;
   const data = query.data;
-  return <details open={!!data?.entries.length}>
-    <summary>Cảnh báo tồn và hạn dùng {data && "(" + data.entries.length + ")"}</summary>
-    <p>Hạn dùng theo lô bán thành phẩm trong 72 giờ tới. Nguyên liệu thô chưa có dữ liệu lô.</p>
-    {data ? <>
-      {data.entries.length ? <ul>{data.entries.map((entry, index) => typeof entry === "string" ? <li key={index}>{entry}</li> :
-        <li key={entry.id}>
-          {entry.text}
-          <details className="text-sm">
-            <summary className="cursor-pointer text-blue-700">Xem mã lô đầy đủ</summary>
-            <code className="break-all">{entry.id}</code>
-          </details>
-        </li>)}</ul> :
-        <p>Không có cảnh báo với dữ liệu hiện tại.</p>}
-      {!!data.missing.length && <p>Ngưỡng bằng 0. Có thể thiết lập mức tồn tối thiểu cho {data.missing.join(", ")}.</p>}
-    </> : <p>Đang kiểm tra tồn và hạn dùng…</p>}
-  </details>;
+  if (!data) return <p>Đang kiểm tra tồn và hạn dùng…</p>;
+  const groups = [
+    { title: "Đã hết hạn", rows: data.expired, color: "text-red-800" },
+    { title: "Sắp hết hạn", rows: data.soon, color: "text-amber-800" },
+    { title: "Cần nhập thêm", rows: data.alerts, color: "text-blue-800" },
+  ];
+  return <section className="my-4 grid gap-2" aria-label="Cảnh báo tồn và hạn dùng">
+    <h2 className="font-semibold">Cảnh báo toàn chi nhánh</h2>
+    <p className="inventory-meta">Không phụ thuộc bộ lọc. Chỉ theo dõi hạn dùng của các lô bán thành phẩm đã hết hạn hoặc sẽ hết hạn trong 3 ngày tới.</p>
+    {groups.map(({ title, rows, color }) => <details key={title}>
+      <summary className={rows.length ? color : "text-slate-600"}>{title} ({rows.length})</summary>
+      {!rows.length ? <p>Không có cảnh báo trong nhóm này.</p> :
+        <ul className="divide-y">{rows.map((entry, index) => typeof entry === "string" ?
+          <li className="py-2" key={index}>{entry}</li> :
+          <li className="py-2" key={entry.id}>{entry.text}
+            <details className="text-sm">
+              <summary className="cursor-pointer text-blue-700">Xem mã lô đầy đủ</summary>
+              <code className="break-all">{entry.id}</code>
+            </details>
+          </li>)}</ul>}
+    </details>)}
+    {!!data.missing.length && <details><summary>Chưa đặt mức tồn tối thiểu ({data.missing.length})</summary>
+      <p>{data.missing.join(", ")}</p></details>}
+  </section>;
 }

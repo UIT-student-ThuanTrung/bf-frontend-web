@@ -25,25 +25,26 @@ export function CountForm({ line, save }: { line: Line; save: (count: Count) => 
       const p = line.parts[i];
       return <fieldset className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2" key={i}>
         <legend>Vị trí {index + 1}</legend>
-        <label>Vị trí đếm<input required pattern=".*\S.*" maxLength={120} name={"location"+i} defaultValue={p?.locationKey} /></label>
-        <label>Số đếm<input required type="number" min="0" max="999999999.999" step="0.001" name={"quantity"+i} defaultValue={p?.quantity} /></label>
+        <label>Khu vực kiểm kê<input required pattern=".*\S.*" maxLength={120} name={"location"+i} defaultValue={p?.locationKey} /></label>
+        <label>Số lượng thực tế<input required type="number" min="0" max="999999999.999" step="0.001" name={"quantity"+i} defaultValue={p?.quantity} /></label>
         <label>Đơn vị<select required name={"unit"+i} defaultValue={p?.unitName ?? ""}>
           <option value="">Chọn đơn vị</option>
           {Object.entries(line.snapshotUnits).map(([unit, factor]) =>
             <option key={unit} value={unit}>{unit} × {factor} {line.baseUnit}</option>)}
         </select></label>
         <label>Thời điểm đếm<input required type="datetime-local" step="0.001" name={"time"+i} defaultValue={localTime(p?.observedAt)} /></label>
-        <label>Thay đổi vật lý từ đầu kỳ ({line.baseUnit}, có dấu)<input required type="number" min="-999999999.999" max="999999999.999" step="0.001" name={"change"+i} defaultValue={p?.netPhysicalChange} /></label>
-        <label>Mã bằng chứng<input required pattern=".*\S.*" maxLength={500} name={"proof"+i} defaultValue={p?.reconciliationReference} /></label>
+        <p className="inventory-meta">Tính từ lúc bắt đầu kiểm kê đến lúc đếm tại vị trí này. Nhập thêm 2, xuất 5 thì ghi -3. Nếu tăng 2 thì ghi 2. Không thay đổi thì ghi 0.</p>
+        <label>Số lượng tăng hoặc giảm từ đầu đợt kiểm kê ({line.baseUnit}, có dấu)<input required type="number" min="-999999999.999" max="999999999.999" step="0.001" name={"change"+i} defaultValue={p?.netPhysicalChange} /></label>
+        <label>Mã phiếu hoặc thông tin đối chiếu<input required pattern=".*\S.*" maxLength={500} name={"proof"+i} defaultValue={p?.reconciliationReference} /></label>
         <button type="button" onClick={() => setPlaces(places.filter(value => value !== i))}>Bỏ vị trí</button>
       </fieldset>;
     })}
     <button type="button" disabled={places.length >= 1000} onClick={() => { setPlaces([...places, next]); increment(next + 1); }}>Thêm vị trí</button>
-    {places.length ? <label>Lý do nếu lệch<select name="reason" defaultValue={line.reasonCode ?? ""}>
+    {places.length ? <label>Lý do chênh lệch<select name="reason" defaultValue={line.reasonCode ?? ""}>
       <option value="">Không lệch</option><option value="PREP_LOSS">Hao hụt chế biến</option>
       <option value="SPOILAGE">Hư hỏng</option><option value="COUNT_ERROR">Đếm sai</option>
       <option value="UNKNOWN">Chưa rõ</option>
     </select></label> : <p role="alert">Lưu khi không có vị trí sẽ đưa dòng về chưa đếm.</p>}
-    <button className="primary">{places.length ? "Lưu số đếm" : "Xác nhận bỏ số đếm"}</button>
+    <button className="primary">{places.length ? "Lưu kết quả kiểm kê" : "Xác nhận bỏ số đếm"}</button>
   </form>;
 }

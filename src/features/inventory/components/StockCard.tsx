@@ -31,33 +31,33 @@ export function StockCard({ id, close }: { id: string; close: () => void }) {
       <div className="cp4-actions" style={{ margin: 0 }}>
         <button disabled={context.busy || !context.ready || !context.online || !!validation} onClick={() => void action.run(async signal => {
           setNotice(""); setLimit(false);
-          try { const file = await exportMovements(filters, signal); saveWorkbook(file); setNotice(`Đã chuẩn bị tệp ${file.filename} theo toàn bộ bộ lọc đã áp dụng.`); }
+          try { const file = await exportMovements(filters, signal); saveWorkbook(file); setNotice(`Đã chuẩn bị tệp ${file.filename} cho tất cả kết quả theo bộ lọc.`); }
           catch (error) { setLimit(error instanceof ApiError && error.status === 400); throw error; }
-        })}>{action.busy ? "Đang xuất thẻ kho…" : "Thẻ kho Excel"}</button>
+        })}>{action.busy ? "Đang xuất thẻ kho…" : "Xuất Excel thẻ kho"}</button>
         <button disabled={context.busy} onClick={close}>Đóng thẻ kho</button>
       </div>
     </div>
     {current.isPending ? <p role="status">Đang tải tồn hiện tại…</p> : current.isError ? <ReadError error={current.error} busy={current.isFetching} retry={() => void current.refetch()} /> : <div className="inventory-stock-summary-strip">
       <div><span className="label">Nguyên liệu</span><strong>{current.data.name} ({current.data.ingredientCode})</strong></div>
       <div><span className="label">Tồn hiện tại</span><span className="inventory-number">{formatQuantity(current.data.quantity)} {current.data.baseUnit}</span></div>
-      <div><span className="label">Giá trị tồn</span><span className="inventory-number">{current.data.stockValue === null ? "Đang đối soát giá vốn" : formatVnd(current.data.stockValue)}</span></div>
+      <div><span className="label">Giá trị tồn</span><span className="inventory-number">{current.data.stockValue === null ? "Chưa xác định được giá vốn" : formatVnd(current.data.stockValue)}</span></div>
     </div>}
     <form className="inventory-filters" aria-label="Lọc thẻ kho" onSubmit={event => {
       event.preventDefault();
-      try { if (!timezone) throw new ApiError("Chưa xác thực múi giờ chi nhánh.", 400); const range = movementRange(from, to, timezone); setFilters({ ingredientId: id, reason: reason || undefined, ...range }); setPage(0); setValidation(""); }
+      try { if (!timezone) throw new ApiError("Chưa lấy được múi giờ của chi nhánh.", 400); const range = movementRange(from, to, timezone); setFilters({ ingredientId: id, reason: reason || undefined, ...range }); setPage(0); setValidation(""); }
       catch (error) { setValidation(errorMessage(error)); }
     }}>
-      <label>Loại phát sinh<select value={reason} onChange={event => setReason(event.target.value)}><option value="">Tất cả</option>{Object.entries(REASONS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+      <label>Loại giao dịch<select value={reason} onChange={event => setReason(event.target.value)}><option value="">Tất cả</option>{Object.entries(REASONS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       <label>Bắt đầu từ (giờ chi nhánh)<input type="datetime-local" value={from} onChange={event => setFrom(event.target.value)} /></label>
       <label>Trước thời điểm (giờ chi nhánh)<input type="datetime-local" value={to} onChange={event => setTo(event.target.value)} /></label>
       <PageSize value={size} change={value => { setSize(value); setPage(0); }} />
-      <button className="primary">Áp dụng thẻ kho</button><button type="button" onClick={() => { setFrom(""); setTo(""); setReason(""); setFilters({ ingredientId: id }); setPage(0); setValidation(""); }}>Xóa bộ lọc thẻ kho</button>
+      <button className="primary">Lọc thẻ kho</button><button type="button" onClick={() => { setFrom(""); setTo(""); setReason(""); setFilters({ ingredientId: id }); setPage(0); setValidation(""); }}>Xóa bộ lọc thẻ kho</button>
     </form>
     {validation && <p role="alert" className="cp4-error">{validation}</p>}
     <p className="inventory-meta">Bộ lọc đã áp dụng: {REASONS[filters.reason as keyof typeof REASONS] ?? "mọi loại"} · {filters.from && timezone ? branchDate(filters.from, timezone) : "không giới hạn từ"} → {filters.to && timezone ? branchDate(filters.to, timezone) : "không giới hạn đến"}. Ví dụ, chọn đến 10 giờ sẽ chỉ lấy các dòng trước 10 giờ. “Tồn sau” là số lượng thực tế ngay sau mỗi lần thay đổi, kể cả khi bạn lọc bớt các dòng.</p>
-    {notice && <MessageBox>{notice}</MessageBox>}{action.message && <MessageBox tone="error">{action.message}</MessageBox>}{limit && <p>Hãy thu hẹp bộ lọc nếu vượt giới hạn. Không tải bản xuất bị cắt ngầm.</p>}
+    {notice && <MessageBox>{notice}</MessageBox>}{action.message && <MessageBox tone="error">{action.message}</MessageBox>}{limit && <p>Dữ liệu quá lớn. Hãy thu hẹp bộ lọc rồi xuất lại Excel.</p>}
     {history.isPending ? <p role="status">Đang tải phát sinh kho…</p> : history.isError ? <ReadError error={history.error} busy={history.isFetching} retry={() => void history.refetch()} /> : <>
-      {!history.data.content.length ? <p role="status">Chưa có phát sinh kho phù hợp bộ lọc.</p> : <div className="inventory-history-scroll" role="region" tabIndex={0} aria-label="Lịch sử thẻ kho có thể cuộn ngang"><table><thead><tr><th>Mã phát sinh</th><th>Thời gian</th><th>Thay đổi</th><th>Tồn sau</th><th>Loại</th><th>Chứng từ</th><th>Giá gốc</th><th>Giá hiệu lực</th><th>Điều chỉnh giá trị</th></tr></thead><tbody>{history.data.content.map(row => {
+      {!history.data.content.length ? <p role="status">Chưa có phát sinh kho phù hợp bộ lọc.</p> : <div className="inventory-history-scroll" role="region" tabIndex={0} aria-label="Lịch sử thẻ kho có thể cuộn ngang"><table><thead><tr><th>Mã giao dịch</th><th>Thời gian</th><th>Thay đổi</th><th>Tồn sau</th><th>Loại</th><th>Chứng từ</th><th>Đơn giá ban đầu</th><th>Đơn giá sau điều chỉnh</th><th>Chênh lệch giá trị</th></tr></thead><tbody>{history.data.content.map(row => {
         const delta = Number(row.qtyChange);
         const deltaClass = delta > 0 ? "inventory-pill is-active" : delta < 0 ? "inventory-pill is-danger" : "inventory-pill is-inactive";
         return <tr key={row.movementId}>

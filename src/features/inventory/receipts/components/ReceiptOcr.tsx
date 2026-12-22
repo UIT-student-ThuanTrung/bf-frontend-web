@@ -71,14 +71,14 @@ export function ReceiptOcr({ disabled, apply }: Props) {
     <label>Chụp ảnh<input type="file" accept="image/jpeg,image/png" capture="environment" onChange={e => choose(e.target.files?.[0])} /></label>
     <label>Tải ảnh lên<input type="file" accept="image/jpeg,image/png" onChange={e => choose(e.target.files?.[0])} /></label>
     {file && <p>Ảnh đã chọn: {file.name}</p>}
-    <button type="button" disabled={!file} onClick={() => void action.run(extract)}>Tải lên AI bóc tách</button>
+    <button type="button" disabled={!file} onClick={() => void action.run(extract)}>Đọc hóa đơn bằng AI</button>
     {action.message && <MessageBox tone="error">{`${action.message} Bạn có thể chụp lại hoặc nhập tay.`}</MessageBox>}
     {draft && <section aria-label="DRAFT_OCR">
-      <h3>Rà soát nháp từ ảnh</h3>
+      <h3>Kiểm tra thông tin từ hóa đơn</h3>
       {!draft.mathValid && <p className="inventory-warning">Cần đối chiếu đơn giá và tổng tiền với ảnh gốc.</p>}
       {draft.rows.map((row, index) => <div key={index} className="receipt-line">
         <strong>{row.rawName}</strong> · {row.quantity} {row.purchaseUnit} × {row.unitPrice ?? row.inferredUnitPrice ?? "chưa rõ"} đ
-        <p>Độ tin cậy {row.confidence == null ? "chưa rõ" : Math.round(100 * row.confidence) + "%"}</p>
+        <p>Độ tin cậy do AI ước tính {row.confidence == null ? "chưa rõ" : Math.round(100 * row.confidence) + "%"}</p>
         {(!row.choice || (row.confidence ?? 0) < 0.8 || !row.purchaseUnit || row.unitPrice == null) &&
           <p className="inventory-warning">Cần kiểm tra lại dòng này.</p>}
         <button type="button" onClick={() => setEditing(index)}>{row.choice ? "Đổi nguyên liệu · " + row.choice.rawName : "Chọn nguyên liệu"}</button>

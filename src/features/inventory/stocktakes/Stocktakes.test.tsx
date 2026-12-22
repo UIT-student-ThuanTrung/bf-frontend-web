@@ -35,17 +35,17 @@ it("counts in a snapshot unit with explicit physical reconciliation and no manag
   await click("Kiểm kê");
   fireEvent.click(await screen.findByText(/Tất cả · Đang đếm/));
   await click("Nhập số đếm");
-  const fields = [["Vị trí đếm", "Kho 1"], ["Số đếm", "2"], ["Đơn vị", "bao"],
-    ["Thời điểm đếm", "2026-12-11T12:00"], ["Mã bằng chứng", "KK-1"], ["Lý do nếu lệch", "COUNT_ERROR"]];
+  const fields = [["Khu vực kiểm kê", "Kho 1"], ["Số lượng thực tế", "2"], ["Đơn vị", "bao"],
+    ["Thời điểm đếm", "2026-12-11T12:00"], ["Mã phiếu hoặc thông tin đối chiếu", "KK-1"], ["Lý do chênh lệch", "COUNT_ERROR"]];
   for (const [label, value] of fields) fireEvent.change(screen.getByLabelText(label), { target: { value } });
-  fireEvent.change(screen.getByLabelText(/Thay đổi vật lý/), { target: { value: "1" } });
-  await click("Lưu số đếm");
+  fireEvent.change(screen.getByLabelText(/Số lượng tăng hoặc giảm/), { target: { value: "1" } });
+  await click("Lưu kết quả kiểm kê");
   await screen.findByText(/Đếm quy đổi 9/);
   expect(writes).toHaveLength(1);
   expect(new Headers(writes[0].headers).get("If-Match")).toBe('"' + receiptId + ':2"');
   expect(bodyOf(writes[0])).toEqual({ parts: [{ locationKey: "Kho 1", quantity: 2, unitName: "bao",
     observedAt: expect.any(String), netPhysicalChange: 1, reconciliationReference: "KK-1" }], reasonCode: "COUNT_ERROR" });
-  expect(screen.queryByText("Hủy kỳ")).toBeNull();
+  expect(screen.queryByText("Hủy đợt kiểm kê")).toBeNull();
 });
 
 it.each(["OWNER", "MANAGER"])("binds approval to the actual review and prevents participating manager approval (%s)", async role => {
@@ -131,11 +131,11 @@ it("retains a create key on explicit retry and stops at the source certification
   });
   inventoryView(<WarehousePage />);
   await click("Kiểm kê");
-  await click("Tạo kỳ kiểm kê");
+  await click("Bắt đầu kiểm kê");
   await screen.findByText(/Chưa rõ kết quả/);
-  await click("Tạo kỳ kiểm kê");
+  await click("Bắt đầu kiểm kê");
   await screen.findByText(/Chưa thể kiểm kê/);
-  expect(screen.getByText("Tạo kỳ kiểm kê")).toBeDisabled();
+  expect(screen.getByText("Bắt đầu kiểm kê")).toBeDisabled();
   expect(bodyOf(writes[0])).toEqual({ scope: "ALL" });
   const keys = writes.map(w => new Headers(w.headers).get("Idempotency-Key"));
   expect(keys[0]).toBeTruthy();
