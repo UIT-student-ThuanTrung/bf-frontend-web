@@ -1,8 +1,12 @@
+import { useSession } from "@/shared/auth/useSession";
+import { getSessionEpoch } from "@/shared/auth/session";
+import { OwnerOrders } from "./OwnerOrders";
 import { Link, useSearchParams } from "react-router";
 import { refundOrderId } from "@/features/pos/api/refund";
 import { PosRefundPage } from "@/features/pos/pages/PosRefundPage";
 
 export function OrdersRefundPage() {
+  const claims = useSession()?.claims;
   const [params] = useSearchParams();
   const orderId = refundOrderId.safeParse(params.get("orderId"));
 
@@ -13,6 +17,9 @@ export function OrdersRefundPage() {
         Mở POS để tạo đơn
       </Link>
     </header>
-    <PosRefundPage admin initialOrderId={orderId.success ? orderId.data : undefined} />
+    {claims?.role === "OWNER" && claims.branchId
+      ? <OwnerOrders key={[getSessionEpoch(), claims.tenantId, claims.branchId, claims.subject, orderId.data].join(":")}
+          branch={claims.branchId} tenant={claims.tenantId} initial={orderId.data} />
+      : <PosRefundPage admin initialOrderId={orderId.data} />}
   </div>;
 }

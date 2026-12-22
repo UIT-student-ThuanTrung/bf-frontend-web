@@ -3265,7 +3265,7 @@ export interface paths {
         };
         /**
          * Branch orders or pending VietQR credits for owner and manager
-         * @description Search by order ID prefix, takeaway number or review reference. First 20 rows plus one lookahead.
+         * @description Search by order ID prefix, takeaway number or review reference. First 20 rows plus one lookahead. management=true is OWNER only, excludes reviews. Filters use inclusive Vietnam creation dates, with method and paidBy on the same completed payment. itemTotal excludes cancelled lines and precedes discounts and fees.
          */
         get: operations["Order_lookup"];
         put?: never;
@@ -8675,6 +8675,29 @@ export interface components {
             reviewStatus?: string;
             /** Format: int64 */
             amount?: number;
+            /** Format: uuid */
+            createdBy?: string;
+            /** Format: uuid */
+            tableId?: string;
+            orderType?: string;
+            itemTotal?: number;
+            refunds?: {
+                /** Format: date-time */
+                refundedAt?: string;
+                /** Format: uuid */
+                refundedBy?: string;
+                amount?: number;
+                reason?: string;
+                paymentMethod?: string;
+            }[];
+            cancellations?: {
+                /** Format: date-time */
+                occurredAt?: string;
+                /** Format: uuid */
+                actorId?: string;
+                orderItemId?: string;
+                reason?: string;
+            }[];
         };
         Order_ApiResponseListOrderLookup: {
             success?: boolean;
@@ -18174,6 +18197,15 @@ export interface operations {
                 reviews?: boolean;
                 search?: string;
                 page?: number;
+                management?: boolean;
+                from?: string;
+                to?: string;
+                status?: string;
+                orderType?: string;
+                tableId?: string;
+                createdBy?: string;
+                paidBy?: string;
+                method?: string;
             };
             header?: never;
             path?: never;
