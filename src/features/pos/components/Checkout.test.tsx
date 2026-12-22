@@ -178,7 +178,7 @@ it("releases only a fully paid table after explicit confirmation using the paid 
 });
 
 async function open() {
-  fireEvent.click(await screen.findByText("VietQR / Thanh toán"));
+  fireEvent.click(await screen.findByText("Thanh Toán"));
 }
 async function click(label: string) {
   await waitFor(() => expect(screen.getByText(label)).toBeEnabled());
@@ -230,13 +230,13 @@ it("never fabricates a QR code or payment on an unavailable provider", async () 
 it("keeps a zero-total table inspectable without offering quick checkout", async () => {
   setup("zeroAmount");
   fireEvent.click(await screen.findByText("Bàn A"));
-  expect(screen.queryByRole("button", { name: "VietQR / Thanh toán" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Thanh Toán" })).toBeNull();
   expect(await screen.findByRole("dialog", { name: "Bàn A · Sảnh" })).toBeVisible();
 });
 
 it("shows the current bill without a register and guides the cashier to shift setup", async () => {
   setup("noDrawer");
-  fireEvent.click(await screen.findByRole("button", { name: "VietQR / Thanh toán" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Thanh Toán" }));
   expect(await screen.findByText(/1 × Cà phê/)).toBeVisible();
   expect(screen.getByText(/Còn phải thu 12.500 đ/)).toBeVisible();
   expect(screen.getByRole("link", { name: "Chọn quầy hoặc mở ca" })).toHaveAttribute("href", "/pos/shift");
@@ -245,7 +245,7 @@ it("shows the current bill without a register and guides the cashier to shift se
 
 it("focuses the payment section from the table shortcut after register and shift are verified", async () => {
   setup();
-  fireEvent.click(await screen.findByRole("button", { name: "VietQR / Thanh toán" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Thanh Toán" }));
   expect(await screen.findByRole("region", { name: "Thanh toán đơn" })).toHaveFocus();
 });
 
@@ -254,10 +254,10 @@ it.each([["closed",/Cần ca đang mở/],["foreign",/Đơn không thuộc bàn/
   expect(screen.queryByLabelText(/Khách đưa/)).toBeNull();
 });
 it("rejects foreign table data", async () => {
-  setup("branch"); await screen.findByText(/Sơ đồ bàn không khớp/); expect(screen.queryByText("VietQR / Thanh toán")).toBeNull();
+  setup("branch"); await screen.findByText(/Sơ đồ bàn không khớp/); expect(screen.queryByText("Thanh Toán")).toBeNull();
 });
 it("never offers a waiter quick payment", async () => {
-  setup("waiter"); await screen.findByText("Bàn A"); expect(screen.queryByText("VietQR / Thanh toán")).toBeNull();
+  setup("waiter"); await screen.findByText("Bàn A"); expect(screen.queryByText("Thanh Toán")).toBeNull();
 });
 
 it("waits for VietQR credit and reloads the ticket without manual payment", async () => {

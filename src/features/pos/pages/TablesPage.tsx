@@ -272,7 +272,7 @@ function Tables() {
                     }}
                     className="w-full min-h-12 py-1 text-base font-semibold text-[var(--color-bg-primary,#0070f4)] bg-blue-50 hover:bg-blue-100 rounded-md transition-colors"
                   >
-                    VietQR / Thanh toán
+                    Thanh Toán
                   </button>
                 )}
               </div>
