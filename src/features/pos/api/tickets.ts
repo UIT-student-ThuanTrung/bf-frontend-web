@@ -217,9 +217,29 @@ export async function qrStatus(qr: QrSession, signal: AbortSignal, cancel = fals
   if (cancel && ["CANCELED","EXPIRED"].includes(result.status)) codes.delete(qr.orderId);
   return result;
 }
-export async function printReceipt(order: Ticket, reprint: boolean, signal: AbortSignal) {
+export type CheckoutBranch = { branchId: string; name: string; address?: string; phone?: string; vietQrReady?: boolean };
+
+export async function checkoutBranch(order: Ticket, signal: AbortSignal) {
+  const session = getSessionSnapshot()?.claims;
+  if (session?.role !== "CASHIER" || session.branchId !== order.branchId || session.tenantId !== order.tenantId)
+    throw new Error("Đơn không thuộc chi nhánh đang làm việc.");
+  const branch = await apiClient<CheckoutBranch>("/api/v1/auth/staffs/current-branch", { signal, cache: "no-store" });
+  if (branch.branchId !== order.branchId || !branch.name?.trim()) throw new Error("Không xác định được chi nhánh.");
+  return branch;
+}
+
+export async function printReceipt(order: Ticket, reprint: boolean, signal: AbortSignal, tableName?: string, branch?: CheckoutBranch) {
   if (scope().role !== "CASHIER" || order.status !== "PAID" || order.balanceDue !== 0) throw new ApiError("Đơn chưa tất toán.", 409);
-  const body = { reprint, dispatchToPrintHub: true } satisfies Schema["Order_PrintReceiptRequest"];
+  const session = getSessionSnapshot();
+  if (session?.claims.branchId !== order.branchId || session.claims.tenantId !== order.tenantId ||
+    (branch && branch.branchId !== order.branchId)) throw new Error("Sai chi nhánh in.");
+  const shop = session.tenantName || session.profile?.tenantName;
+  const name = branch?.name;
+  const body = { reprint, dispatchToPrintHub: true,
+    storeName: shop && name && !name.startsWith(shop) ? shop + " - " + name : name || shop || undefined,
+    storeAddress: branch?.address, storePhone: branch?.phone, tableName: order.tableId ? tableName : undefined,
+    cashierName: session.profile?.fullName || undefined,
+  } satisfies Schema["Order_PrintReceiptRequest"];
   const result = receipt.parse(await apiClient(path(order.orderId) + "/print/receipt", { method: "POST", body, signal }));
   if (result.orderId !== order.orderId || result.isReprint !== reprint) throw new ApiError("Kiểm tra lại biên nhận.", 502);
   return result;

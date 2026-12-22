@@ -102,7 +102,9 @@ export function OrderModal({ table, reservationId, tables = [], onClose, onTable
       if (signal.aborted) return;
       const pending = unresolved(table.id, table.orderId ?? orderId);
       hold(pending);
-      warn(errorMessage(error));
+      warn(command.kind === "vietqr" && error instanceof ApiError && error.status === 409
+        ? "Chưa tạo được mã VietQR. Hãy cập nhật đơn và kiểm tra cấu hình VietQR của chi nhánh."
+        : errorMessage(error));
       if (!pending) {
         if (command.kind === "create") opened(undefined);
         else await refetch();
@@ -188,7 +190,7 @@ export function OrderModal({ table, reservationId, tables = [], onClose, onTable
               {cashier && !!order.items.length && !activeQr(order.orderId) &&
                 <DemoDiscount key={order.orderId + "-" + order.version} order={order} disabled={disabled} lock={setBusy} refresh={refresh} />}
               {canShowPayment && <div ref={paymentSection} tabIndex={-1} role="region" aria-label="Thanh toán đơn">
-                <Checkout substitute={substitute} key={order.version} order={order} disabled={orderDisabled} submit={send} refresh={refresh} />
+                <Checkout tableName={order.tableId === table.id ? table.name : undefined} substitute={substitute} key={order.version} order={order} disabled={orderDisabled} submit={send} refresh={refresh} />
               </div>}
               {paymentRequested && !order.items.length && <p role="status">Đơn chưa có món để thanh toán.</p>}
               {cashier && order.tableId && order.holdsTable && order.status === "PAID" && order.balanceDue === 0 &&

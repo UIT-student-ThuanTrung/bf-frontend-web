@@ -41,6 +41,10 @@ function setup(mode = "cash") {
   const qr = { orderId: branchB, reference: "QA1", status: "PENDING", amount: 12500, expiresAt: new Date(Date.now() + 60000).toISOString(), qrCode: "test-only" };
   const fetcher = mockInventory(async (url, opts) => {
     const path = new URL(url).pathname;
+    if (path.endsWith("/staffs/current-branch")) return json({
+      branchId: mode === "wrongBranch" ? branchB : branchA, name: "Mộc Coffee", vietQrReady: mode !== "noQr",
+      address: "Đường A", phone: "123",
+    });
     if (mode === "sentChange") {
       if (path.endsWith("/preparation")) return json([{ partId: ingredientId, state: "DONE" }]);
       if (path.endsWith("/discount-approvers")) return json([{ approverId: receiptId, displayName: "Quản lý QA" }]);
@@ -200,6 +204,10 @@ it("uses the table's current order and server totals, splits card and wallet wit
   await screen.findByText("Đã thanh toán đủ");
   expect(writes[1]).toMatchObject({ version: '"4"', body: { amount: 7500, paymentMethod: "OTHER", transactionReference: "W-2" } });
   await click("In biên nhận"); await screen.findByText(/Chưa xác nhận in/);
+  const printed = fetcher.mock.calls.find(([url]) => url.endsWith("/print/receipt"));
+  expect(bodyOf(printed![1])).toMatchObject({
+    tableName: "Bàn A", storeName: expect.stringContaining("Mộc Coffee"), storeAddress: "Đường A", storePhone: "123",
+  });
   await click("In lại biên nhận"); await screen.findByText("BẢN IN LẠI");
   expect(writes).toHaveLength(2);
 });
@@ -466,7 +474,7 @@ it("previews a conserved split, selects bills out of order and allows QR on the 
   await click("Kiểm tra khoản thu"); await click("Xác nhận thu");
   await waitFor(() => expect(screen.queryByText("Chọn bill 2")).toBeNull());
   await click("Chọn bill 1");
-  expect(screen.getByText("VietQR")).toBeEnabled();
+  await waitFor(() => expect(screen.getByText("VietQR")).toBeEnabled());
   expect(writes[1].body).toMatchObject({ billNumber: 3, amount: 4166 });
   expect(writes[2].body).toMatchObject({ billNumber: 2, amount: 4167 });
   expect(screen.getByLabelText(/Số tiền thu/)).toHaveValue("4167");
@@ -588,5 +596,15 @@ it("groups sizes, shows an optional image and calculates the line including requ
   confirm.mockRestore();
   expect(search).toHaveValue("sữa");
   expect(screen.queryByText("Thêm vào đơn")).toBeNull();
+  expect(writes).toHaveLength(0);
+});
+
+it.each(["noQr", "wrongBranch"])("blocks QR creation when branch is unavailable (%s)", async mode => {
+  const { writes } = setup(mode);
+  await open();
+  await screen.findByText("Kiểm tra lại VietQR");
+  expect(screen.getByRole("button", { name: "VietQR" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Tiền mặt" })).toBeEnabled();
+  expect(screen.queryByText(/Tạo mã cho/)).toBeNull();
   expect(writes).toHaveLength(0);
 });

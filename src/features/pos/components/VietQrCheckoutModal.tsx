@@ -7,12 +7,12 @@ import { paymentQrImage } from "@/shared/lib/payment-qr";
 import { errorMessage } from "@/shared/api/client";
 import { getSessionEpoch, getSessionSignal, registerSessionCleanup } from "@/shared/auth/session";
 import { ReadError } from "@/shared/ui/ReadFeedback";
-import { activeQr, reviewCredit, printReceipt, qrStatus, type Command, type QrSession, type Ticket } from "../api/tickets";
+import { checkoutBranch, type CheckoutBranch, activeQr, reviewCredit, printReceipt, qrStatus, type Command, type QrSession, type Ticket } from "../api/tickets";
 
 const methods = { CASH: "Tiền mặt", CARD: "Thẻ POS", OTHER: "Ví điện tử", VIETQR: "VietQR" };
 const attempted = new Set<string>();
 registerSessionCleanup(() => attempted.clear());
-type Props = { substitute: boolean; order: Ticket; disabled: boolean; submit: (command: Command) => void; refresh: () => void };
+type Props = { tableName?: string; substitute: boolean; order: Ticket; disabled: boolean; submit: (command: Command) => void; refresh: () => void };
 
 export function Checkout(props: Props) {
   if (!props.order.tableId) return <PaymentForm {...props} />;
@@ -22,7 +22,7 @@ export function Checkout(props: Props) {
   </EqualBills>;
 }
 
-function PaymentForm({ substitute, order, disabled, submit, refresh, billNumber, billDue, last }: Props & {
+function PaymentForm({ tableName, substitute, order, disabled, submit, refresh, billNumber, billDue, last }: Props & {
   billNumber?: number; billDue?: number; last?: boolean;
 }) {
   const [method, choose] = useState<keyof typeof methods>("CASH");
@@ -30,6 +30,12 @@ function PaymentForm({ substitute, order, disabled, submit, refresh, billNumber,
   const [cash, tender] = useState("");
   const [problem, warn] = useState("");
   const [confirm, review] = useState<Command>();
+  const branch = useQuery({
+    queryKey: ["checkout-branch", getSessionEpoch(), order.tenantId, order.branchId],
+    enabled: !substitute, retry: false, gcTime: 0, staleTime: 0,
+    queryFn: ({ signal }) => checkoutBranch(order, signal),
+  });
+  const ready = !branch.isError && !branch.isFetching && branch.data?.vietQrReady === true;
   const qr = activeQr(order.orderId);
   const [reason, explain] = useState("");
   const [bankReview, switchReview] = useState(false);
@@ -54,16 +60,22 @@ function PaymentForm({ substitute, order, disabled, submit, refresh, billNumber,
     {order.payments.map(p => <p key={p.paymentId}>{methods[p.paymentMethod]} · {formatVnd(p.amount)} · {p.status === "COMPLETED" ? "Đã ghi nhận" : p.status === "PENDING" ? "Đang chờ" : "Thất bại"} {p.transactionReference}</p>)}
     <p>Đã thu {formatVnd(order.paidTotal)} · <strong>Còn lại {formatVnd(order.balanceDue)}</strong></p>
     {billNumber && <p>Đang thu bill {billNumber} · Còn {formatVnd(due)}</p>}
-    {order.status === "PAID" && due === 0 ? substitute ? <p>Đã thanh toán đủ</p> : <Receipt order={order} disabled={disabled} /> :
+    {order.status === "PAID" && due === 0 ? substitute ? <p>Đã thanh toán đủ</p> : <Receipt tableName={tableName} branch={branch.data} order={order} disabled={disabled || branch.isFetching} /> :
       !["DRAFT","PENDING"].includes(order.status) || !due ? <p>Đơn không thể thu thêm.</p> :
       substitute && bankReview ? <ReviewCredit order={order} refresh={refresh} disabled={disabled} back={() => switchReview(false)} /> :
       qr ? <BankSession qr={qr} disabled={disabled} refresh={refresh} /> : <>
         <div className="cp4-actions">
           {substitute && <button disabled={disabled || !!confirm} onClick={() => switchReview(true)}>Đối soát VietQR</button>}
-          {(["CASH","CARD","OTHER","VIETQR"] as const).filter(m => (!substitute && last !== false) || m !== "VIETQR").map(m => <button key={m} disabled={disabled || !!confirm} aria-pressed={m === method}
+          {(["CASH","CARD","OTHER","VIETQR"] as const).filter(m => (!substitute && last !== false) || m !== "VIETQR").map(m => <button key={m} disabled={disabled || !!confirm || (m === "VIETQR" && !ready)} aria-pressed={m === method}
             className={m === method ? "primary" : ""} onClick={() => { choose(m); warn(""); tender(""); }}>{methods[m]}</button>)}
         </div>
-        {method === "VIETQR" ? <button disabled={disabled} onClick={() => submit({ kind: "vietqr", orderId: order.orderId, tableId: order.tableId,
+        {!substitute && last !== false && !ready && <div role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
+          {branch.isFetching ? "Đang kiểm tra VietQR…" : !branch.isError && branch.data?.vietQrReady === false
+            ? "Chi nhánh chưa bật hoặc chưa xác minh VietQR. Vui lòng liên hệ chủ quán hoặc chọn cách thanh toán khác."
+            : "Chưa kiểm tra được VietQR. Bạn vẫn có thể chọn cách thanh toán khác."}
+          {!branch.isFetching && <button type="button" disabled={disabled} onClick={() => void branch.refetch()}>Kiểm tra lại VietQR</button>}
+        </div>}
+        {method === "VIETQR" ? <button disabled={disabled || !ready} onClick={() => submit({ kind: "vietqr", orderId: order.orderId, tableId: order.tableId,
           shiftId: order.shiftId, version: order.version, key: crypto.randomUUID(), amount: due })}>Tạo mã cho {formatVnd(due)}</button> :
           <form onSubmit={prepare}>
             <fieldset disabled={disabled || !!confirm}>
@@ -120,7 +132,7 @@ function BankSession({ qr, disabled, refresh }: { qr: QrSession; disabled: boole
   </div>;
 }
 
-function Receipt({ order, disabled }: { order: Ticket; disabled: boolean }) {
+function Receipt({ order, disabled, tableName, branch }: { order: Ticket; disabled: boolean; tableName?: string; branch?: CheckoutBranch }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Awaited<ReturnType<typeof printReceipt>>>();
   const [problem, warn] = useState("");
@@ -131,7 +143,7 @@ function Receipt({ order, disabled }: { order: Ticket; disabled: boolean }) {
     lock.current = true; setBusy(true); warn("");
     const reprint = attempted.has(order.orderId);
     attempted.add(order.orderId);
-    try { const data = await printReceipt(order, reprint, signal); if (!signal.aborted) setResult(data); }
+    try { const data = await printReceipt(order, reprint, signal, tableName, branch); if (!signal.aborted) setResult(data); }
     catch (error) { if (!signal.aborted) warn(errorMessage(error)); }
     finally { lock.current = false; setBusy(false); }
   }
