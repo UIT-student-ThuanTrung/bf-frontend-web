@@ -50,6 +50,7 @@ function RefundWorkspace({ admin, initialOrderId }: { admin: boolean; initialOrd
   const lock = useRef(false);
   const query = useRefundOrder(selected);
   const posting = useRefundPosting(selected, receipt);
+  const singleOrder = admin && initialOrderId && role === "OWNER";
   const order = query.data;
   const retry = pendingRefunds.get(selected);
   const method = order && refundMethod(order);
@@ -126,13 +127,13 @@ function RefundWorkspace({ admin, initialOrderId }: { admin: boolean; initialOrd
   return <section className="mx-auto h-full max-w-2xl overflow-auto p-4 text-base">
     {!admin && <Link to="/pos/tables" className="inline-flex min-h-12 items-center underline">Quay lại sơ đồ bàn</Link>}
     <h2 className="mb-4 text-xl font-semibold">{admin ? "Đơn hàng và hoàn tiền" : "Hoàn tiền POS"}</h2>
-    <Button disabled={busy} variant="secondary" onClick={() => { setPrefix(""); setBrowse(!browse); select(""); warn(""); }}>{browse ? "Ẩn danh sách" : "Tra cứu đơn tại chi nhánh"}</Button>
+    {!singleOrder && <Button disabled={busy} variant="secondary" onClick={() => { setPrefix(""); setBrowse(!browse); select(""); warn(""); }}>{browse ? "Ẩn danh sách" : "Tra cứu đơn tại chi nhánh"}</Button>}
     {browse ? <OrderList initialSearch={prefix} action={row => <Button disabled={busy} onClick={() => openOrder(row.orderId)}>Xem đơn</Button>} /> : <>
-    <form className="grid gap-2" onSubmit={find}>
+    {!singleOrder && <form className="grid gap-2" onSubmit={find}>
       <Input id="pos-refund-order" label="Mã đơn" value={code} onChange={e => { setCode(e.target.value); select(""); warn(""); }} required
         maxLength={37} spellCheck={false} className={touch} disabled={busy} />
       <Button type="submit" className={touch} disabled={busy || query.isFetching}>Tìm đơn</Button>
-    </form>
+    </form>}
     {query.isFetching && <p role="status">Đang tải đơn…</p>}
     {!selected && <p className="mt-4">Nhập mã đơn, đầu mã hoặc số mang đi, rồi chọn đúng đơn cần xem.</p>}</>}
     {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
