@@ -224,6 +224,15 @@ function OrderDrawer(props: DrawerProps) {
             <div><p className={caption}>Giờ tạo</p>{stamp(sale.createdAt)}</div>
             <div><p className={caption}>Tổng đơn</p><strong className="text-lg text-blue-800">{formatVnd(sale.finalPayable)}</strong></div>
           </div>
+          {sale.status === "CANCELLED" && row?.draftDiscard && (
+            <section className="grid gap-2 rounded-2xl border border-red-200 bg-red-50 p-4 text-red-950">
+              <h3 className="font-bold">Thông tin hủy đơn</h3>
+              <p>Bỏ đơn nháp · Chưa gửi bếp, chưa thanh toán</p>
+              <p className="break-words">Lý do hủy · <strong>{row.draftDiscard.reason || "Chưa ghi nhận"}</strong></p>
+              <p>Người hủy · {row.draftDiscard.actorId ? person(row.draftDiscard.actorId) : "Chưa ghi nhận"}</p>
+              <p>Giờ hủy · {stamp(row.draftDiscard.occurredAt)}</p>
+            </section>
+          )}
           {kitchen.isError && <p role="status">Chưa tải được tiến độ bếp. <button className="underline" onClick={() => void kitchen.refetch()}>Thử lại</button></p>}
           <OrderContent sale={sale} row={row} kitchen={kitchen.data ?? []} person={person} />
           <div className="flex flex-wrap gap-3">
@@ -244,6 +253,8 @@ function OrderContent({ sale, row, kitchen, person }: {
     if (at) events.push({ at, action, by });
   }
   log(sale.createdAt,"Tạo đơn", sale.createdBy);
+  if (sale.status === "CANCELLED" && row?.draftDiscard)
+    log(row.draftDiscard.occurredAt, "Bỏ đơn nháp · " + (row.draftDiscard.reason || "Chưa ghi nhận lý do"), row.draftDiscard.actorId);
   const lines = sale.items.map(item => {
     const q = item.quote;
     const name = [q.productName || "Món chưa lưu tên", q.variantName].filter(Boolean).join(" · ");

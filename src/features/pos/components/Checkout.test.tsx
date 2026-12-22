@@ -23,7 +23,7 @@ function setup(mode = "cash") {
     currentOrderCode: "BAN-A-01", currentAmount: mode === "zeroAmount" ? 0 : 15000 };
   const free = { ...table, id: receiptId, tableName: "Bàn B", currentOrderId: null, status: "AVAILABLE" };
   const busy = { ...table, id: otherId, tableName: "Bàn C", currentOrderId: receiptId };
-  const rows = [{ orderItemId: otherId, quantity: 1, status: mode === "bank" || mode === "paidQueue" ? "DRAFT" : "QUEUED", quote: { productName: "Cà phê", variantId: receiptId, options: [], unitPriceSnapshot: 12500 } }];
+  const rows = [{ orderItemId: otherId, quantity: 1, status: mode === "discard" || mode === "bank" || mode === "paidQueue" ? "DRAFT" : "QUEUED", quote: { productName: "Cà phê", variantId: receiptId, options: [], unitPriceSnapshot: 12500 } }];
   if (mode === "transfer") rows.push({ ...rows[0], orderItemId: branchA, quote: { ...rows[0].quote, productName: "Trà" } });
   let takeawayId = branchB;
   let contact: Record<string, unknown> | null = null;
@@ -34,7 +34,7 @@ function setup(mode = "cash") {
     const paid = payments.reduce((sum, p) => sum + Number(p.amount), 0);
     return { orderId: takeawayId, branchId: branchA, tenantId,
       ...(mode.endsWith("Queue") ? { tableId: null, queueNo: "006", holdsTable: false, orderType: "TAKEAWAY" } : { tableId: ingredientId, holdsTable: true }), shiftId: mode === "foreign" ? branchA : receiptId,
-      version: version + payments.length, status: paid === 12500 ? "PAID" : "PENDING", finalPayable: 12500, balanceDue: 12500 - paid, paidTotal: paid, payments, items: rows };
+      version: version + payments.length, status: paid === 12500 ? "PAID" : mode === "discard" ? "DRAFT" : "PENDING", finalPayable: 12500, balanceDue: 12500 - paid, paidTotal: paid, payments, items: rows };
   };
   const writes: { body: Record<string, unknown>; key: string | null; version: string | null }[] = [];
   let credited = false;
@@ -144,6 +144,11 @@ function setup(mode = "cash") {
       if (mode === "lost" && writes.length === 1) return failure("Thử lại", 503);
       payments.push({ paymentId: crypto.randomUUID(), status: "COMPLETED", ...body });
       return json({ operationId: otherId, order: ticket() });
+    }
+    if (path.endsWith("/discard")) {
+      const headers = new Headers(opts?.headers);
+      writes.push({ body: bodyOf(opts), key: headers.get("Idempotency-Key"), version: headers.get("If-Match") });
+      return json({ order: { ...ticket(), status: "CANCELLED", version: 4, holdsTable: false } });
     }
     if (mode === "bank" && path.endsWith("/vietqr")) return json(qr);
     if (path.endsWith("/vietqr/QA1")) return json(credited ? { ...qr, qrCode: null, status: "PAID" } : qr);
@@ -607,4 +612,21 @@ it.each(["noQr", "wrongBranch"])("blocks QR creation when branch is unavailable 
   expect(screen.getByRole("button", { name: "Tiền mặt" })).toBeEnabled();
   expect(screen.queryByText(/Tạo mã cho/)).toBeNull();
   expect(writes).toHaveLength(0);
+});
+
+it("requires an explicit reason and confirmation to discard an unsent draft", async () => {
+  const { writes } = setup("discard");
+  await open();
+  await click("Bỏ đơn nháp");
+  await click("Giữ đơn");
+  expect(writes).toHaveLength(0);
+  await click("Bỏ đơn nháp");
+  fill(/Lý do hủy đơn/, "Khác");
+  fill(/Lý do khác/, "   ");
+  expect(screen.getByText("Xác nhận bỏ đơn")).toBeDisabled();
+  fill(/Lý do khác/, "  Khách về  ");
+  await click("Xác nhận bỏ đơn");
+  await waitFor(() => expect(writes).toHaveLength(1));
+  expect(writes[0].body).toEqual({ reason: "Khách về" });
+  expect(writes[0].version).toBe('"3"');
 });

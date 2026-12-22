@@ -11,6 +11,9 @@ const row = z.object({
     refundedAt: z.iso.datetime({ offset: true }), refundedBy: z.string().nullish(),
     amount: z.number(), reason: z.string().nullish(), paymentMethod: z.string(),
   })).nullish(),
+  draftDiscard: z.object({
+    occurredAt: z.iso.datetime({ offset: true }), actorId: z.string().nullish(), reason: z.string().nullish(),
+  }).nullish(),
   cancellations: z.array(z.object({
     occurredAt: z.iso.datetime({ offset: true }), actorId: z.string().nullish(),
     orderItemId: z.string().nullish(), reason: z.string().nullish(),

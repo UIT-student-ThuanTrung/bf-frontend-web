@@ -120,3 +120,23 @@ it("keeps collection, kitchen, cancellation and refund events distinct and opens
   expect(screen.queryByText(/Hoàn toàn bộ tiền mặt/)).toBeNull();
   expect(writes).toEqual([]);
 });
+
+it("shows draft discard separately from kitchen cancellations and never guesses the actor", async () => {
+  startSession(token({ branch_id: branchA }));
+  const cancelled = { ...entry, status: "CANCELLED", createdBy: branchA,
+    draftDiscard: { occurredAt: createdAt, reason: "Tạo trùng đơn" } };
+  mockInventory(async (url, init) => {
+    const path = new URL(url).pathname;
+    if (path === "/api/v1/orders/lookup") return json([cancelled]);
+    if (path === "/api/v1/orders/" + receiptId) return json({
+      ...cancelled, tenantId, branchId: branchA, finalPayable: 0, paidTotal: 0, balanceDue: 0,
+      payments: [], batches: [], items: [],
+    });
+    return defaultInventoryResponse(url, init);
+  });
+  inventoryView(<OrdersRefundPage />);
+  await userEvent.click(await screen.findByRole("button", { name: "Xem đơn" }));
+  expect(await screen.findByText("Người hủy · Chưa ghi nhận")).toBeVisible();
+  expect(screen.getByText("Tạo trùng đơn")).toBeVisible();
+  expect(screen.getByText("Bỏ đơn nháp · Tạo trùng đơn")).toBeVisible();
+});
