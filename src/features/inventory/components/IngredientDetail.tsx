@@ -23,9 +23,9 @@ export function IngredientDetail({ id, close, done, opening }: { id: string; clo
             <span className="inventory-pill is-info">{businessLabel(query.data.ingredient.kind)}</span>
             <span className={query.data.ingredient.isActive ? "inventory-pill is-active" : "inventory-pill is-inactive"}>{query.data.ingredient.isActive ? "Hiển thị trong danh mục" : "Đã ẩn"}</span>
           </div>
-          <button type="button" disabled={context.busy || query.isFetching} onClick={() => void query.refetch().then(result => { if (result.isSuccess) setRevision(value => value + 1); })}>{query.isFetching ? "Đang tải lại…" : "Tải lại phiên bản (nhập lại thay đổi)"}</button>
+          <button type="button" disabled={context.busy || query.isFetching} onClick={() => void query.refetch().then(result => { if (result.isSuccess) setRevision(value => value + 1); })}>{query.isFetching ? "Đang tải lại…" : "Tải lại thông tin và bỏ thay đổi chưa lưu"}</button>
         </div>
-        <dl className="inventory-details"><div><dt>Mã</dt><dd>{query.data.ingredient.ingredientCode}</dd></div><div><dt>Đơn vị gốc</dt><dd>{query.data.ingredient.baseUnit}</dd></div><div><dt>Loại</dt><dd>{businessLabel(query.data.ingredient.kind)}</dd></div><div><dt>Nhóm</dt><dd>{query.data.ingredient.groupName ?? "—"}</dd></div><div><dt>Nhà cung cấp mặc định</dt><dd>{query.data.ingredient.defaultSupplierId ? <SupplierName id={query.data.ingredient.defaultSupplierId} /> : "Chưa chọn"}</dd></div><div><dt>Giá vốn bình quân</dt><dd className="inventory-number">{formatCost(query.data.ingredient.avgCost)}</dd></div></dl>
+        <dl className="inventory-details"><div><dt>Mã</dt><dd>{query.data.ingredient.ingredientCode}</dd></div><div><dt>Đơn vị tính trong kho</dt><dd>{query.data.ingredient.baseUnit}</dd></div><div><dt>Loại</dt><dd>{businessLabel(query.data.ingredient.kind)}</dd></div><div><dt>Nhóm</dt><dd>{query.data.ingredient.groupName ?? "—"}</dd></div><div><dt>Nhà cung cấp mặc định</dt><dd>{query.data.ingredient.defaultSupplierId ? <SupplierName id={query.data.ingredient.defaultSupplierId} /> : "Chưa chọn"}</dd></div><div><dt>Giá vốn bình quân</dt><dd className="inventory-number">{formatCost(query.data.ingredient.avgCost)}</dd></div></dl>
         <p className="inventory-meta" style={{ marginTop: 10 }}>Mã, đơn vị gốc, đơn vị quy đổi, nhóm và nhà cung cấp chỉ đọc sau khi tạo.</p>
       </div>
       <div className="inventory-detail-section">
@@ -41,7 +41,7 @@ export function IngredientDetail({ id, close, done, opening }: { id: string; clo
           <BarcodeForm id={id} done={done} />
         </div>
         <div className="inventory-detail-section" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
-          <div><h3 style={{ margin: 0 }}>Tồn đầu kỳ chi nhánh</h3><p className="inventory-meta" style={{ margin: "4px 0 0" }}>Ghi nhận số lượng và giá vốn ban đầu cho chi nhánh đang chọn.</p></div>
+          <div><h3 style={{ margin: 0 }}>Số lượng tồn ban đầu tại chi nhánh</h3><p className="inventory-meta" style={{ margin: "4px 0 0" }}>Ghi nhận số lượng và giá vốn ban đầu cho chi nhánh đang chọn.</p></div>
           <button type="button" className="primary" disabled={!context.ready || context.busy || !context.online} onClick={() => opening(query.data.ingredient)}>Nhập tồn đầu kỳ</button>
         </div>
       </> : <p className="inventory-meta">Chế độ chỉ đọc. Không có thao tác xóa nguyên liệu hoặc sửa lịch sử.</p>}
@@ -50,7 +50,7 @@ export function IngredientDetail({ id, close, done, opening }: { id: string; clo
 }
 function BarcodeForm({ id, done }: { id: string; done: (message: string) => Promise<void> }) {
   const context = useInventoryContext(); const action = useInventoryAction(); const [barcode, setValue] = useState("");
-  return <form aria-label="Gán mã vạch" onSubmit={event => { event.preventDefault(); void action.run(async signal => { const value = requiredText(barcode, 40, "barcode"); await setBarcode(id, value, signal); await done("Đã gán mã vạch. Tải lại chi tiết để nhận phiên bản mới."); }); }}>
+  return <form aria-label="Gán mã vạch" onSubmit={event => { event.preventDefault(); void action.run(async signal => { const value = requiredText(barcode, 40, "barcode"); await setBarcode(id, value, signal); await done("Đã gán mã vạch. Tải lại để xem thông tin mới."); }); }}>
     <h3>Gán mã vạch</h3><p>Mã vạch đang dùng chưa hiển thị tại đây. Chỉ gửi khi chủ động gán mã mới.</p>
     <label>Mã vạch mới<input required maxLength={40} value={barcode} disabled={context.busy} onChange={event => setValue(event.target.value)} /></label>
     {action.message && <MessageBox tone="error">{action.message}</MessageBox>}

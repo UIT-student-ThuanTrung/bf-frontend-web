@@ -36,7 +36,7 @@ export function ReceiptWorkspace({ stock }: { stock: (ingredientId: string) => v
       let receipt: PurchaseReceipt;
       try { receipt = await copyReceipt(id, attempt.key, signal); }
       catch (error) { if (definitiveRejection(error)) clearAttempt(slot); throw error; }
-      clearAttempt(slot); setSelection({ kind: "receipt", id: receipt.receiptId, original }); setMessage("Đã nhận phiếu sao chép. Kiểm tra nháp mới; ảnh và phê duyệt cũ không được mang sang.");
+      clearAttempt(slot); setSelection({ kind: "receipt", id: receipt.receiptId, original }); setMessage("Đã tạo bản nháp mới. Hãy kiểm tra lại phiếu. Ảnh và phê duyệt cũ không được sao chép.");
       void cache.invalidateQueries({ queryKey: [...scope.key, "receipts"] });
     });
   }
@@ -75,7 +75,7 @@ function ReceiptList({ open, copy }: { open: (id: string) => void; copy: (id: st
               <td data-label="Tổng tiền" className="inventory-number">{row.status === "DRAFT" ? "Chưa chốt" : formatVnd(row.totalAmount)}</td>
               <td data-label="Thao tác"><div className="cp4-actions">
                 <button aria-label={`${openLabel} ${shortId}`} disabled={context.busy} onClick={() => open(row.receiptId)}>{openLabel}</button>
-                <button aria-label={`Nhập lại từ phiếu ${shortId}`} disabled={context.busy || !context.online} onClick={() => copy(row.receiptId)}>Nhập lại từ phiếu</button>
+                <button aria-label={`Sao chép phiếu nhập ${shortId}`} disabled={context.busy || !context.online} onClick={() => copy(row.receiptId)}>Sao chép phiếu nhập</button>
               </div></td>
             </tr>;
           })}</tbody>

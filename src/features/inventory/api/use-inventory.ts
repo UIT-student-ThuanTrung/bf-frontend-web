@@ -31,6 +31,38 @@ export function useSuppliers(page: number) {
   const scope = useInventoryScope();
   return useQuery({ queryKey: [...scope.key, "suppliers", page], enabled: !!scope.session, retry: false, queryFn: ({ signal }) => suppliers(page, signal) });
 }
+export function useBalanceSummary(filters: BalanceFilters, ready: boolean) {
+  const scope = useInventoryScope();
+  return useQuery({
+    queryKey: [...scope.key, "balances", filters, "summary"],
+    enabled: ready && !!scope.branchId, retry: false,
+    queryFn: async ({ signal }) => {
+      const ids = new Set<string>();
+      let value = 0, missing = 0, low = 0, negative = 0;
+      let expected: number | undefined;
+      for (let page = 0; ; page++) {
+        if (scope.epoch !== getSessionEpoch() || signal.aborted) throw new Error("Phiên kho đã thay đổi.");
+        const data = await balances(filters, page, 100, signal);
+        expected ??= data.totalElements;
+        if (data.totalElements !== expected || (!data.content.length && ids.size < expected))
+          throw new Error("Danh sách nguyên liệu đã thay đổi.");
+        for (const row of data.content) {
+          if (ids.has(row.ingredientId)) throw new Error("Danh sách nguyên liệu đã thay đổi.");
+          ids.add(row.ingredientId);
+          if (row.stockValue == null) missing++;
+          else value += row.stockValue;
+          if (row.belowMin) low++;
+          if (Number(row.quantity) < 0) negative++;
+        }
+        if (page + 1 >= data.totalPages) {
+          if (ids.size !== expected) throw new Error("Chưa tải đủ nguyên liệu.");
+          return { total: ids.size, value, missing, low, negative };
+        }
+      }
+    },
+  });
+}
+
 export function useBalances(filters: BalanceFilters, page: number, size: number, ready: boolean) {
   const scope = useInventoryScope();
   return useQuery({ queryKey: [...scope.key, "balances", filters, page, size], enabled: ready && !!scope.branchId, retry: false, queryFn: ({ signal }) => balances(filters, page, size, signal) });

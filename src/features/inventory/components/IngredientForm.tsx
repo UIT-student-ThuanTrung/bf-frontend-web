@@ -11,7 +11,7 @@ export function FieldError({ field, errors }: { field: string; errors: Record<st
   return errors[field]?.length ? <span className="cp4-error" role="alert">{errors[field].join(" ")}</span> : null;
 }
 function DuplicateAcknowledgement({ visible, checked, change }: { visible: boolean; checked: boolean; change: (checked: boolean) => void }) {
-  return visible ? <div className="inventory-warning"><p>Có nguyên liệu trùng tên. Chỉ tiếp tục nếu đó là chủ đích.</p><label><span><input type="checkbox" checked={checked} onChange={event => change(event.target.checked)} />Tôi xác nhận vẫn lưu tên trùng</span></label></div> : null;
+  return visible ? <div className="inventory-warning"><p>Tên nguyên liệu đã tồn tại. Bạn vẫn muốn tạo thêm?</p><label><span><input type="checkbox" checked={checked} onChange={event => change(event.target.checked)} />Tôi xác nhận vẫn lưu tên trùng</span></label></div> : null;
 }
 export function IngredientForm({ done, initial }: { done: (message: string) => Promise<void>; initial?: { ingredient: Ingredient; etag: string | null } }) {
   const context = useInventoryContext(); const action = useInventoryAction();
@@ -36,27 +36,29 @@ export function IngredientForm({ done, initial }: { done: (message: string) => P
           const nextMin = numericField(minStock, 9, 3, false, "minStock");
           await patchIngredient(item.ingredientId, etag, { name: nextName, minStock: nextMin, isActive: active, allowDuplicateName: ack }, signal);
         } else await createIngredient(ingredientInput({ code, name, baseUnit, group, supplier, minStock, units }, ack), signal);
-        await done(item ? "Đã cập nhật nguyên liệu. Lịch sử và tham chiếu vẫn được giữ." : "Đã tạo nguyên liệu. Chưa ghi tồn đầu kỳ.");
+        await done(item ? "Đã cập nhật nguyên liệu. Lịch sử nhập xuất và công thức vẫn được giữ nguyên." : "Đã tạo nguyên liệu. Chưa ghi tồn đầu kỳ.");
       } catch (error) { setDuplicate(isDuplicateWarning(error)); setErrors(error instanceof ApiError ? error.fieldErrors ?? {} : {}); if (error instanceof ApiError && [412, 428].includes(error.status)) setStale(true); throw error; }
     });
   }}>
     {action.message && <MessageBox tone="error">{action.message}</MessageBox>}
-    {initial && !etag && <p className="inventory-warning" role="alert">Chưa xác định được phiên bản mới nhất. Tải lại chi tiết trước khi sửa.</p>}
-    {stale && etag && <p className="inventory-warning" role="alert">Dữ liệu đã thay đổi. Tải lại phiên bản rồi xem lại thay đổi trước khi lưu; không tự ghi đè.</p>}
+    {initial && !etag && <p className="inventory-warning" role="alert">Hãy tải lại thông tin nguyên liệu trước khi sửa.</p>}
+    {stale && etag && <p className="inventory-warning" role="alert">Thông tin nguyên liệu đã thay đổi. Hãy tải lại và kiểm tra trước khi lưu.</p>}
     <fieldset disabled={disabled}>
       <div className="inventory-form-grid">
         {!item && <label>Mã nguyên liệu<input required maxLength={50} pattern="[A-Za-z0-9_-]{1,50}" value={code} onChange={event => change(() => setCode(event.target.value))} /><FieldError field="ingredientCode" errors={errors} /></label>}
         <label>Tên nguyên liệu<input required maxLength={120} value={name} onChange={event => change(() => setName(event.target.value))} /><FieldError field="name" errors={errors} /></label>
-        {!item && <label>Đơn vị gốc<input required maxLength={10} value={baseUnit} onChange={event => change(() => setBaseUnit(event.target.value))} /><FieldError field="baseUnit" errors={errors} /></label>}
+        {!item && <label>Đơn vị tính trong kho<input required maxLength={10} value={baseUnit} onChange={event => change(() => setBaseUnit(event.target.value))} /><FieldError field="baseUnit" errors={errors} /></label>}
         <label>Tồn tối thiểu ({item?.baseUnit || baseUnit || "đơn vị gốc"})<input required inputMode="decimal" value={minStock} onChange={event => change(() => setMinStock(event.target.value))} /><FieldError field="minStock" errors={errors} /></label>
         {!item && <label>Nhóm (không bắt buộc)<input maxLength={60} value={group} onChange={event => change(() => setGroup(event.target.value))} /><FieldError field="groupName" errors={errors} /></label>}
       </div>
-      {item ? <label><span><input type="checkbox" checked={active} onChange={event => change(() => setActive(event.target.checked))} />Hiện nguyên liệu trong danh mục</span><span>Chỉ ẩn/hiện, không xóa lịch sử hoặc tham chiếu công thức.</span></label> : <>
+      {item ? <label><span><input type="checkbox" checked={active} onChange={event => change(() => setActive(event.target.checked))} />Hiện nguyên liệu trong danh mục</span><span>Ẩn nguyên liệu vẫn giữ lịch sử và công thức đã dùng.</span></label> : <>
         <SupplierChoice value={supplier} change={value => change(() => setSupplier(value))} disabled={disabled} />
-        <fieldset><legend>Đơn vị quy đổi</legend><p>1 đơn vị quy đổi = hệ số × đơn vị gốc. Nếu khai báo đơn vị gốc, hệ số phải là 1.</p>
+        <fieldset><legend>Đơn vị quy đổi</legend><p>Ví dụ, nếu kho tính bằng ml và 1 chai chứa 750 ml, nhập “chai” và 750. Nếu dùng cùng đơn vị với kho, nhập 1.</p>
           {units.map((unit, index) => <div key={unit.key} className="inventory-unit-row">
             <label>Đơn vị quy đổi {index + 1}<input required maxLength={20} value={unit.unitName} onChange={event => change(() => setUnits(rows => rows.map(row => row.key === unit.key ? { ...row, unitName: event.target.value } : row)))} /></label>
             <label>Hệ số quy đổi {index + 1}<input required inputMode="decimal" value={unit.factor} onChange={event => change(() => setUnits(rows => rows.map(row => row.key === unit.key ? { ...row, factor: event.target.value } : row)))} /></label>
+            {unit.unitName.trim() && baseUnit.trim() && Number(unit.factor.replace(",", ".")) > 0 &&
+              <p className="inventory-meta">1 {unit.unitName} = {unit.factor} {baseUnit} trong kho</p>}
             <button type="button" onClick={() => change(() => setUnits(rows => rows.filter(row => row.key !== unit.key)))}>Bỏ đơn vị {index + 1}</button>
           </div>)}
           <FieldError field="units" errors={errors} /><button type="button" disabled={units.length >= 50} onClick={() => change(() => setUnits(rows => [...rows, { key: crypto.randomUUID(), unitName: "", factor: "1" }]))}>Thêm đơn vị quy đổi</button>

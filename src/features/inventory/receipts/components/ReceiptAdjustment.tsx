@@ -16,11 +16,11 @@ export function ReceiptAdjustment({ original, replacement, quote, acknowledged, 
   const [reason, setReason] = useState(pending?.kind === "adjust" ? pending.body.reason : ""); const [fingerprint, setFingerprint] = useState("");
   const [grant, setGrant] = useState<ReceiptApproval | null>(null); const [approvalOpen, setApprovalOpen] = useState(false);
   if (!context.canWrite) return <p role="alert">Chỉ chủ cửa hàng hoặc quản lý được xác nhận điều chỉnh.</p>;
-  return <section aria-label="Điều chỉnh phiếu gốc"><h3>Điều chỉnh nguyên bản bằng nháp thay thế</h3><p>Giữ nguyên phiếu gốc {shortCode(original)}; dùng nháp {shortCode(replacement.receiptId)} để đảo/thay thế trong một giao dịch máy chủ.</p>
+  return <section aria-label="Điều chỉnh phiếu gốc"><h3>Tạo phiếu điều chỉnh từ bản nháp</h3><p>Giữ nguyên phiếu gốc {shortCode(original)}; dùng nháp {shortCode(replacement.receiptId)} để đảo/thay thế trong một giao dịch máy chủ.</p>
     <p className="inventory-warning">Phiếu đã thanh toán có tiền, nợ đã thanh toán, kỳ khóa/hóa đơn chính thức hoặc lịch sử chưa hỗ trợ không thể điều chỉnh tại đây. Không thực hiện điều chỉnh một phần tài chính/kho.</p>
     <label>Lý do điều chỉnh<textarea required maxLength={500} disabled={context.busy || !!pending} value={reason} onChange={event => { setReason(event.target.value); setFingerprint(""); setGrant(null); }} /></label>
     <button disabled={context.busy || !context.online || !!pending || !quote} onClick={() => void action.run(async signal => { const text = requiredText(reason, 500, "reason"); const proof = await adjustmentQuote(original, replacement.receiptId, text, signal); setReason(text); setFingerprint(proof); setGrant(null); })}>Chuẩn bị phê duyệt điều chỉnh</button>
-    {fingerprint && <><button disabled={context.busy || !context.online || !!pending} onClick={() => setApprovalOpen(true)}>Xin phê duyệt điều chỉnh</button>{context.branch && <ApprovalStatus grant={grant} timezone={context.branch.timezone} />}</>}
+    {fingerprint && <><button disabled={context.busy || !context.online || !!pending} onClick={() => setApprovalOpen(true)}>Gửi yêu cầu duyệt điều chỉnh</button>{context.branch && <ApprovalStatus grant={grant} timezone={context.branch.timezone} />}</>}
     {pending && <p role="status" className="inventory-warning">Chưa rõ kết quả điều chỉnh trước. Không đổi lý do, nháp hoặc mã; có thể đọc lại phiếu gốc/nháp để kiểm tra liên kết, hoặc thử lại đúng lần gửi.</p>}
     <button className="primary" disabled={context.busy || !context.online || (!pending && (!quote || !fingerprint || !grant || (quote.warnings.length > 0 && !acknowledged)))} onClick={() => void action.run(async signal => {
       let attempt = getAttempt(slot);
@@ -39,7 +39,7 @@ export function ReceiptAdjustment({ original, replacement, quote, acknowledged, 
       try { result = await adjustReceipt(original, attempt.body, signal); }
       catch (error) { if (definitiveRejection(error)) { clearAttempt(slot); setFingerprint(""); setGrant(null); } throw error; }
       clearAttempt(slot); confirmed(result.replacementReceiptId, "Máy chủ đã xác nhận điều chỉnh. Phiếu gốc và lịch sử được giữ nguyên.");
-    })}>{action.busy ? "Đang xác nhận điều chỉnh…" : pending ? "Thử lại đúng lần điều chỉnh" : "Xác nhận điều chỉnh nguyên bản"}</button>
+    })}>{action.busy ? "Đang xác nhận điều chỉnh…" : pending ? "Thử lại đúng lần điều chỉnh" : "Xác nhận điều chỉnh phiếu"}</button>
     {action.message && <MessageBox tone="error">{action.message}</MessageBox>}
     {approvalOpen && fingerprint && <ReceiptApprovalDialog target={{ id: original, fingerprint, action: "RECEIPT_ADJUST", reason }} close={() => setApprovalOpen(false)} approved={setGrant} />}
   </section>;

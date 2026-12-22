@@ -73,7 +73,7 @@ function WarehouseHeader({ view, setView }: { view: WarehouseView; setView: (nex
   const staffName = session?.profile?.fullName?.trim() || session?.profile?.username?.trim();
   const { logout, pending } = useLogout(warehouseLoginPath(role));
   return <header className="inventory-warehouse-header">
-    <div className="flex min-w-0 flex-1 items-center gap-3">
+    <div className="flex min-w-0 flex-[1_1_13rem] items-center gap-3">
       <Warehouse aria-hidden="true" className="h-10 w-10 shrink-0 rounded-xl bg-teal-700 p-2.5 text-white" />
       <div className="min-w-0">
         <strong className="inventory-brand">Kho</strong>

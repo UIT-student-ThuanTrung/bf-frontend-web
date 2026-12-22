@@ -20,7 +20,7 @@ export function OpeningDialog({ ingredient, close, confirmed }: { ingredient: In
   const [review, setReview] = useState(!!attempt); const [errors, setErrors] = useState<Record<string, string[]>>({});
   function values() { return { quantity: numericField(quantity, 9, 3, true, "quantity"), unitCost: numericField(cost, 12, 2, false, "unitCost") }; }
   return <Dialog title="Tồn đầu kỳ" onClose={close} busy={context.busy}>
-    <p><strong>{ingredient.name}</strong> · Đơn vị gốc: {ingredient.baseUnit}</p>
+    <p><strong>{ingredient.name}</strong> · Đơn vị tính trong kho: {ingredient.baseUnit}</p>
     <p>Chi nhánh: <strong>{context.branch?.name ?? "Chưa xác thực"}</strong></p>
     <p>Ghi phiếu đầu kỳ đúng một lần. Không tạo thanh toán tiền mặt; không sửa tồn đã có giao dịch.</p>
     {action.message && <MessageBox tone="error">{action.message}</MessageBox>}

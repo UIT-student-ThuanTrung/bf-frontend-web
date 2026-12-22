@@ -9,8 +9,8 @@ import { change, loadPeriod, periods, type Change, type Period, type Transition 
 import { Approval } from "./Approval";
 import { CountForm } from "./CountForm";
 
-const states = { OPEN: "Đang đếm", SUBMITTED: "Chờ duyệt", APPROVED: "Đã cân bằng", CANCELLED: "Đã hủy" };
-const transitions = { submit: "Gửi duyệt", reject: "Từ chối", recount: "Bắt đầu lượt đếm mới", cancel: "Hủy kỳ" };
+const states = { OPEN: "Đang đếm", SUBMITTED: "Chờ duyệt", APPROVED: "Đã điều chỉnh tồn kho", CANCELLED: "Đã hủy" };
+const transitions = { submit: "Gửi duyệt", reject: "Từ chối", recount: "Bắt đầu lượt đếm mới", cancel: "Hủy đợt kiểm kê" };
 
 function Details({ period, write }: { period: Period; write: (input: Change) => void }) {
   const role = useInventoryScope().session?.claims.role;
@@ -98,7 +98,7 @@ export function Stocktakes() {
           const message = code === "LEGACY_SOURCE_UNCERTIFIED" ? "Chưa thể kiểm kê vì kho chưa được xác nhận chỉ ghi nhận tồn qua hệ thống này. Hãy liên hệ quản trị viên để kiểm tra nguồn dữ liệu kho." :
             code === "VALUATION_PENDING" ? "Chưa xác định được giá ghi sổ." :
             code === "STOCKTAKE_OVERLAP" ? "Nguyên liệu đã thuộc kỳ đang mở." :
-            "Kiểm tra chứng nhận nguồn, đối soát và phiên bản kỳ.";
+            "Hãy tải lại đợt kiểm kê. Nếu vẫn không thể tiếp tục, liên hệ quản lý.";
           action.setMessage(message + " Tải lại trước khi tiếp tục. " + error.message);
           return;
         }
@@ -110,10 +110,10 @@ export function Stocktakes() {
     <header className="inventory-title">
       <div>
         <h1>Kiểm kê nguyên liệu</h1>
-        <p className="inventory-meta">Chỉ kiểm kê khi mọi thay đổi tồn kho đều được ghi nhận qua hệ thống này. Khi chưa đặt ngưỡng, mọi kỳ đều cần duyệt.</p>
+        <p className="inventory-meta">Chỉ kiểm kê khi mọi thay đổi tồn kho đều được ghi nhận qua hệ thống này. Nếu chưa đặt mức chênh lệch cho phép, mọi đợt kiểm kê đều cần duyệt.</p>
       </div>
       <div className="cp4-actions">
-        {current && <button disabled={context.busy} onClick={() => navigate("")}>Danh sách kỳ</button>}
+        {current && <button disabled={context.busy} onClick={() => navigate("")}>Danh sách đợt kiểm kê</button>}
         <button disabled={context.busy || active.isFetching || !context.online}
           onClick={async () => { const result = await active.refetch(); if (result.isSuccess) { navigate(current); setRevision(n => n + 1); } }}>Tải lại</button>
       </div>
@@ -130,7 +130,7 @@ export function Stocktakes() {
             write({ kind: "create", body: groupName ? { scope: "GROUP", groupName } : { scope: "ALL" } });
           }}>
             <label>Nhóm nguyên liệu (để trống để đếm tất cả)<input name="group" maxLength={60} placeholder="Ví dụ: Rau củ" /></label>
-            <button className="primary">Tạo kỳ kiểm kê</button>
+            <button className="primary">Bắt đầu kiểm kê</button>
           </form>
           <div className="stocktake-list">
             {!list.data?.rows.length && <p role="status">Chưa có kỳ kiểm kê.</p>}

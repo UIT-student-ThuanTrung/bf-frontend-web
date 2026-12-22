@@ -34,7 +34,7 @@ export function ReceiptLineEditor({ line, disabled, change, remove }: { line: Dr
       <label>Số lượng mua<input required inputMode="decimal" value={line.quantity} onChange={event => change({ ...line, quantity: event.target.value })} /></label>
       <label>Đơn giá mua (đ)<input required inputMode="decimal" value={line.price} onChange={event => change({ ...line, price: event.target.value })} /></label>
     </div>
-    {line.price !== "" && Number(line.price) === 0 && <label>Lý do đơn giá 0<input required maxLength={255} value={line.reason} onChange={event => change({ ...line, reason: event.target.value })} /></label>}
+    {line.price !== "" && Number(line.price) === 0 && <label>Lý do đơn giá bằng 0 đồng<input required maxLength={255} value={line.reason} onChange={event => change({ ...line, reason: event.target.value })} /></label>}
     <p className="inventory-number">{preview}</p><button type="button" onClick={remove}>Bỏ dòng {line.rawName}</button>
   </fieldset>;
 }

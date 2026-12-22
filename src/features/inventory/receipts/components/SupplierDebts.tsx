@@ -57,7 +57,7 @@ function PaymentForm({ id }: { id: string }) {
         await paySupplier(id, body, signal);
         clearAttempt(slot);
         setAmount(""); setFund(""); setShift(""); setReview(false);
-        setNotice("Đã ghi giảm công nợ. Xem trạng thái phiếu chi bên dưới.");
+        setNotice("Đã ghi nhận thanh toán. Xem trạng thái phiếu chi bên dưới.");
       } catch (error) {
         if (definitiveRejection(error)) { clearAttempt(slot); setReview(false); }
         throw error;
@@ -72,22 +72,22 @@ function PaymentForm({ id }: { id: string }) {
     {action.message && <p role="alert">{action.message}</p>}
     {debt.isError || history.isError ? <p role="alert">Chưa thể đối chiếu công nợ. Hãy tải lại trước khi thanh toán.</p>
       : debt.isPending || history.isPending ? <p role="status">Đang tải công nợ…</p> : <>
-      <p>Dư nợ hiện tại <strong>{formatVnd(balance)}</strong></p>
-      {pending && <p role="alert">Cần đối chiếu lần gửi trước. Xác nhận lại dùng cùng mã thanh toán để tránh ghi trùng.</p>}
+      <p>Số tiền còn nợ <strong>{formatVnd(balance)}</strong></p>
+      {pending && <p role="alert">Chưa rõ kết quả lần trả trước. Hãy kiểm tra thanh toán. Nếu cần thử lại, dùng yêu cầu cũ để tránh trả trùng.</p>}
       {(balance > 0 || pending) && <>
         <fieldset className="inventory-controls" disabled={busy || !!pending || review}>
           <label>Số tiền trả (đồng)<input inputMode="numeric" value={amount} onChange={e => setAmount(e.target.value)} /></label>
           <button onClick={() => setAmount(String(balance))}>Trả toàn bộ</button>
-          <label>Quỹ chi<select value={fund} onChange={e => { setFund(e.target.value); setShift(""); }}>
+          <label>Nguồn tiền thanh toán<select value={fund} onChange={e => { setFund(e.target.value); setShift(""); }}>
             <option value="">Chọn quỹ</option><option value="BANK">Ngân hàng</option><option value="CASH">Tiền mặt</option>
           </select></label>
-          {fund === "CASH" && (drawers.isError ? <button onClick={() => void drawers.refetch()}>Tải lại ngăn kéo</button>
-            : drawers.isPending ? <p>Đang kiểm tra ngăn kéo…</p> : drawers.data.length > 0 &&
-            <label>Ngăn kéo đang mở<select value={shift} onChange={e => setShift(e.target.value)}>
-              <option value="">Chọn ngăn kéo</option>{drawers.data.map(row => <option key={row.shiftId} value={row.shiftId}>{row.label}</option>)}
+          {fund === "CASH" && (drawers.isError ? <button onClick={() => void drawers.refetch()}>Cập nhật danh sách két tiền</button>
+            : drawers.isPending ? <p>Đang kiểm tra két tiền…</p> : drawers.data.length > 0 &&
+            <label>Két tiền đang sử dụng<select value={shift} onChange={e => setShift(e.target.value)}>
+              <option value="">Chọn két tiền</option>{drawers.data.map(row => <option key={row.shiftId} value={row.shiftId}>{row.label}</option>)}
             </select></label>)}
         </fieldset>
-        {amount && !valid && !pending && <p role="alert">Nhập số nguyên dương không vượt dư nợ.</p>}
+        {amount && !valid && !pending && <p role="alert">Nhập số tiền tròn đồng, lớn hơn 0 và không vượt quá số tiền còn nợ.</p>}
         {review || pending ? <div className="cp4-actions">
           <p>Trả {formatVnd(Number(amount))} cho <SupplierName id={id} /> tại {context.branch?.name} từ quỹ {fund === "BANK" ? "ngân hàng" : "tiền mặt"} {drawers.data?.find(row => row.shiftId === shift)?.label}</p>
           {!pending && <button disabled={busy} onClick={() => setReview(false)}>Quay lại</button>}
@@ -96,7 +96,7 @@ function PaymentForm({ id }: { id: string }) {
       </>}
       <h3>Lịch sử thanh toán (tối đa 50 lần gần nhất)</h3>
       {!history.data.length && <p>Chưa ghi nhận khoản trả nào.</p>}
-      <ul>{history.data.map(row => <li key={row.paymentId}>{branchDate(row.createdAt, context.branch?.timezone ?? "Asia/Ho_Chi_Minh")} · {formatVnd(row.amount)} · {row.fund === "BANK" ? "Ngân hàng" : "Tiền mặt"} · {row.status === "DELIVERED" ? "Đã ghi Sổ quỹ" : row.status === "DEAD" ? "Cần quản lý kiểm tra đồng bộ, không trả lại" : "Chờ đồng bộ phiếu chi"}</li>)}</ul>
+      <ul>{history.data.map(row => <li key={row.paymentId}>{branchDate(row.createdAt, context.branch?.timezone ?? "Asia/Ho_Chi_Minh")} · {formatVnd(row.amount)} · {row.fund === "BANK" ? "Ngân hàng" : "Tiền mặt"} · {row.status === "DELIVERED" ? "Đã cập nhật sổ quỹ" : row.status === "DEAD" ? "Đã ghi nhận thanh toán nhưng chưa cập nhật được sổ quỹ. Không thanh toán lại. Hãy báo quản lý." : "Đã thanh toán, đang cập nhật sổ quỹ"}</li>)}</ul>
     </>}
   </>;
 }
