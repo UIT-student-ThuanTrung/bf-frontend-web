@@ -1,3 +1,4 @@
+import { IngredientSearch, useIngredientMatches, useIngredientSearch } from "@/features/inventory/components/IngredientSearch";
 import { MessageBox } from "@/shared/ui/MessageBox";
 import { shortCode } from "@/shared/auth/useStaffNames";
 import { businessLabel } from "@/shared/lib/business-labels";
@@ -116,7 +117,7 @@ function RecipeDetail({ scope, target, variantId, graph, materials }: { scope: (
     {unknown && <div role="alert" className="recipe-alert-box"><p>Chưa xác định kết quả công bố. Không tự gửi lại. Hãy đọc lịch sử máy chủ; một phiên bản giống nội dung chưa chứng minh là lần gửi này.</p><button disabled={action.busy || history.isFetching} onClick={() => { void history.refetch().then(result => { setChecked(result.isSuccess); setHistoryOpen(result.isSuccess); }); }}>Kiểm tra lịch sử máy chủ</button>{checked && <><label><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} />Tôi đã đối chiếu lịch sử; lần tiếp theo là thao tác tạo mới có chủ ý, có thể tạo thêm phiên bản.</label><button disabled={!ack || action.busy} onClick={() => { finishPublish(attemptKey); setUnknown(false); setChecked(false); setAck(false); }}>Cho phép thao tác mới</button></>}</div>}
     {action.message && <MessageBox tone="error">{action.message}</MessageBox>}{validation && <p role="alert" id="recipe-validation" className="cp4-error">{validation}</p>}{success && <MessageBox tone="success">{success}</MessageBox>}
     {editor && owner.data && <form aria-label="Phiên bản công thức mới" onSubmit={e => { e.preventDefault(); submit(); }} aria-describedby={validation ? "recipe-validation" : undefined}><fieldset disabled={blocked}><legend>Phiên bản mới — nhập và xác nhận lại toàn bộ</legend><p style={{ color: "#64748b", fontSize: 13 }}>Không sao chép xác nhận tùy chọn từ phiên bản cũ. Công bố thành công không sửa lịch sử đơn hàng.</p><label>Hiệu lực từ (giờ Việt Nam; trống = thời điểm máy chủ)<input type="datetime-local" value={effective} onChange={e => setEffective(e.target.value)} /></label>
-      {lines.map((line, index) => <fieldset key={line.key} style={{ background: "#ffffff" }}><legend>Nguyên liệu {index + 1}</legend><div className="recipe-row"><label>Nguyên liệu {index + 1}<select required value={line.ingredientId} onChange={e => updateLine(line.key, { ingredientId: e.target.value })}><option value="">Chọn nguyên liệu thô đang sử dụng</option>{materials.filter(item => item.kind === "RAW" && item.isActive).map(item => <option key={item.ingredientId} value={item.ingredientId}>{labels.get(item.ingredientId)} · đơn vị kho {item.baseUnit}</option>)}</select></label><label>Định lượng {index + 1}<input required inputMode="decimal" value={line.quantity} onChange={e => updateLine(line.key, { quantity: e.target.value })} /></label><label>Đơn vị {index + 1}<input required maxLength={30} value={line.unit} onChange={e => updateLine(line.key, { unit: e.target.value })} /></label><label>Hao hụt % {index + 1}<input required inputMode="decimal" value={line.wastePct} onChange={e => updateLine(line.key, { wastePct: e.target.value })} /></label><label>Hệ số tùy chỉnh {index + 1}<input inputMode="decimal" value={line.customFactor} onChange={e => updateLine(line.key, { customFactor: e.target.value })} /></label></div><p style={{ color: "#64748b", fontSize: 12 }}>Hệ số: số đơn vị công thức trong1 đơn vị kho; trống dùng quy đổi chuẩn của máy chủ.</p><div><button type="button" onClick={() => setLines(rows => rows.filter(row => row.key !== line.key))}>Xóa nguyên liệu {index + 1}</button></div></fieldset>)}
+      {lines.map((line, index) => <fieldset key={line.key} style={{ background: "#ffffff" }}><legend>Nguyên liệu {index + 1}</legend><div className="recipe-row"><MaterialPicker materials={materials} index={index} value={line.ingredientId} change={ingredientId => updateLine(line.key, { ingredientId })} /><label>Định lượng {index + 1}<input required inputMode="decimal" value={line.quantity} onChange={e => updateLine(line.key, { quantity: e.target.value })} /></label><label>Đơn vị {index + 1}<input required maxLength={30} value={line.unit} onChange={e => updateLine(line.key, { unit: e.target.value })} /></label><label>Hao hụt % {index + 1}<input required inputMode="decimal" value={line.wastePct} onChange={e => updateLine(line.key, { wastePct: e.target.value })} /></label><label>Hệ số tùy chỉnh {index + 1}<input inputMode="decimal" value={line.customFactor} onChange={e => updateLine(line.key, { customFactor: e.target.value })} /></label></div><p style={{ color: "#64748b", fontSize: 12 }}>Hệ số: số đơn vị công thức trong1 đơn vị kho; trống dùng quy đổi chuẩn của máy chủ.</p><div><button type="button" onClick={() => setLines(rows => rows.filter(row => row.key !== line.key))}>Xóa nguyên liệu {index + 1}</button></div></fieldset>)}
       <div><button type="button" onClick={() => setLines(rows => [...rows, blankLine()])}>Thêm nguyên liệu</button></div><OptionPolicies owner={owner.data} lines={lines} labels={labels} value={policies} change={setPolicies} /><div className="cp4-actions"><button className="primary" type="submit">Công bố phiên bản</button><button type="button" onClick={() => setEditor(false)}>Hủy bản nhập</button></div></fieldset></form>}
     <section aria-label="Dự toán tiêu hao" className="recipe-version" style={{ background: "#ffffff" }}>
       <h3 style={{ margin: 0 }}>Dự toán Size và tùy chọn đã chọn</h3>
@@ -159,4 +160,26 @@ function RecipeRead({ recipe, labels, graph }: { graph: api.Owner; recipe: api.R
       </details>;
     })}
   </article>;
+}
+
+function MaterialPicker({ materials, index, value, change }: {
+  materials: api.Material[]; index: number; value: string; change: (id: string) => void;
+}) {
+  const search = useIngredientSearch();
+  const matches = useIngredientMatches(search.q, true);
+  const eligible = materials.filter(item => item.kind === "RAW" && item.isActive);
+  const allowed = new Set(eligible.map(item => item.ingredientId));
+  const rows = search.waiting ? [] : search.q ? (matches.data ?? []).filter(item => allowed.has(item.ingredientId)) : eligible;
+  const selected = eligible.find(item => item.ingredientId === value);
+  const options = selected && !rows.some(item => item.ingredientId === value) ? [selected, ...rows] : rows;
+  return <>
+    <IngredientSearch label={"Tìm nguyên liệu " + (index + 1)} search={search} />
+    {search.waiting || (search.q && matches.isPending) ? <p role="status">Đang tìm nguyên liệu…</p> :
+      search.q && matches.isError ? <ReadError error={matches.error} retry={() => void matches.refetch()} /> :
+      search.q && !rows.length && <p role="status">Không tìm thấy nguyên liệu thô đang dùng.</p>}
+    <label>Nguyên liệu {index + 1}<select required value={value} onChange={e => { change(e.target.value); search.change(""); }}>
+      <option value="">Chọn nguyên liệu thô đang sử dụng</option>
+      {options.map(item => <option key={item.ingredientId} value={item.ingredientId}>{item.name} · {item.ingredientCode} · đơn vị kho {item.baseUnit}</option>)}
+    </select></label>
+  </>;
 }

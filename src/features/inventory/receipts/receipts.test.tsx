@@ -82,7 +82,7 @@ describe("US44/14 ba approved screens — client behavior, API fixtures MOCK", (
   });
   it("tìm tên/mã/barcode từ server, cần quantity/price rõ và lý do giá0", async () => {
     const service = receiptService([]); mockInventory(service.handler); await openReceipts(); fireEvent.click(screen.getByRole("button", { name: "Tạo phiếu nhập" }));
-    fireEvent.change(screen.getByLabelText("Tên, mã hoặc mã vạch nguyên liệu"), { target: { value: "BOT" } }); fireEvent.click(screen.getByRole("button", { name: "Tìm / quét mã" })); fireEvent.click(await screen.findByRole("button", { name: "Thêm Bột mì (BOT)" }));
+    fireEvent.change(screen.getByLabelText("Tìm nguyên liệu"), { target: { value: "BOT" } }); fireEvent.click(screen.getByRole("button", { name: "Tìm / quét mã" })); fireEvent.click(await screen.findByRole("button", { name: "Thêm Bột mì (BOT)" }));
     fireEvent.click(screen.getByRole("button", { name: "Lưu nháp" })); expect(await screen.findByRole("alert")).toBeInTheDocument(); expect(service.state.received.filter(row => row.path === "/api/v1/stock-receipts" && row.method === "POST")).toHaveLength(0);
     fireEvent.change(screen.getByLabelText("Số lượng mua"), { target: { value: "1.125" } }); fireEvent.change(screen.getByLabelText("Đơn giá mua (đ)"), { target: { value: "0" } }); fireEvent.change(screen.getByLabelText("Lý do đơn giá bằng 0 đồng"), { target: { value: "Khuyến mại" } }); fireEvent.click(screen.getByRole("button", { name: "Lưu nháp" })); await screen.findByText(/Đã lưu nháp/);
     expect([...service.state.rows.values()][0].lines[0]).toMatchObject({ quantity: 1.125, unitPrice: 0, zeroPriceReason: "Khuyến mại" });

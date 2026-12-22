@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useSession } from "@/shared/auth/useSession";
 import { getSessionEpoch } from "@/shared/auth/session";
 import { branches } from "@/features/inventory/api/branch-api";
-import { balances, balance, ingredientDetail, listIngredients, lookupIngredients, movements, suppliers, type BalanceFilters, type MovementFilters } from "@/features/inventory/api/inventory-api";
+import { balances, balance, ingredientDetail, listIngredients, movements, suppliers, type BalanceFilters, type MovementFilters } from "@/features/inventory/api/inventory-api";
 
 export function useInventoryScope() {
   const session = useSession(); const epoch = getSessionEpoch();
@@ -15,13 +15,10 @@ export function useBranches() {
   const enabled = role === "OWNER" || role === "MANAGER" || role === "STOREKEEPER";
   return useQuery({ queryKey: [...scope.key, "branches"], enabled, retry: false, queryFn: ({ signal }) => branches(signal) });
 }
-export function useIngredients(q: string, active: boolean | undefined, page: number, size: number, lookup: boolean) {
+export function useIngredients(q: string, active: boolean | undefined, page: number, size: number) {
   const scope = useInventoryScope();
-  return useQuery({ queryKey: [...scope.key, "ingredients", q, active, page, size, lookup], enabled: !!scope.session, retry: false, queryFn: async ({ signal }) => {
-    if (!lookup) return listIngredients(q, active, page, size, signal);
-    const content = q ? await lookupIngredients(q, signal) : [];
-    return { content, page: 0, size: 20, totalElements: content.length, totalPages: 1 };
-  } });
+  return useQuery({ queryKey: [...scope.key, "ingredients", q, active, page, size], enabled: !!scope.session, retry: false,
+    queryFn: ({ signal }) => listIngredients(q, active, page, size, signal) });
 }
 export function useIngredient(id: string) {
   const scope = useInventoryScope();

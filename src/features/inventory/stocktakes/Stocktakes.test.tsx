@@ -34,7 +34,11 @@ it("counts in a snapshot unit with explicit physical reconciliation and no manag
   inventoryView(<WarehousePage />);
   await click("Kiểm kê");
   fireEvent.click(await screen.findByText(/Tất cả · Đang đếm/));
+  const search = await screen.findByLabelText("Tìm nguyên liệu");
+  fireEvent.change(search, { target: { value: "BOT" } });
+  fireEvent.keyDown(search, { key: "Enter" });
   await click("Nhập số đếm");
+  expect(search).toBeDisabled();
   const fields = [["Khu vực kiểm kê", "Kho 1"], ["Số lượng thực tế", "2"], ["Đơn vị", "bao"],
     ["Thời điểm đếm", "2026-12-11T12:00"], ["Mã phiếu hoặc thông tin đối chiếu", "KK-1"], ["Lý do chênh lệch", "COUNT_ERROR"]];
   for (const [label, value] of fields) fireEvent.change(screen.getByLabelText(label), { target: { value } });
