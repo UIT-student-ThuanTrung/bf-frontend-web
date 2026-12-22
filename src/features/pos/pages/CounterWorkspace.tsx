@@ -1,3 +1,4 @@
+import { LogoutConfirmation } from "@/shared/auth/StaffAccount";
 import { MessageBox } from "@/shared/ui/MessageBox";
 import { useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -10,6 +11,7 @@ import { RequiredMark } from "@/shared/ui/RequiredMark";
 import { CountField, dong, ShiftReport, statusName } from "./ShiftReports";
 
 export function CounterWorkspace({ device, disabled }: { device: string; disabled: boolean }) {
+  const [confirmExit, setConfirmExit] = useState(false);
   const { logout, pending } = useLogout("/device/login");
   const key = ["drawer", getSessionEpoch(), device];
   const state = useQuery({ queryKey: key, queryFn: ({ signal }) => counter(device, signal), retry: false, staleTime: 0 });
@@ -79,7 +81,8 @@ export function CounterWorkspace({ device, disabled }: { device: string; disable
           </form>
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3 text-sm text-slate-600">
             <p>Để bàn giao sau khi khóa ca, đăng xuất để người nhận đăng nhập và mở ca mới.</p>
-            <button disabled={blocked || pending} onClick={() => void logout()}>Đăng xuất bàn giao</button>
+            <button disabled={blocked || pending} onClick={() => setConfirmExit(true)}>Đăng xuất bàn giao</button>
+        {confirmExit && <LogoutConfirmation logout={logout} loggingOut={pending} disabled={blocked} close={() => setConfirmExit(false)} />}
           </div>
         </> : <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">Quản lý cần cấu hình ca trước khi mở.</p>)}
         {row.status === "OCCUPIED" && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">Quầy đang có ca của nhân viên khác.</p>}
