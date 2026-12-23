@@ -30,6 +30,7 @@ import { useActiveBranch } from "@/shared/auth/branch-context";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Input } from "@/shared/ui/Input";
+import { ModalShell } from "@/shared/ui/ModalShell";
 
 const SHAPE_CYCLE: TableShape[] = ["SQUARE", "RECTANGLE", "ROUND"];
 const SHAPE_LABELS: Record<TableShape, string> = {
@@ -689,9 +690,16 @@ export function TableLayoutPage() {
 
       {/* Add Area Modal */}
       {showAreaModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-          <form onSubmit={handleAddArea} noValidate className="w-full max-w-sm bg-white rounded-2xl p-6 space-y-4 shadow-xl">
-            <h3 className="text-base font-semibold text-slate-900">Thêm khu vực mới</h3>
+        <ModalShell
+          title="Thêm khu vực mới"
+          size="sm"
+          busy={createAreaMut.isPending}
+          onClose={() => {
+            setAreaNameError(undefined);
+            setShowAreaModal(false);
+          }}
+        >
+          <form onSubmit={handleAddArea} noValidate className="space-y-4">
             <Input
               id="area-name"
               label="Tên khu vực"
@@ -727,14 +735,21 @@ export function TableLayoutPage() {
               </Button>
             </div>
           </form>
-        </div>
+        </ModalShell>
       )}
 
       {/* Add Table Modal */}
       {showTableModal && activeArea && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-          <form onSubmit={handleAddTable} noValidate className="w-full max-w-sm bg-white rounded-2xl p-6 space-y-4 shadow-xl">
-            <h3 className="text-base font-semibold text-slate-900">Thêm bàn vào {activeArea.areaName}</h3>
+        <ModalShell
+          title={`Thêm bàn vào ${activeArea.areaName}`}
+          size="sm"
+          busy={createTableMut.isPending}
+          onClose={() => {
+            setTableFieldErrors({});
+            setShowTableModal(false);
+          }}
+        >
+          <form onSubmit={handleAddTable} noValidate className="space-y-4">
             <Input
               id="tb-name"
               label="Tên bàn"
@@ -803,7 +818,7 @@ export function TableLayoutPage() {
               </Button>
             </div>
           </form>
-        </div>
+        </ModalShell>
       )}
     </div>
   );

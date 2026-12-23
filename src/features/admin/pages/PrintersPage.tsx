@@ -22,6 +22,7 @@ import { useActiveBranch } from "@/shared/auth/branch-context";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Input } from "@/shared/ui/Input";
+import { ModalShell } from "@/shared/ui/ModalShell";
 import { ReadError } from "@/shared/ui/ReadFeedback";
 
 const documentLabels: Record<string, string> = {
@@ -373,9 +374,16 @@ export function PrintersPage() {
 
       {/* Add Printer Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-          <form onSubmit={handleAddPrinter} noValidate className="w-full max-w-md bg-white rounded-2xl p-6 space-y-4 shadow-xl">
-            <h3 className="text-base font-semibold text-slate-900">Thêm máy in mới</h3>
+        <ModalShell
+          title="Thêm máy in mới"
+          size="md"
+          busy={createPrinterMut.isPending}
+          onClose={() => {
+            setPrinterFieldErrors({});
+            setShowModal(false);
+          }}
+        >
+          <form onSubmit={handleAddPrinter} noValidate className="space-y-4">
             <Input
               id="pr-name"
               label="Tên máy in"
@@ -515,7 +523,7 @@ export function PrintersPage() {
               </Button>
             </div>
           </form>
-        </div>
+        </ModalShell>
       )}
     </div>
   );

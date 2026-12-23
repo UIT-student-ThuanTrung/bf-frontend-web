@@ -23,6 +23,7 @@ import { paymentQrImage } from "@/shared/lib/payment-qr";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Input } from "@/shared/ui/Input";
+import { ModalShell } from "@/shared/ui/ModalShell";
 
 const BANKS = [
   { bin: "970422", name: "MB Bank" },
@@ -333,9 +334,9 @@ function StaffOrPayment({ payment }: { payment: boolean }) {
               Chưa có nhân viên nào trong gian hàng. Bấm &ldquo;+ Tạo nhân viên mới&rdquo; để thêm nhân viên cho quán.
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="max-h-[58vh] overflow-auto rounded-lg border border-slate-100">
               <table className="w-full text-left border-collapse">
-                <thead>
+                <thead className="sticky top-0 z-10">
                   <tr className="bg-[var(--color-bg-subtle,#f1f5f9)] text-xs font-semibold text-slate-600">
                     <th className="py-2.5 px-3 rounded-l-lg">Họ tên / Tài khoản</th>
                     <th className="py-2.5 px-3">Vai trò</th>
@@ -566,13 +567,16 @@ function StaffOrPayment({ payment }: { payment: boolean }) {
 
       {/* Create Staff Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-          <form
-            onSubmit={handleCreateStaff}
-            noValidate
-            className="w-full max-w-md bg-white rounded-[var(--radius-xl,16px)] p-6 space-y-4 shadow-xl"
-          >
-            <h3 className="text-lg font-semibold text-slate-900">Tạo tài khoản nhân viên mới</h3>
+        <ModalShell
+          title="Tạo tài khoản nhân viên mới"
+          size="md"
+          busy={createStaffMut.isPending}
+          onClose={() => {
+            setStaffFieldErrors({});
+            setShowCreateModal(false);
+          }}
+        >
+          <form onSubmit={handleCreateStaff} noValidate className="space-y-4">
             <Input
               id="st-name"
               label="Họ và tên nhân viên"
@@ -662,7 +666,7 @@ function StaffOrPayment({ payment }: { payment: boolean }) {
               </Button>
             </div>
           </form>
-        </div>
+        </ModalShell>
       )}
     </div>
   );
@@ -675,33 +679,114 @@ function StaffControl({ id, name, locked, manager, reload }: {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const reset = action === "RESET_PIN";
-  return <div className="mt-2 flex flex-wrap justify-end gap-2">
-    {!action ? <>
-      <Button size="sm" variant="secondary" onClick={() => { setMessage(""); setAction(locked ? "RESTORE" : "LOCK"); }}>
+  const close = () => {
+    if (busy) return;
+    setAction(null);
+    setMessage("");
+  };
+  const modalTitle = reset
+    ? "Cấp PIN tạm cho nhân viên"
+    : locked
+      ? "Mở lại tài khoản nhân viên"
+      : "Khóa tài khoản nhân viên";
+
+  return (
+    <div className="mt-2 flex flex-wrap justify-end gap-2">
+      <Button
+        size="sm"
+        variant="secondary"
+        onClick={() => {
+          setMessage("");
+          setAction(locked ? "RESTORE" : "LOCK");
+        }}
+      >
         {locked ? "Mở lại tài khoản" : "Khóa tài khoản"}
       </Button>
-      {!locked && <Button size="sm" variant="secondary" onClick={() => { setMessage(""); setAction("RESET_PIN"); }}>Cấp PIN tạm</Button>}
-    </> : <form className="grid max-w-xs gap-2 rounded-lg border p-3 text-left" onSubmit={async event => {
-      event.preventDefault();
-      if (busy) return;
-      setBusy(true); setMessage("");
-      const temporaryPin = reset ? String(new FormData(event.currentTarget).get("temporaryPin")) : undefined;
-      try {
-        await apiClient("/api/v1/auth/staffs/" + id + "/control", { method: "POST", body: { action, temporaryPin } });
-        setMessage(reset ? "Đã cấp PIN tạm. Nhân viên phải đổi PIN khi đăng nhập." : "Đã cập nhật tài khoản.");
-        setAction(null); reload();
-      } catch (err) { setMessage(errorMessage(err)); }
-      finally { setBusy(false); }
-    }}>
-      <strong>{name}</strong>
-      {reset ? <label>PIN tạm ({manager ? 6 : 4} chữ số)
-        <input type="password" autoComplete="new-password" required inputMode="numeric" name="temporaryPin"
-          pattern={manager ? "[0-9]{6}" : "[0-9]{4}"} maxLength={manager ? 6 : 4} className="block rounded border p-2"/>
-      </label> : <span>{locked ? "Cho phép nhân viên đăng nhập lại?" : "Khóa tài khoản này?"}</span>}
-      {!locked && <p>Các phiên đang hoạt động sẽ kết thúc.</p>}
-      <Button size="sm" type="submit" disabled={busy}>Xác nhận</Button>
-      <Button size="sm" type="button" variant="secondary" disabled={busy} onClick={() => { setAction(null); setMessage(""); }}>Hủy</Button>
-    </form>}
-    {message && <p role="status">{message}</p>}
-  </div>;
+      {!locked && (
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => {
+            setMessage("");
+            setAction("RESET_PIN");
+          }}
+        >
+          Cấp PIN tạm
+        </Button>
+      )}
+      {message && !action && (
+        <p role="status" className="w-full text-right text-xs font-medium text-blue-700">
+          {message}
+        </p>
+      )}
+
+      {action && (
+        <ModalShell title={modalTitle} subtitle={name} size="sm" danger={action === "LOCK"} busy={busy} onClose={close}>
+          <form
+            className="space-y-4 text-left"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              if (busy) return;
+              setBusy(true);
+              setMessage("");
+              const temporaryPin = reset ? String(new FormData(event.currentTarget).get("temporaryPin")) : undefined;
+              try {
+                await apiClient("/api/v1/auth/staffs/" + id + "/control", {
+                  method: "POST",
+                  body: { action, temporaryPin },
+                });
+                setMessage(reset ? "Đã cấp PIN tạm. Nhân viên phải đổi PIN khi đăng nhập." : "Đã cập nhật tài khoản.");
+                setAction(null);
+                reload();
+              } catch (err) {
+                setMessage(errorMessage(err));
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {reset ? (
+              <label className="grid gap-1.5 text-sm font-medium text-slate-800">
+                <span>PIN tạm ({manager ? 6 : 4} chữ số)</span>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                  inputMode="numeric"
+                  name="temporaryPin"
+                  pattern={manager ? "[0-9]{6}" : "[0-9]{4}"}
+                  maxLength={manager ? 6 : 4}
+                  className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-base tracking-widest focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                />
+              </label>
+            ) : (
+              <div className="space-y-2 text-sm text-slate-700">
+                <p className="m-0 font-medium text-slate-900">
+                  {locked ? "Cho phép nhân viên đăng nhập lại?" : "Khóa tài khoản này?"}
+                </p>
+                {!locked && (
+                  <p className="m-0 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                    Các phiên đang hoạt động sẽ kết thúc.
+                  </p>
+                )}
+              </div>
+            )}
+            {message && (
+              <p role="status" className="m-0 rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                {message}
+              </p>
+            )}
+            <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+              <Button size="sm" type="button" variant="secondary" disabled={busy} onClick={close}>
+                Hủy
+              </Button>
+              <Button size="sm" type="submit" variant={action === "LOCK" ? "danger" : "primary"} disabled={busy}>
+                Xác nhận
+              </Button>
+            </div>
+          </form>
+        </ModalShell>
+      )}
+    </div>
+  );
 }
