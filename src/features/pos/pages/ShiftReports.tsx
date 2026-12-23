@@ -55,14 +55,15 @@ export function ShiftReport({ data: s, status }: { data: Statement; status: stri
 
 export function CountField({ value }: { value?: string }) {
   const [raw, setRaw] = useState(value ?? "");
+  const cleanDigits = (value !== undefined ? value : raw).replace(/[^0-9]/g, "");
   return (
     <div className="grid gap-1 text-xs font-semibold text-slate-700">
       <label htmlFor="shift-counted">
         Thực đếm (₫){value === undefined && <RequiredMark />}
       </label>
+      <input type="hidden" name="counted" value={cleanDigits} />
       <CurrencyInput
         id="shift-counted"
-        name="counted"
         required
         allowEmpty
         value={value !== undefined ? value : raw}

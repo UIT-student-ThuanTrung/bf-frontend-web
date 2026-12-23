@@ -154,7 +154,7 @@ export function StaffSessionSettings({ unlock }: { unlock: (id: string) => Promi
                 key={person.staffId}
               >
                 <span className="font-semibold text-slate-900">
-                  {person.fullName} · <span className="font-normal text-slate-600">{person.username}</span>
+                  {person.fullName} · {person.username}
                 </span>
                 <Button
                   size="sm"
