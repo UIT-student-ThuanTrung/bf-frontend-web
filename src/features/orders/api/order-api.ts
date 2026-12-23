@@ -5,7 +5,7 @@ import { getSessionEpoch } from "@/shared/auth/session";
 import { useSession } from "@/shared/auth/useSession";
 
 const row = z.object({
-  tableId: z.string().uuid().nullish(), createdBy: z.string().uuid().nullish(),
+  tableId: z.guid().nullish(), createdBy: z.guid().nullish(),
   orderType: z.string().nullish(), itemTotal: z.number().nullish(),
   refunds: z.array(z.object({
     refundedAt: z.iso.datetime({ offset: true }), refundedBy: z.string().nullish(),
@@ -18,7 +18,7 @@ const row = z.object({
     occurredAt: z.iso.datetime({ offset: true }), actorId: z.string().nullish(),
     orderItemId: z.string().nullish(), reason: z.string().nullish(),
   })).nullish(),
-  orderId: z.string().uuid(), createdAt: z.string().datetime({ offset: true }),
+  orderId: z.guid(), createdAt: z.string().datetime({ offset: true }),
   status: z.string(), queueNo: z.string().nullish(), reference: z.string().nullish(),
   amount: z.number().int().nullish(), reviewStatus: z.string().nullish(),
 });
