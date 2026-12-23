@@ -119,6 +119,9 @@ export function AccountProfilePage() {
           <p className="text-sm text-slate-600">Quản lý thông tin tài khoản, gian hàng và bảo mật phiên làm việc</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {claims.role === "MANAGER" && <Link to="/device/login" className="rounded-lg bg-blue-50 px-4 py-2 font-semibold text-blue-800 hover:bg-blue-100">
+            Chuyển khu vực làm việc
+          </Link>}
           <Link to="/admin/employees">
             <Button size="sm" variant="secondary">
               <Users className="w-4 h-4" /> Quản lý nhân viên

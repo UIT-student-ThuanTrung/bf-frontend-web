@@ -1,26 +1,22 @@
 import { LogoutConfirmation } from "@/shared/auth/StaffAccount";
 import { useState, type FormEvent } from "react";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
-import { ArrowLeft, ArrowRight, ChefHat, Eye, EyeOff, Store, Tablet, Warehouse } from "lucide-react";
+import { Link, Navigate, useSearchParams } from "react-router";
+import { ArrowLeft, Check, Eye, EyeOff, Store } from "lucide-react";
 import { loginStaff } from "@/features/auth/api/auth-api";
 import { decodeJwtClaims } from "@/shared/auth/jwt";
 import { useAction } from "@/shared/lib/use-action";
-import { canAccessArea, defaultRouteForRole, deviceAreaLabel, deviceLanding, deviceLoginPath, isDeviceArea, ROLE_LABELS } from "@/shared/auth/roles";
+import { canAccessArea, defaultRouteForRole, deviceAreaLabel, deviceLoginPath, isDeviceArea, ROLE_LABELS } from "@/shared/auth/roles";
 import { getSessionNotice, isSessionActive, startStaffSession } from "@/shared/auth/session";
 import { useSession, useSessionBootstrapping } from "@/shared/auth/useSession";
 import { useLogout } from "@/shared/auth/useLogout";
 import { getDeviceConfig } from "@/shared/device/device-config";
 
-const WORKSPACES = [
-  { id: "pos", Icon: Tablet, detail: "Thu ngân và phục vụ" },
-  { id: "kds", Icon: ChefHat, detail: "Nhân viên bếp và bar" },
-  { id: "warehouse", Icon: Warehouse, detail: "Nhân viên thủ kho" },
-] as const;
+import { ManagerWorkspaces } from "./ManagerWorkspaces";
 
 export function DeviceLoginPage() {
   const session = useSession();
   const bootstrapping = useSessionBootstrapping();
-  const navigate = useNavigate();
+  const [signedInHere, setSignedInHere] = useState(false);
   const [params] = useSearchParams();
   const target = params.get("area");
   const area = isDeviceArea(target) ? target : undefined;
@@ -41,7 +37,8 @@ export function DeviceLoginPage() {
   if (bootstrapping && !session) return <p className="p-6" role="status">Đang kiểm tra phiên đăng nhập…</p>;
   if (isSessionActive(session)) {
     const role = session.claims.role;
-    if (!area || canAccessArea(role, area)) return <Navigate to={deviceLanding(area, role)} replace />;
+    if (role === "MANAGER") return <ManagerWorkspaces />;
+    if (signedInHere || !area || canAccessArea(role, area)) return <Navigate to={defaultRouteForRole(role)} replace />;
     return <main className="grid min-h-screen place-items-center bg-slate-100 p-4">
       <section className="w-full max-w-md space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <h1 className="text-xl font-bold text-slate-900">Mở {areaLabel}</h1>
@@ -70,11 +67,11 @@ export function DeviceLoginPage() {
             || (data.branchId && claims.branchId !== data.branchId)) {
           throw new Error("Ngữ cảnh nhân viên không hợp lệ.");
         }
+        setSignedInHere(true);
         startStaffSession(data.accessToken, data.refreshToken, data.refreshExpiresAt, {
           fullName: data.fullName, username: data.username, status: data.status,
           tenantName: device.tenantName, tenantCode: device.tenantCode,
         });
-        if (!area || canAccessArea(claims.role, area)) navigate(deviceLanding(area, claims.role), { replace: true });
       } finally {
         setPin(""); setNewPin("");
       }
@@ -89,23 +86,21 @@ export function DeviceLoginPage() {
             <Store aria-hidden="true" className="h-10 w-10 shrink-0 rounded-xl bg-blue-600 p-2.5" />
             <div className="min-w-0"><strong className="block">{device.tenantName}</strong><span className="text-xs text-slate-300">BF F&amp;B</span></div>
           </div>
-          <nav aria-label="Khu vực làm việc" className="mt-4 grid grid-cols-3 gap-1.5 md:mt-8 md:grid-cols-1 md:gap-2">
-            {WORKSPACES.map(({ id, Icon, detail }) => (
-              <Link key={id} to={deviceLoginPath(id)} aria-current={id === area ? "page" : undefined}
-                className={`flex min-w-0 items-center gap-2 rounded-xl border px-2 py-2.5 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-blue-300 md:gap-3 md:px-3 ${id === area ? "border-blue-400 bg-blue-600 text-white" : "border-slate-700 bg-white/5 hover:bg-white/15"}`}>
-                <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
-                <span className="min-w-0 md:flex-1">{deviceAreaLabel(id)}<span className="hidden text-xs font-normal text-slate-100 md:block">{detail}</span></span>
-                <ArrowRight aria-hidden="true" className="hidden h-4 w-4 md:block" />
-              </Link>
+          <ul className="mt-6 hidden space-y-4 text-sm text-slate-100 md:block">
+            {(["CASHIER", "WAITER", "KITCHEN", "STOREKEEPER", "MANAGER"] as const).map(role => (
+              <li key={role} className="flex items-center gap-3">
+                <Check aria-hidden="true" className="h-4 w-4 text-emerald-400" />
+                {ROLE_LABELS[role]}
+              </li>
             ))}
-          </nav>
+          </ul>
         </aside>
         <section className="p-5 sm:p-8 lg:p-10">
           <Link to="/" className="mb-3 inline-flex min-h-10 items-center gap-2 rounded text-sm font-medium text-slate-600 hover:text-blue-800">
             <ArrowLeft aria-hidden="true" className="h-4 w-4" /> Về trang chủ
           </Link>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">{areaLabel ? `Đăng nhập ${areaLabel}` : "Đăng nhập nhân viên"}</h1>
-          <p className="mt-2 text-sm text-slate-600">{areaLabel ? `Đăng nhập vào ${areaLabel} bằng tên đăng nhập và mã PIN.` : "Đăng nhập ca làm việc bằng tài khoản và mã PIN của bạn."}</p>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Đăng nhập nhân viên</h1>
+          <p className="mt-2 text-sm text-slate-600">Dùng tài khoản và mã PIN của bạn. Hệ thống sẽ mở khu vực làm việc theo vai trò.</p>
 
           <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
             {getSessionNotice() && <p role="status" className="text-sm text-slate-600">{getSessionNotice()}</p>}

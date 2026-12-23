@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router";
-import { AlertTriangle, ChevronDown, ChevronRight, LogOut, MonitorCog, UserRound } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, ChevronDown, ChevronRight, LogOut, MonitorCog, UserRound } from "lucide-react";
 import { Dialog } from "@/shared/ui/Dialog";
 import { ROLE_LABELS } from "./roles";
 import { useSession } from "./useSession";
@@ -115,6 +115,20 @@ export function StaffAccount({ area, branch, children, ...exit }: AccountProps) 
                   {children && <div className="pt-2 text-xs text-slate-600">{children}</div>}
                 </div>
               </div>
+
+              {role === "MANAGER" && !disabled && (
+                <Link
+                  to="/device/login"
+                  onClick={close}
+                  className="flex w-full items-center gap-3 rounded-xl border border-blue-200 bg-blue-50/80 px-3.5 py-3 text-left transition-colors hover:bg-blue-100/80"
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-blue-700 shadow-sm">
+                    <ArrowLeftRight className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1 text-sm font-semibold text-blue-900">Chuyển khu vực làm việc</span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-blue-500" aria-hidden="true" />
+                </Link>
+              )}
 
               {role !== "OWNER" && !disabled && (
                 <Link
