@@ -65,7 +65,7 @@ it("requires explicit management choices and re-reads changed policy after confl
   await screen.findByText("Cấu hình đã thay đổi");
   expect(writes[0]).toMatchObject({ threshold: "1000", blind: false });
   expect(writes[0]).not.toHaveProperty("previousRevision");
-  await waitFor(() => expect(screen.getByLabelText("Ngưỡng chênh lệch (₫)")).toHaveValue("2000"));
+  await waitFor(() => expect(screen.getByLabelText("Ngưỡng chênh lệch (₫)")).toHaveValue("2.000"));
 });
 it("registers by label and confirms before revoking", async () => {
   const { writes, fetcher } = setup("OWNER");
