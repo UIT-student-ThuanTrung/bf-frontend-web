@@ -76,7 +76,7 @@ it("conceals expected cash, retains count on rejection and prints the submitted 
   expect(screen.queryByText(/Kỳ vọng/)).toBeNull();
   fireEvent.click(screen.getByText("Xác nhận chốt ca"));
   await screen.findByText("Cần giải trình");
-  expect(screen.getByLabelText(/Thực đếm/)).toHaveValue("1000");
+  expect(screen.getByLabelText(/Thực đếm/)).toHaveValue("1.000");
   fireEvent.change(screen.getByLabelText(/Giải trình/), { target: { value: "Thiếu" } });
   await waitFor(() => expect(screen.getByText("Xác nhận chốt ca")).toBeEnabled());
   fireEvent.click(screen.getByText("Xác nhận chốt ca"));

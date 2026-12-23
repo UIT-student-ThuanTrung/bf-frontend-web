@@ -119,8 +119,9 @@ function Results({ rows, before, period, branch: id }: { rows: Row[]; before: Ro
             <h3 className="font-semibold">{names[key]}</h3>
             {selected && key !== "DAY" && <div className="print:hidden"><Breakdown dimension={key} group={items} label={label} /></div>}
             {(key === "ITEM" || key === "CATEGORY") && <p className="text-sm text-slate-600">Tiền món chưa gồm phí dịch vụ. Bảng xếp theo số lượng bán.</p>}
+            <div className="max-h-[55vh] overflow-auto print:max-h-none print:overflow-visible">
             <table className="w-full text-sm">
-              <thead><tr className="text-slate-600">
+              <thead className="sticky top-0 z-10 bg-white"><tr className="text-slate-600">
                 <th className="py-2 text-left">{key === "HOUR" ? "Khung giờ" : key === "CANCEL" || key === "DISCOUNT" ? "Nhân viên · Lý do" : key === "REFUND" || key === "FEE" ? "Ca bán" : names[key]}</th>
                 <th className="px-1">{volume}</th>
                 {key !== "CANCEL" && <th className="text-right">{key === "DISCOUNT" ? "Tiền giảm" : key === "REFUND" ? "Tiền hoàn" : "Tiền thu"}</th>}
@@ -131,6 +132,7 @@ function Results({ rows, before, period, branch: id }: { rows: Row[]; before: Ro
                 {key !== "CANCEL" && <td className="text-right tabular-nums">{formatVnd(r.amount)}</td>}
               </tr>)}</tbody>
             </table>
+            </div>
           </section>;
         })}
       </div>

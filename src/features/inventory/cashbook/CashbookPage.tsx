@@ -1,3 +1,4 @@
+import { Landmark, Wallet } from "lucide-react";
 import { MessageBox } from "@/shared/ui/MessageBox";
 import { useShiftLabel } from "./useShiftLabel";
 import { shortCode } from "@/shared/auth/useStaffNames";
@@ -65,19 +66,83 @@ function Ledger({ zone }: { zone: string }) {
     {options.isError && <ReadError error={options.error} retry={() => void options.refetch()} />}
     {message && <MessageBox>{message}</MessageBox>}
     {query.isError ? <ReadError error={query.error} retry={() => void query.refetch()} /> : !page ? <p role="status">Đang tải sổ quỹ…</p> : <>
-      <div className="cp4-actions">{(["cash","bank"] as const).map(f => <section className="cp4-panel" key={f}>
-        <h2>{f === "cash" ? "Tiền mặt" : "Ngân hàng"}</h2>
-        <strong>{money(page.balances[f])}</strong> hiện tại
-        <p>Đầu kỳ {money(page.opening[f])} · Cuối kỳ {money(page.closing[f])}</p>
-      </section>)}</div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {(["cash", "bank"] as const).map((f) => {
+          const isCash = f === "cash";
+          return (
+            <section
+              className={`rounded-2xl border p-5 shadow-sm ${
+                isCash
+                  ? "border-emerald-200/80 bg-gradient-to-br from-white to-emerald-50/50"
+                  : "border-blue-200/80 bg-gradient-to-br from-white to-blue-50/50"
+              }`}
+              key={f}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="m-0 text-sm font-bold uppercase tracking-wide text-slate-700">
+                  {isCash ? "Tiền mặt" : "Ngân hàng"}
+                </h2>
+                <span
+                  className={`flex h-9 w-9 items-center justify-center rounded-xl ${
+                    isCash ? "bg-emerald-100 text-emerald-700" : "bg-blue-100 text-blue-700"
+                  }`}
+                >
+                  {isCash ? <Wallet className="h-4 w-4" aria-hidden="true" /> : <Landmark className="h-4 w-4" aria-hidden="true" />}
+                </span>
+              </div>
+              <div className="mt-2 flex items-baseline gap-2">
+                <strong className="text-2xl font-extrabold tabular-nums text-slate-900">{money(page.balances[f])}</strong>
+                <span className="text-xs font-medium text-slate-500">hiện tại</span>
+              </div>
+              <p className="mt-2 mb-0 text-xs text-slate-600">
+                Đầu kỳ <span className="font-semibold text-slate-800">{money(page.opening[f])}</span> · Cuối kỳ{" "}
+                <span className="font-semibold text-slate-800">{money(page.closing[f])}</span>
+              </p>
+            </section>
+          );
+        })}
+      </div>
       <p className="inventory-meta">Số dư toàn quỹ theo chi nhánh. Bộ lọc danh mục chỉ áp dụng cho danh sách phiếu. Giờ {zone}.</p>
-      {!page.items.length ? <p role="status">Không có phiếu phù hợp.</p> : <div className="cp4-table-scroll">
-        <table><thead><tr><th>Phiếu</th><th>Thời điểm</th><th>Nguồn</th><th>Danh mục</th><th>Quỹ</th><th>Thu / Chi</th></tr></thead>
-        <tbody>{page.items.map(item => <tr key={item.entryId}>
-          <td><button onClick={() => select(item.entryId)}>#{item.entryId}</button></td>
-          <td>{formatTime(item.createdAt, zone)}</td><td>{source[item.sourceType]}</td><td>{item.category || "—"}</td>
-          <td>{funds[item.fund]}</td><td>{amount(item)}</td>
-        </tr>)}</tbody></table></div>}
+      {!page.items.length ? (
+        <p role="status" className="rounded-xl border border-dashed border-slate-200 bg-white py-8 text-center text-sm text-slate-500">
+          Không có phiếu phù hợp.
+        </p>
+      ) : (
+        <div className="cp4-table-scroll max-h-[55vh] overflow-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <table>
+            <thead className="sticky top-0 z-10 bg-slate-50">
+              <tr>
+                <th>Phiếu</th>
+                <th>Thời điểm</th>
+                <th>Nguồn</th>
+                <th>Danh mục</th>
+                <th>Quỹ</th>
+                <th className="text-right">Thu / Chi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {page.items.map((item) => (
+                <tr key={item.entryId} className="hover:bg-slate-50/80">
+                  <td>
+                    <button onClick={() => select(item.entryId)}>#{item.entryId}</button>
+                  </td>
+                  <td>{formatTime(item.createdAt, zone)}</td>
+                  <td>{source[item.sourceType]}</td>
+                  <td>{item.category || "—"}</td>
+                  <td>{funds[item.fund]}</td>
+                  <td
+                    className={`text-right font-semibold tabular-nums ${
+                      item.direction === "IN" ? "text-emerald-700" : "text-rose-700"
+                    }`}
+                  >
+                    {amount(item)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       <Pagination page={page.page} last={(page.page + 1) * page.size >= page.total} total={page.total} busy={query.isFetching} change={next => filter({ ...filters, page: next })} />
     </>}
     {selected && <EntryDetail key={selected} select={select} id={selected} zone={zone} close={() => select("")} />}

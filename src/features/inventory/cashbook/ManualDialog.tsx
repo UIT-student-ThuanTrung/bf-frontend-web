@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError, errorMessage } from "@/shared/api/client";
 import { getSessionSignal } from "@/shared/auth/session";
+import { CurrencyInput } from "@/shared/ui/CurrencyInput";
 import { Dialog } from "@/shared/ui/Dialog";
 import { ReadError } from "@/shared/ui/ReadFeedback";
 import { useInventoryContext } from "@/features/inventory/components/InventoryContext";
@@ -16,6 +17,7 @@ export function ManualDialog({ close, saved }: { close: () => void; saved: (item
   const { busy, run, online, branch } = useInventoryContext();
   const [retry, setRetry] = useState(pendingManual);
   const [fund, choose] = useState(retry?.fund ?? "CASH");
+  const [amountRaw, setAmountRaw] = useState(retry?.amount ? String(retry.amount) : "");
   const [problem, report] = useState("");
   const cash = fund === "CASH";
   const shiftLabel = useShiftLabel(cash && !retry);
@@ -34,7 +36,7 @@ export function ManualDialog({ close, saved }: { close: () => void; saved: (item
         if (retry) return submitManual(retry, signal);
         const category = String(data.get("category") ?? "").trim();
         if (!category) throw new ApiError("Nhập danh mục để ghi sổ.", 400);
-        const value = String(data.get("amount"));
+        const value = String(data.get("amount") ?? "").replace(/[^0-9]/g, "");
         if (!/^[1-9]\d{0,13}$/.test(value)) throw new ApiError("Nhập số nguyên dương tối đa 14 chữ số.", 400);
         const shiftId = cash ? String(data.get("shift") || "") : "";
         if (cash && drawers.data?.length && !drawers.data.some(row => row.shiftId === shiftId)) throw new ApiError("Chọn két đang mở.", 400);
@@ -65,7 +67,18 @@ export function ManualDialog({ close, saved }: { close: () => void; saved: (item
           !drawers.data ? <p role="status">Đang kiểm tra két…</p> : drawers.data.length ?
           <label>Két đang mở<select name="shift" required defaultValue=""><option value="">Chọn két</option>{drawers.data.map(d => <option key={d.shiftId} value={d.shiftId}>{shiftLabel(d.shiftId, d.label)}</option>)}</select></label>
           : <p>Không có két đang mở.</p>)}
-        <label>Số tiền (₫)<input name="amount" inputMode="numeric" maxLength={14} required defaultValue={retry?.amount} /></label>
+        <div className="grid gap-1 text-xs font-semibold text-slate-700">
+          <label htmlFor="cashbook-manual-amount">Số tiền (₫)</label>
+          <CurrencyInput
+            id="cashbook-manual-amount"
+            name="amount"
+            required
+            allowEmpty
+            value={amountRaw}
+            onTextChange={(digits) => setAmountRaw(digits)}
+            onValueChange={() => undefined}
+          />
+        </div>
         <label>Danh mục phiếu<input name="category" required maxLength={40} list="cash-categories" defaultValue={retry?.category} /></label>
         <label>Ghi chú<textarea name="note" maxLength={1000} defaultValue={retry?.note ?? ""} /></label>
         <label>Ảnh chứng từ<input name="file" type="file" accept="image/jpeg,image/png" /></label>

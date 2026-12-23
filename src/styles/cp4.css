@@ -212,7 +212,7 @@
 }
 
 .cp4-dialog::backdrop {
-  background: rgb(15 23 42 / 0.55);
+  background: rgb(2 6 23 / 0.35);
   backdrop-filter: blur(2px);
 }
 

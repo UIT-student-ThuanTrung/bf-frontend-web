@@ -22,7 +22,9 @@ import { ApiError } from "@/shared/api/client";
 import { formatVnd } from "@/shared/lib/format";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
+import { CurrencyInput } from "@/shared/ui/CurrencyInput";
 import { Input } from "@/shared/ui/Input";
+import { ModalShell } from "@/shared/ui/ModalShell";
 
 const FNB_UNIT_SUGGESTIONS = [
   "Phần",
@@ -406,9 +408,9 @@ export function MenuCatalogPage() {
             <p className="text-xs text-slate-500">Hãy tạo danh mục ở trên rồi bấm &ldquo;+ Thêm món mới&rdquo;.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="max-h-[62vh] overflow-auto rounded-lg border border-slate-100">
             <table className="w-full text-left border-collapse">
-              <thead>
+              <thead className="sticky top-0 z-10">
                 <tr className="bg-[var(--color-bg-subtle,#f1f5f9)] text-xs font-semibold text-slate-600">
                   <th className="py-2.5 px-3 rounded-l-lg">Mã / Tên món</th>
                   <th className="py-2.5 px-3">Danh mục</th>
@@ -466,9 +468,21 @@ export function MenuCatalogPage() {
                       <Button size="sm" variant="secondary" onClick={() => openEditProduct(p)}>
                         Sửa
                       </Button>
-                      <Button size="sm" variant="danger" disabled={p.status === "INACTIVE"} onClick={() => setConfirmDelete(p)}>
-                        Ngừng bán
-                      </Button>
+                      {p.status === "INACTIVE" ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={toggleStatusMut.isPending}
+                          onClick={() => toggleStatusMut.mutate({ id: p.id, status: "ACTIVE" })}
+                          className="!border-emerald-200 !bg-emerald-50 !text-emerald-700 hover:!bg-emerald-100"
+                        >
+                          Mở bán lại
+                        </Button>
+                      ) : (
+                        <Button size="sm" variant="danger" onClick={() => setConfirmDelete(p)}>
+                          Ngừng bán
+                        </Button>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -480,18 +494,21 @@ export function MenuCatalogPage() {
 
       {/* Create / Edit Product Modal */}
       {isProductModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 overflow-y-auto">
+        <ModalShell
+          title={editingProduct ? `Chỉnh sửa Món ăn (${editingProduct.productCode})` : "Thêm Món ăn mới"}
+          size="2xl"
+          busy={saveProductMut.isPending}
+          onClose={() => {
+            setProductFieldErrors({});
+            setIsProductModalOpen(false);
+          }}
+        >
           <form
             onSubmit={handleSaveProduct}
             noValidate
-            className="my-auto max-h-[92dvh] overflow-y-auto w-full max-w-2xl bg-white rounded-[var(--radius-xl,16px)] p-6 space-y-4 shadow-2xl"
+            className="max-h-[78dvh] overflow-y-auto space-y-4 pr-1"
           >
             <fieldset disabled={saveProductMut.isPending} className="min-w-0 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-slate-900">
-                {editingProduct ? `Chỉnh sửa Món ăn (${editingProduct.productCode})` : "Thêm Món ăn mới"}
-              </h3>
-            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input
@@ -551,19 +568,29 @@ export function MenuCatalogPage() {
                   </p>
                 )}
               </div>
-              <Input
-                id="prod-price"
-                label="Giá bán niêm yết (VNĐ)"
-                type="number"
-                min={0}
-                value={formPrice}
-                error={productFieldErrors.price}
-                onChange={(e) => {
-                  setFormPrice(e.target.value);
-                  if (productFieldErrors.price) setProductFieldErrors((prev) => ({ ...prev, price: undefined }));
-                }}
-                required
-              />
+              <div className="space-y-1.5">
+                <label htmlFor="prod-price" className="block text-sm font-medium text-slate-900">
+                  Giá bán niêm yết (VNĐ) <span className="text-red-500">*</span>
+                </label>
+                <CurrencyInput
+                  id="prod-price"
+                  value={formPrice}
+                  allowEmpty
+                  aria-invalid={Boolean(productFieldErrors.price)}
+                  onTextChange={(digits) => {
+                    setFormPrice(digits);
+                    if (productFieldErrors.price) setProductFieldErrors((prev) => ({ ...prev, price: undefined }));
+                  }}
+                  onValueChange={() => undefined}
+                  className={productFieldErrors.price ? "!border-red-500" : ""}
+                  required
+                />
+                {productFieldErrors.price && (
+                  <p role="alert" className="text-xs text-red-600">
+                    {productFieldErrors.price}
+                  </p>
+                )}
+              </div>
               <div className="space-y-1.5">
                 <label htmlFor="prod-unit" className="block text-sm font-medium text-slate-900">
                   Đơn vị tính
@@ -662,14 +689,14 @@ export function MenuCatalogPage() {
                   <label htmlFor="var-price" className="text-xs font-medium text-slate-600">
                     Giá bán (VNĐ)
                   </label>
-                  <input
+                  <CurrencyInput
                     id="var-price"
-                    type="number"
-                    min={0}
-                    placeholder="VD: 45000"
+                    placeholder="45.000"
                     value={newVariantPrice}
-                    onChange={(e) => setNewVariantPrice(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                    allowEmpty
+                    onTextChange={(digits) => setNewVariantPrice(digits)}
+                    onValueChange={() => undefined}
+                    className="!py-2 !text-sm"
                   />
                 </div>
                 <div className="sm:col-span-2">
@@ -696,14 +723,19 @@ export function MenuCatalogPage() {
             </div>
             </fieldset>
           </form>
-        </div>
+        </ModalShell>
       )}
 
       {/* Delete Confirmation Modal */}
       {confirmDelete && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-white border-2 border-[var(--color-status-danger,#ef4444)] rounded-[var(--radius-xl,16px)] p-6 space-y-4 shadow-2xl">
-            <h3 className="text-lg font-semibold text-slate-900">Ngừng kinh doanh món</h3>
+        <ModalShell
+          title="Ngừng kinh doanh món"
+          size="md"
+          danger
+          busy={deleteProductMut.isPending}
+          onClose={() => setConfirmDelete(null)}
+        >
+          <div className="space-y-4">
             <p className="text-sm text-slate-600">
               Lịch sử đơn hàng sẽ được giữ lại. Ngừng bán món <strong>{confirmDelete.productName}</strong> ({confirmDelete.productCode})?
             </p>
@@ -720,7 +752,7 @@ export function MenuCatalogPage() {
               </Button>
             </div>
           </div>
-        </div>
+        </ModalShell>
       )}
     </div>
   );

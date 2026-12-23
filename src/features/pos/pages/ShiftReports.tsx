@@ -5,6 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { branchShifts, settle, type BranchShift, type Statement } from "@/features/pos/api/shift";
 import { errorMessage } from "@/shared/api/client";
 import { getSessionEpoch, getSessionSignal, getSessionSnapshot } from "@/shared/auth/session";
+import { AlertTriangle, CircleDot, Layers, Lock } from "lucide-react";
+import { CurrencyInput } from "@/shared/ui/CurrencyInput";
 import { Dialog } from "@/shared/ui/Dialog";
 import { ReadError } from "@/shared/ui/ReadFeedback";
 import { RequiredMark } from "@/shared/ui/RequiredMark";
@@ -52,7 +54,25 @@ export function ShiftReport({ data: s, status }: { data: Statement; status: stri
 }
 
 export function CountField({ value }: { value?: string }) {
-  return <label><span>Thực đếm (₫){value === undefined && <RequiredMark />}</span><input required name="counted" inputMode="numeric" pattern="0|[1-9][0-9]{0,13}" maxLength={14} defaultValue={value} readOnly={value !== undefined} /></label>;
+  const [raw, setRaw] = useState(value ?? "");
+  const cleanDigits = (value !== undefined ? value : raw).replace(/[^0-9]/g, "");
+  return (
+    <div className="grid gap-1 text-xs font-semibold text-slate-700">
+      <label htmlFor="shift-counted">
+        Thực đếm (₫){value === undefined && <RequiredMark />}
+      </label>
+      <input type="hidden" name="counted" value={cleanDigits} />
+      <CurrencyInput
+        id="shift-counted"
+        required
+        allowEmpty
+        value={value !== undefined ? value : raw}
+        readOnly={value !== undefined}
+        onTextChange={(digits) => setRaw(digits)}
+        onValueChange={() => undefined}
+      />
+    </div>
+  );
 }
 
 export function BranchShifts({ disabled }: { disabled: boolean }) {
@@ -74,7 +94,8 @@ export function BranchShifts({ disabled }: { disabled: boolean }) {
     if (!reason) return warn("Vui lòng ghi lý do.");
     const pin = e.currentTarget.querySelector<HTMLInputElement>('input[name="pin"]');
     if (!pin) return;
-    const body = { shiftId: selected.shiftId, reason, pin: pin.value, counted: approve ? undefined : String(data.get("counted")) };
+    const rawCounted = String(data.get("counted") ?? "").replace(/[^0-9]/g, "");
+    const body = { shiftId: selected.shiftId, reason, pin: pin.value, counted: approve ? undefined : rawCounted };
     pin.value = "";
     const signal = getSessionSignal();
     lock.current = true; setBusy(true); warn("");
@@ -97,14 +118,51 @@ export function BranchShifts({ disabled }: { disabled: boolean }) {
     </div>
     {message && <MessageBox tone="success">{message}</MessageBox>}
     {query.isError ? <ReadError error={query.error} retry={() => void query.refetch()} /> : !query.data ? <p>Đang tải ca…</p> : <>
-      <div className="shift-kpi-grid" aria-label="Tổng quan ca chi nhánh">
-        <div className="shift-kpi-card is-primary"><span className="shift-kpi-label">Tổng số ca</span><strong className="shift-kpi-value">{query.data.length}</strong></div>
-        <div className="shift-kpi-card"><span className="shift-kpi-label">Đang mở</span><strong className="shift-kpi-value">{openCount}</strong></div>
-        <div className={pending ? "shift-kpi-card is-warning" : "shift-kpi-card"}><span className="shift-kpi-label">Chờ duyệt lệch</span><strong className="shift-kpi-value">{pending ?? 0}</strong></div>
-        <div className="shift-kpi-card"><span className="shift-kpi-label">Đã khóa sổ</span><strong className="shift-kpi-value">{lockedCount}</strong></div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Tổng quan ca chi nhánh">
+        <div className="rounded-xl border border-blue-200/80 bg-blue-50/70 p-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wide text-blue-700">Tổng số ca</span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-100 text-blue-700">
+              <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+          </div>
+          <strong className="mt-1.5 block text-2xl font-bold tabular-nums text-slate-900">{query.data.length}</strong>
+        </div>
+        <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/70 p-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wide text-emerald-700">Đang mở</span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
+              <CircleDot className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+          </div>
+          <strong className="mt-1.5 block text-2xl font-bold tabular-nums text-emerald-900">{openCount}</strong>
+        </div>
+        <div
+          className={`rounded-xl border p-3.5 ${
+            pending ? "border-amber-300 bg-amber-50" : "border-amber-200/70 bg-amber-50/40"
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wide text-amber-800">Chờ duyệt lệch</span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
+              <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+          </div>
+          <strong className="mt-1.5 block text-2xl font-bold tabular-nums text-amber-900">{pending ?? 0}</strong>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wide text-slate-600">Đã khóa sổ</span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-200/80 text-slate-600">
+              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+          </div>
+          <strong className="mt-1.5 block text-2xl font-bold tabular-nums text-slate-900">{lockedCount}</strong>
+        </div>
       </div>
       {!!pending && <p role="alert" className="cp4-error">{pending} ca cần duyệt chênh lệch</p>}
       {!query.data.length && <p style={{ color: "#64748b" }}>Chưa có ca tại chi nhánh.</p>}
+      <div className="max-h-[54vh] space-y-3 overflow-y-auto pr-1">
       {query.data.map(row => <article key={row.shiftId} className="shift-item-card">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
           <strong>{row.label} · {statusName(row.status)}</strong>
@@ -120,6 +178,7 @@ export function BranchShifts({ disabled }: { disabled: boolean }) {
             {row.status === "OPEN" ? "Chốt thay" : row.status === "CLOSED" ? "Tiếp tục khóa ca" : "Duyệt chênh lệch"}
           </button></div>}
       </article>)}
+      </div>
     </>}
     {selected && <Dialog title={(approve ? "Duyệt chênh lệch · " : "Chốt thay · ") + selected.label} busy={busy} onClose={() => select(undefined)}>
       <p>{selected.label} · Mở lúc {time(selected.openedAt)}</p>
