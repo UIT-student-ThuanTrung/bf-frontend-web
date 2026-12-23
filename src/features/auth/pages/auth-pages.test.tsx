@@ -29,6 +29,30 @@ describe("CP4 approved auth screens", () => {
   it("valid staff response creates a refresh session and retains device context", async () => { device(); vi.stubGlobal("fetch", vi.fn(async () => response(staffResult()))); view(<DeviceLoginPage />, "/pin-test"); pinForm(); expect(await screen.findByText("Ca POS sẵn sàng")).toBeInTheDocument(); expect(getSessionSnapshot()?.refreshToken).toBeTruthy(); expect(getDeviceConfig()?.tenantId).toBe(tenantId); expect(localStorage.length).toBe(1); });
   it("PIN clears on server failure", async () => { device(); vi.stubGlobal("fetch", vi.fn(async () => response(null, 401))); view(<DeviceLoginPage />, "/pin-test"); pinForm(); expect(await screen.findByRole("alert")).toBeInTheDocument(); expect(screen.getByLabelText("Mã PIN")).toHaveValue(""); expect(getSessionSnapshot()).toBeNull(); });
   it("foreign staff response never starts a session", async () => { device(); vi.stubGlobal("fetch", vi.fn(async () => response({ ...staffResult(), tenantId: "foreign" }))); view(<DeviceLoginPage />, "/pin-test"); pinForm(); expect(await screen.findByRole("alert")).toBeInTheDocument(); expect(getSessionSnapshot()).toBeNull(); });
+  it.each([["KITCHEN", "/kds/kitchen"], ["WAITER", "/pos/tables"], ["STOREKEEPER", "/warehouse"], ["CASHIER", "/pos/shift"]] as const)("routes fresh %s login by verified role despite a different area", async (role, path) => {
+    device();
+    vi.stubGlobal("fetch", vi.fn(async () => response({ ...staffResult(), accessToken: token({ role }), roleCode: role })));
+    render(<AppProviders><MemoryRouter initialEntries={["/device/login?area=" + (role === "KITCHEN" ? "pos" : "kds")]}><Routes>
+      <Route path="/device/login" element={<DeviceLoginPage />} />
+      <Route path={path} element={<p>Đúng khu vực</p>} />
+    </Routes></MemoryRouter></AppProviders>);
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+    pinForm();
+    expect(await screen.findByText("Đúng khu vực")).toBeInTheDocument();
+    expect(getSessionSnapshot()?.claims.role).toBe(role);
+  });
+  it("offers four destinations within the manager session and preserves it on cancelled logout", async () => {
+    device();
+    startSession(token({ role: "MANAGER" }));
+    vi.stubGlobal("fetch", vi.fn(async () => response({ branches: [] })));
+    render(<AppProviders><MemoryRouter initialEntries={["/device/login?area=kds"]}><DeviceLoginPage /></MemoryRouter></AppProviders>);
+    for (const [name, path] of Object.entries({ "Quản trị cửa hàng": "/admin/dashboard", "Bán hàng POS": "/pos/tables", "Bếp / Bar": "/kds/kitchen", "Kho": "/admin/stock" })) {
+      expect(screen.getByRole("link", { name })).toHaveAttribute("href", path);
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Đăng xuất" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ở lại" }));
+    expect(getSessionSnapshot()?.claims.role).toBe("MANAGER");
+  });
   it("keeps the kitchen destination through an explicit staff switch and requires kitchen credentials", async () => {
     device();
     startSession(token({ role: "CASHIER" }));
@@ -46,7 +70,7 @@ describe("CP4 approved auth screens", () => {
     fireEvent.click(screen.getByRole("button", { name: "Đổi nhân viên" }));
     expect(getSessionSnapshot()).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Xác nhận đăng xuất" }));
-    expect(await screen.findByText(/Đăng nhập vào Bếp \/ Bar/)).toBeInTheDocument();
+    expect(await screen.findByText("Đăng nhập nhân viên")).toBeInTheDocument();
     expect(getSessionSnapshot()).toBeNull();
     expect(isBootstrapBlocked()).toBe(true);
     pinForm();
