@@ -5,7 +5,7 @@ import type { components } from "@/shared/api/generated/schema";
 import type { UserRole } from "@/shared/auth/roles";
 import { getSessionEpoch, getSessionSnapshot, registerSessionCleanup } from "@/shared/auth/session";
 
-export const refundOrderId = z.string().uuid();
+export const refundOrderId = z.guid();
 const money = z.number().int().safe().nonnegative();
 const order = z.object({
   orderId: refundOrderId, tenantId: refundOrderId, branchId: refundOrderId,
