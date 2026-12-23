@@ -64,6 +64,10 @@ export function StaffAccount({ area, branch, children, ...exit }: AccountProps) 
           <p>Chi nhánh · {branch}</p>
           {children}
         </div>
+        {role === "MANAGER" && !disabled && <Link to="/device/login" onClick={close}
+          className="rounded-lg bg-blue-50 p-3 font-semibold text-blue-800 hover:bg-blue-100">
+          Chuyển khu vực làm việc
+        </Link>}
         {role !== "OWNER" && !disabled && <Link onClick={close} to={"/device/setup?area=" + area}
           className="flex items-center gap-3 rounded-lg border border-slate-200 p-3 text-blue-800 hover:bg-blue-50">
           <MonitorCog className="h-5 w-5 shrink-0" aria-hidden="true" />
