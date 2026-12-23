@@ -135,9 +135,9 @@ function RecipeRead({ recipe, labels, graph }: { graph: api.Owner; recipe: api.R
       <h3>Phiên bản {recipe.version} · {businessLabel(recipe.status)}</h3>
       <span style={{ fontSize: 12, color: "#64748b" }}>Hiệu lực {date(recipe.effectiveFrom)}</span>
     </div>
-    <div className="recipe-table-wrap">
+    <div className="recipe-table-wrap max-h-[52vh] overflow-auto">
       <table>
-        <thead><tr><th>Nguyên liệu</th><th>Định lượng</th><th>Hao hụt</th><th>Quy đổi kho</th></tr></thead>
+        <thead className="sticky top-0 z-10 bg-slate-50"><tr><th>Nguyên liệu</th><th>Định lượng</th><th>Hao hụt</th><th>Quy đổi kho</th></tr></thead>
         <tbody>
           {recipe.lines.map(row => <tr key={row.ingredientId}>
             <td><strong>{labels.get(row.ingredientId) ?? "Nguyên liệu chưa có tên"}</strong></td>

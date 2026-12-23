@@ -11,6 +11,7 @@ import { ApiError } from "@/shared/api/client";
 import { formatVnd } from "@/shared/lib/format";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
+import { CurrencyInput } from "@/shared/ui/CurrencyInput";
 
 /**
  * Figma INV-01 — AI Bill OCR (Gemini), hỗ trợ tải ảnh & quét trực tiếp bằng Camera,
@@ -247,9 +248,9 @@ export function AiBillOcrPage() {
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left: Captured Image & Extracted Summary */}
-          <div className="lg:col-span-4 bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-5 space-y-4">
+          <div className="lg:col-span-4 lg:sticky lg:top-20 bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
                 <FileImage className="w-4 h-4 text-slate-500" /> Ảnh &amp; Thông tin hóa đơn
@@ -289,14 +290,14 @@ export function AiBillOcrPage() {
               <Badge status="info">{lines.length} dòng hàng</Badge>
             </div>
 
-            <div className="overflow-x-auto">
+            <div className="max-h-[58vh] overflow-auto rounded-xl border border-slate-100">
               <table className="w-full text-left border-collapse">
-                <thead>
+                <thead className="sticky top-0 z-10">
                   <tr className="bg-slate-100 text-xs font-semibold text-slate-600">
                     <th className="py-2.5 px-3 rounded-l-lg">Tên hàng đọc từ ảnh</th>
                     <th className="py-2.5 px-3">ĐVT</th>
                     <th className="py-2.5 px-3 w-24">SL</th>
-                    <th className="py-2.5 px-3 w-32">Đơn giá</th>
+                    <th className="py-2.5 px-3 w-36">Đơn giá</th>
                     <th className="py-2.5 px-3 rounded-r-lg text-right">Thành tiền</th>
                   </tr>
                 </thead>
@@ -328,13 +329,12 @@ export function AiBillOcrPage() {
                           />
                         </td>
                         <td className="py-3 px-3">
-                          <input
-                            type="number"
-                            min={0}
-                            step={1000}
+                          <CurrencyInput
+                            aria-label={`Đơn giá ${line.rawName}`}
                             value={unitPrice}
-                            onChange={(e) => updateLine(idx, { unitPrice: Number(e.target.value) || 0 })}
-                            className="w-28 px-2 py-1 text-sm border border-slate-300 rounded-md"
+                            onValueChange={(val) => updateLine(idx, { unitPrice: val })}
+                            className="!py-1.5 !text-sm"
+                            wrapperClassName="w-32"
                           />
                         </td>
                         <td className="py-3 px-3 text-right font-semibold text-slate-900">

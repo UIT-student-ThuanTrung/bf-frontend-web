@@ -75,9 +75,9 @@ function OwnerBranches() {
       {policy && current && <TakeawayDialog key={`takeaway-${current.branchId}`} branch={current} onClose={() => setPolicy(false)}
         saved={() => { setPolicy(false); setNotice("Đã lưu cấu hình mang đi cho " + current.name); }} />}
       {query.isSuccess && (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="max-h-[58vh] overflow-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
           <table className="w-full text-left text-sm" aria-label="Danh sách chi nhánh">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
+            <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
               <tr>
                 <th scope="col" className="px-5 py-3.5 font-semibold">Mã chi nhánh</th>
                 <th scope="col" className="px-5 py-3.5 font-semibold">Tên chi nhánh</th>
