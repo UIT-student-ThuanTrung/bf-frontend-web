@@ -93,7 +93,7 @@ function History({ prices, auth, pos }: { prices: boolean; auth: boolean; pos: b
       filter(next);
       turn(0);
     }}>
-      <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 items-end border-0 p-0">
+      <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 items-end !border-0 !p-0 !shadow-none">
         <label>Nhân viên<select name="actor"><option value="">Tất cả</option>
           {[...staff.names].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select>{staff.isError && <small>Chưa tải được danh sách nhân viên.</small>}</label>
@@ -111,9 +111,10 @@ function History({ prices, auth, pos }: { prices: boolean; auth: boolean; pos: b
       !data ? <p role="status" className="text-sm text-slate-500">Đang đọc nhật ký…</p> : <>
         {!data.entries.length && <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">Không có bản ghi phù hợp.</div>}
         <div className="space-y-2.5">
-          {data.entries.map(row => <details className="break-all rounded-xl border border-slate-200 bg-white p-4 shadow-sm" key={row.eventKey}>
-            <summary className="cursor-pointer text-sm font-medium text-slate-800">
-              {formatDateTime(row.occurredAt, true)} · {actionLabels[row.action]} · {staff.names.get(row.actorId) ?? "Chưa xác định nhân viên"}
+          {data.entries.map(row => <details className="break-all rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-slate-300" key={row.eventKey}>
+            <summary className="flex flex-wrap items-center gap-2 cursor-pointer text-sm font-medium text-slate-800 list-none">
+              <span className={`h-2 w-2 shrink-0 rounded-full ${/CANCEL|DELETE|REVOKE|VOID/i.test(row.action) ? "bg-rose-500" : /APPROV|DISCOUNT|PRICE/i.test(row.action) ? "bg-amber-500" : "bg-blue-500"}`} aria-hidden="true" />
+              <span>{formatDateTime(row.occurredAt, true)} · {actionLabels[row.action]} · {staff.names.get(row.actorId) ?? "Chưa xác định nhân viên"}</span>
             </summary>
             <div className="mt-3 grid gap-2 border-t border-slate-100 pt-3 text-sm text-slate-700 sm:grid-cols-2">
               {staff.names.has(row.resourceId) && <p>Đối tượng · {staff.names.get(row.resourceId)}</p>}
