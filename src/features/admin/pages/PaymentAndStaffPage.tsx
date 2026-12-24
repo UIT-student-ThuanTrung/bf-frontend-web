@@ -310,12 +310,30 @@ function StaffOrPayment({ payment }: { payment: boolean }) {
             <Button onClick={() => setShowCreateModal(true)}>+ Tạo nhân viên mới</Button>
           </div>
 
-          {(session?.claims.role === "OWNER" || session?.claims.role === "MANAGER") &&
-            session.claims.branchId && session.claims.branchId === (ctxBranchId || session.claims.branchId) &&
-            <StaffSessionSettings key={session.claims.branchId} unlock={handleUnlockStaff} />}
-          {session?.claims.role === "OWNER" && session.claims.branchId &&
+          {session?.claims.branchId &&
             session.claims.branchId === (ctxBranchId || session.claims.branchId) &&
-            <RoleMatrix key={session.claims.tenantId} />}
+            (session.claims.role === "OWNER" || session.claims.role === "MANAGER") && (
+              <div className="grid gap-3 lg:grid-cols-2 items-start">
+                <details className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                  <summary className="cursor-pointer select-none text-sm font-semibold text-slate-800">
+                    Cài đặt phiên làm việc &amp; PIN (Tùy chọn)
+                  </summary>
+                  <div className="mt-3">
+                    <StaffSessionSettings key={session.claims.branchId} unlock={handleUnlockStaff} />
+                  </div>
+                </details>
+                {session.claims.role === "OWNER" && (
+                  <details className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                    <summary className="cursor-pointer select-none text-sm font-semibold text-slate-800">
+                      Ma trận phân quyền vai trò (Tùy chọn)
+                    </summary>
+                    <div className="mt-3">
+                      <RoleMatrix key={session.claims.tenantId} />
+                    </div>
+                  </details>
+                )}
+              </div>
+            )}
           {staffNotice && <MessageBox tone={staffNotice.type === "ok" ? "success" : staffNotice.type === "info" ? "info" : "error"}>{staffNotice.text}</MessageBox>}
 
           {staffsQuery.isLoading ? (
