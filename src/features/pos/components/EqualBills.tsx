@@ -1,4 +1,5 @@
 import { MessageBox } from "@/shared/ui/MessageBox";
+import { Pagination } from "@/shared/ui/ReadFeedback";
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getSessionEpoch } from "@/shared/auth/session";
@@ -51,11 +52,7 @@ export function EqualBills({ order, disabled, substitute, submit, children, refr
               onClick={() => choose(n)}>Chọn bill {n}</button>}
           </div>;
         })}
-        {count > 8 && <div className="cp4-actions">
-          <button disabled={!page} onClick={() => move(page - 1)}>Trang trước</button>
-          <span>{page + 1} / {Math.ceil(count / 8)}</span>
-          <button disabled={start + 8 >= count} onClick={() => move(page + 1)}>Trang sau</button>
-        </div>}
+        {count > 8 && <Pagination page={page} last={start + 8 >= count} totalPages={Math.ceil(count / 8)} busy={disabled} change={move} />}
       </>}
       {preview && <div className="cp4-actions">
         <button disabled={disabled || !valid} onClick={() => submit({

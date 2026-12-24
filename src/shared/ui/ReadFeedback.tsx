@@ -29,6 +29,8 @@ export function Pagination({
   totalPages,
   busy,
   change,
+  label = "Phân trang",
+  summary,
 }: {
   page: number;
   last: boolean;
@@ -36,14 +38,16 @@ export function Pagination({
   totalPages?: number;
   busy: boolean;
   change: (page: number) => void;
+  label?: string;
+  summary?: string;
 }) {
   const count = totalPages ?? (last ? page + 1 : Math.max(page + 2, 1));
   const items = pageWindow(page, Math.max(1, count));
 
   return (
-    <nav aria-label="Phân trang" className="bf-pagination">
+    <nav aria-label={label} className="bf-pagination">
       <span className="bf-pagination-summary">
-        {total != null ? `Trang ${page + 1} · Tổng ${total}` : `Trang ${page + 1}`}
+        {summary ?? (total != null ? `Trang ${page + 1} · Tổng ${total}` : `Trang ${page + 1}`)}
       </span>
       <div className="bf-pagination-controls">
         <button

@@ -52,20 +52,36 @@ export function IngredientForm({ done, initial }: { done: (message: string) => P
         {!item && <label>Nhóm (không bắt buộc)<input maxLength={60} value={group} onChange={event => change(() => setGroup(event.target.value))} /><FieldError field="groupName" errors={errors} /></label>}
       </div>
       {item ? <label><span><input type="checkbox" checked={active} onChange={event => change(() => setActive(event.target.checked))} />Hiện nguyên liệu trong danh mục</span><span>Ẩn nguyên liệu vẫn giữ lịch sử và công thức đã dùng.</span></label> : <>
-        <SupplierChoice value={supplier} change={value => change(() => setSupplier(value))} disabled={disabled} />
-        <fieldset><legend>Đơn vị quy đổi</legend><p>Ví dụ, nếu kho tính bằng ml và 1 chai chứa 750 ml, nhập “chai” và 750. Nếu dùng cùng đơn vị với kho, nhập 1.</p>
-          {units.map((unit, index) => <div key={unit.key} className="inventory-unit-row">
-            <label>Đơn vị quy đổi {index + 1}<input required maxLength={20} value={unit.unitName} onChange={event => change(() => setUnits(rows => rows.map(row => row.key === unit.key ? { ...row, unitName: event.target.value } : row)))} /></label>
-            <label>Hệ số quy đổi {index + 1}<input required inputMode="decimal" value={unit.factor} onChange={event => change(() => setUnits(rows => rows.map(row => row.key === unit.key ? { ...row, factor: event.target.value } : row)))} /></label>
-            {unit.unitName.trim() && baseUnit.trim() && Number(unit.factor.replace(",", ".")) > 0 &&
-              <p className="inventory-meta">1 {unit.unitName} = {unit.factor} {baseUnit} trong kho</p>}
-            <button type="button" onClick={() => change(() => setUnits(rows => rows.filter(row => row.key !== unit.key)))}>Bỏ đơn vị {index + 1}</button>
-          </div>)}
-          <FieldError field="units" errors={errors} /><button type="button" disabled={units.length >= 50} onClick={() => change(() => setUnits(rows => [...rows, { key: crypto.randomUUID(), unitName: "", factor: "1" }]))}>Thêm đơn vị quy đổi</button>
-        </fieldset>
+        <details className="rounded-xl border border-slate-200 bg-slate-50/70 p-3" open={Boolean(supplier)}>
+          <summary className="cursor-pointer select-none text-sm font-semibold text-slate-800">
+            Nhà cung cấp mặc định (Tùy chọn){supplier ? " · Đã chọn" : ""}
+          </summary>
+          <div className="mt-3">
+            <SupplierChoice value={supplier} change={value => change(() => setSupplier(value))} disabled={disabled} />
+          </div>
+        </details>
+        <details className="rounded-xl border border-slate-200 bg-slate-50/70 p-3" open={units.length > 0}>
+          <summary className="cursor-pointer select-none text-sm font-semibold text-slate-800">
+            Đơn vị quy đổi (Tùy chọn){units.length > 0 ? ` · ${units.length} đơn vị` : ""}
+          </summary>
+          <div className="mt-3">
+            <fieldset className="!border-0 !p-0 !shadow-none !bg-transparent"><legend className="sr-only">Đơn vị quy đổi</legend><p className="text-xs text-slate-600">Ví dụ, nếu kho tính bằng ml và 1 chai chứa 750 ml, nhập “chai” và 750. Nếu dùng cùng đơn vị với kho, nhập 1.</p>
+              {units.map((unit, index) => <div key={unit.key} className="inventory-unit-row">
+                <label>Đơn vị quy đổi {index + 1}<input required maxLength={20} value={unit.unitName} onChange={event => change(() => setUnits(rows => rows.map(row => row.key === unit.key ? { ...row, unitName: event.target.value } : row)))} /></label>
+                <label>Hệ số quy đổi {index + 1}<input required inputMode="decimal" value={unit.factor} onChange={event => change(() => setUnits(rows => rows.map(row => row.key === unit.key ? { ...row, factor: event.target.value } : row)))} /></label>
+                {unit.unitName.trim() && baseUnit.trim() && Number(unit.factor.replace(",", ".")) > 0 &&
+                  <p className="inventory-meta">1 {unit.unitName} = {unit.factor} {baseUnit} trong kho</p>}
+                <button type="button" onClick={() => change(() => setUnits(rows => rows.filter(row => row.key !== unit.key)))}>Bỏ đơn vị {index + 1}</button>
+              </div>)}
+              <FieldError field="units" errors={errors} /><button type="button" disabled={units.length >= 50} onClick={() => change(() => setUnits(rows => [...rows, { key: crypto.randomUUID(), unitName: "", factor: "1" }]))}>Thêm đơn vị quy đổi</button>
+            </fieldset>
+          </div>
+        </details>
       </>}
       <DuplicateAcknowledgement visible={duplicate} checked={ack} change={setAck} />
-      <button className="primary" disabled={disabled || (!!initial && !etag) || (duplicate && !ack)}>{action.busy ? "Đang lưu…" : item ? "Lưu thay đổi" : "Tạo nguyên liệu thô"}</button>
+      <div className="sticky bottom-0 z-10 flex justify-end gap-2 border-t border-slate-100 bg-white/95 pt-3 pb-1 backdrop-blur-sm">
+        <button className="primary" disabled={disabled || (!!initial && !etag) || (duplicate && !ack)}>{action.busy ? "Đang lưu…" : item ? "Lưu thay đổi" : "Tạo nguyên liệu thô"}</button>
+      </div>
     </fieldset>
   </form>;
 }
