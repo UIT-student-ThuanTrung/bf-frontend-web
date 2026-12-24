@@ -135,8 +135,19 @@ export function RegisterPage() {
 
   return (
     <div className="min-h-screen bg-[var(--color-bg-canvas,#f8fafc)] flex flex-col lg:flex-row">
-      {/* Left Brand Panel — Figma AUTH-01 */}
-      <div className="bg-[var(--color-bg-primary,#0070f4)] lg:w-[540px] shrink-0 px-10 lg:px-16 py-12 lg:py-20 flex flex-col justify-center gap-6 text-white">
+      {/* Compact Mobile Header — keeps Step Bar + Form + CTA above the fold on mobile */}
+      <div className="flex items-center justify-between gap-3 bg-[var(--color-bg-primary,#0070f4)] px-4 py-3 text-white lg:hidden">
+        <div className="flex items-center gap-2">
+          <span className="rounded-md bg-white/15 px-2 py-0.5 text-xs font-bold">BF F&amp;B</span>
+          <span className="text-sm font-semibold">Đăng ký cửa hàng</span>
+        </div>
+        <Link to="/login" className="text-xs font-semibold text-white underline">
+          Đăng nhập ngay
+        </Link>
+      </div>
+
+      {/* Left Brand Panel (Desktop) — Figma AUTH-01 */}
+      <div className="hidden lg:flex bg-[var(--color-bg-primary,#0070f4)] lg:w-[540px] shrink-0 px-16 py-20 flex-col justify-center gap-6 text-white">
         <div className="w-fit">
           <Badge status="neutral">BF F&amp;B Cloud Platform</Badge>
         </div>
@@ -159,14 +170,18 @@ export function RegisterPage() {
       </div>
 
       {/* Right Form Card */}
-      <div className="flex-1 flex items-center justify-center p-6 lg:p-12">
-        <div className="w-full max-w-[520px] bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-[0_12px_32px_-4px_rgba(15,23,41,0.12)] p-8 space-y-5">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Badge status={step === 2 ? "success" : "info"}>
-              Bước 1: Tài khoản Chủ quán {step === 2 ? "✓" : ""}
-            </Badge>
-            <Badge status={step === 2 ? "info" : "neutral"}>Bước 2: Khởi tạo Cửa hàng</Badge>
-          </div>
+      <div className="flex-1 flex items-start lg:items-center justify-center p-4 sm:p-6 lg:p-12">
+        <div className="w-full max-w-[520px] bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-[0_12px_32px_-4px_rgba(15,23,41,0.12)] p-5 sm:p-8 space-y-5">
+          <ol className="grid grid-cols-2 gap-2" aria-label="Tiến trình đăng ký">
+            <li className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${step === 2 ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-blue-200 bg-blue-50 text-blue-800"}`}>
+              <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${step === 2 ? "bg-emerald-600 text-white" : "bg-[#0070f4] text-white"}`}>{step === 2 ? "✓" : "1"}</span>
+              <span>Bước 1: Tài khoản Chủ quán</span>
+            </li>
+            <li className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${step === 2 ? "border-blue-200 bg-blue-50 text-blue-800" : "border-slate-200 bg-slate-50 text-slate-500"}`}>
+              <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${step === 2 ? "bg-[#0070f4] text-white" : "bg-slate-200 text-slate-600"}`}>2</span>
+              <span>Bước 2: Khởi tạo Cửa hàng</span>
+            </li>
+          </ol>
 
           {step === 1 ? (
             <form onSubmit={(e) => void handleStep1Submit(e)} className="space-y-4">

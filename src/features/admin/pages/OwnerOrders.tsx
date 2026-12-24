@@ -7,7 +7,7 @@ import { shortCode, useStaffNames } from "@/shared/auth/useStaffNames";
 import { useActiveBranch } from "@/shared/auth/branch-context";
 import { reasonLabels } from "@/shared/lib/cancellation-reasons";
 import { formatVnd } from "@/shared/lib/format";
-import { ReadError } from "@/shared/ui/ReadFeedback";
+import { Pagination, ReadError } from "@/shared/ui/ReadFeedback";
 import { Button } from "@/shared/ui/Button";
 import { getTableOverview } from "@/features/tables/api/table-api";
 import { useOrderLookup, type OrderRow } from "@/features/orders/api/order-api";
@@ -137,10 +137,14 @@ export function OwnerOrders({ branch, tenant, initial }: Context) {
             <Button variant="secondary" className="col-span-2 lg:col-span-1 lg:justify-self-start" onClick={() => select(row.orderId)}>Xem đơn</Button>
           </article>)}
         </div>}
-      <div className="mt-4 flex items-center justify-between gap-1 text-sm">
-        <Button variant="secondary" disabled={!page || query.isFetching} onClick={() => setPage(page-1)}>Trang trước</Button>
-        Trang {page+1}
-        <Button variant="secondary" disabled={rows.length <= 20 || query.isFetching} onClick={() => setPage(page+1)}>Trang sau</Button>
+      <div className="mt-4 border-t border-slate-100 pt-2">
+        <Pagination
+          page={page}
+          last={rows.length <= 20}
+          total={page * 20 + Math.min(rows.length, 20)}
+          busy={query.isFetching}
+          change={setPage}
+        />
       </div>
     </section>
     {selected && <OrderDrawer key={selected} id={selected} tenant={tenant} branch={branch} {...directory}

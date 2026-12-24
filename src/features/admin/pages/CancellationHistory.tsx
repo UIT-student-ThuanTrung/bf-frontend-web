@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getSessionEpoch } from "@/shared/auth/session";
 import { useAction } from "@/shared/lib/use-action";
 import { formatDateTime, vietnamLocalTimeToIso } from "@/shared/lib/date-time";
-import { ReadError } from "@/shared/ui/ReadFeedback";
+import { Pagination, ReadError } from "@/shared/ui/ReadFeedback";
 import { reasonLabels } from "@/shared/lib/cancellation-reasons";
 import { unavailable } from "./activity";
 import { CopyReference } from "@/shared/ui/CopyReference";
@@ -90,11 +90,12 @@ export function CancellationHistory() {
           <p>Sau · Đã ghi nhận hủy</p>
           <p>Chế biến, người duyệt, thiết bị và hao hụt · {unavailable}</p>
         </details>)}
-        <div className="cp4-actions">
-          <button disabled={busy || !page} onClick={() => navigate(page - 1)}>Trang trước</button>
-          <span>Trang {page + 1}</span>
-          <button disabled={busy || !data.hasMore} onClick={() => navigate(page + 1)}>Trang sau</button>
-        </div>
+        <Pagination
+          page={page}
+          last={!data.hasMore}
+          busy={busy}
+          change={navigate}
+        />
       </>}
   </section>;
 }

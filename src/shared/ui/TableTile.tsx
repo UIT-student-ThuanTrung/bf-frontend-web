@@ -56,18 +56,20 @@ export function TableTile({ name, state, subtitle, amountText = "—", selected,
       type="button"
       onClick={onClick}
       className={cn(
-        "flex flex-col gap-2 items-start px-3.5 py-3 rounded-[var(--radius-lg,12px)] shadow-sm text-left transition-all w-full",
+        "flex min-h-[120px] h-full flex-col justify-between gap-2.5 items-start px-4 py-3.5 rounded-[var(--radius-lg,14px)] shadow-sm text-left transition-all w-full",
         cfg.container,
         selected && "ring-2 ring-offset-1 ring-[var(--color-bg-primary,#0070f4)]",
         className,
       )}
     >
-      <div className="flex w-full flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <span className="min-w-0 break-words text-base font-semibold text-[var(--color-text-primary,#0f172a)]">{name}</span>
-        <Badge status={cfg.badgeStatus}>{cfg.badgeLabel}</Badge>
+      <div className="flex w-full items-start justify-between gap-2">
+        <span className="min-w-0 break-words text-base font-bold leading-snug text-[var(--color-text-primary,#0f172a)]">{name}</span>
+        <Badge status={cfg.badgeStatus} className="shrink-0 whitespace-nowrap">{cfg.badgeLabel}</Badge>
       </div>
-      <p className="text-xs text-[var(--color-text-secondary,#334155)] truncate w-full">{subtitle}</p>
-      <p className={cn("text-sm font-semibold", cfg.amountColor)}>{amountText}</p>
+      <div className="w-full space-y-1">
+        <p className="m-0 text-xs font-medium text-[var(--color-text-secondary,#475569)] truncate w-full">{subtitle}</p>
+        <p className={cn("m-0 text-base font-bold tabular-nums", cfg.amountColor)}>{amountText}</p>
+      </div>
     </button>
   );
 }

@@ -81,43 +81,77 @@ export default function GuestPage() {
   function update(line: Line) {
     set([...cart.filter(l => l.variant !== line.variant), ...(line.quantity ? [line] : [])]);
   }
-  return <main className="mx-auto max-w-lg p-4">
-    <h1 className="mb-4 text-xl font-semibold">Gọi món tại bàn · {view?.table}</h1>
-    <div className="sale-ticket">
-      {expired || !identity ? <p>Vui lòng quét mã mới tại bàn.</p> : query.error ?
-        <MessageBox tone="error" action={{ label: "Kiểm tra lại", run: () => void query.refetch() }}>{query.error.message}</MessageBox> :
-        !view ? <p>Đang tải thực đơn…</p> : <>
-          {error && <MessageBox tone="error">{error}</MessageBox>}
-          {view.state === "MENU" ? <>
-            {dishes.map(d => {
-              const l = cart.find(row => row.variant === d.variant) ?? { variant: d.variant, options: [] as string[], quantity: 0 };
-              return <fieldset key={d.variant} disabled={busy} className="mb-3 space-y-2 rounded-xl border p-3">
-                <legend className="font-semibold">{d.name} · {formatVnd(amount(d, l.options))}</legend>
-                {!!l.quantity && d.groups.map(g => <div key={g.name}>
-                  <p>{g.name} · Chọn {g.minimum}–{g.maximum}</p>
-                  {g.options.map(o => <label key={o.id}><input type="checkbox" checked={l.options.includes(o.id)}
-                    onChange={e => update({ ...l, options: e.target.checked ? [...l.options, o.id] : l.options.filter(id => id !== o.id) })} />
-                    {o.name} · {formatVnd(o.delta ?? 0)}</label>)}
-                </div>)}
-                <div className="flex items-center gap-3">
-                  <button disabled={!l.quantity} onClick={() => update({ ...l, quantity: l.quantity - 1 })}>Giảm</button>
-                  {l.quantity}
-                  <button disabled={l.quantity >= 99 || (!l.quantity && cart.length >= 30)}
-                    onClick={() => update({ ...l, quantity: l.quantity + 1 })}>Thêm</button>
+  const itemCount = cart.reduce((sum, l) => sum + l.quantity, 0);
+  return <main className="min-h-screen bg-slate-50 pb-24">
+    <header className="sticky top-0 z-20 border-b border-blue-600/20 bg-[#0070f4] px-4 py-3.5 text-white shadow-sm">
+      <div className="mx-auto flex max-w-lg items-center justify-between gap-2">
+        <h1 className="m-0 text-base font-bold">Gọi món tại bàn · {view?.table}</h1>
+        {view?.deadline && view.state === "MENU" && (
+          <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-semibold">
+            Hạn {new Date(view.deadline).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}
+          </span>
+        )}
+      </div>
+    </header>
+    <div className="mx-auto max-w-lg p-4">
+      <div className="sale-ticket space-y-3">
+        {expired || !identity ? <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">Vui lòng quét mã mới tại bàn.</p> : query.error ?
+          <MessageBox tone="error" action={{ label: "Kiểm tra lại", run: () => void query.refetch() }}>{query.error.message}</MessageBox> :
+          !view ? <p className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Đang tải thực đơn…</p> : <>
+            {error && <MessageBox tone="error">{error}</MessageBox>}
+            {view.state === "MENU" ? <>
+              <div className="space-y-3">
+                {dishes.map(d => {
+                  const l = cart.find(row => row.variant === d.variant) ?? { variant: d.variant, options: [] as string[], quantity: 0 };
+                  return <fieldset key={d.variant} disabled={busy} className={`space-y-3 rounded-2xl border bg-white p-4 shadow-sm transition ${l.quantity > 0 ? "border-blue-400 ring-1 ring-blue-100" : "border-slate-200"}`}>
+                    <legend className="px-1 text-sm font-bold text-slate-900">{d.name} · {formatVnd(amount(d, l.options))}</legend>
+                    {!!l.quantity && d.groups.map(g => <div key={g.name} className="space-y-2 rounded-xl bg-slate-50 p-3">
+                      <p className="m-0 text-xs font-semibold text-slate-700">{g.name} · Chọn {g.minimum}–{g.maximum}</p>
+                      <div className="flex flex-wrap gap-2">
+                        {g.options.map(o => {
+                          const checked = l.options.includes(o.id);
+                          return <label key={o.id} className={`!inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${checked ? "border-blue-600 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-700"}`}>
+                            <input type="checkbox" className="h-3.5 w-3.5 accent-blue-600" checked={checked}
+                              onChange={e => update({ ...l, options: e.target.checked ? [...l.options, o.id] : l.options.filter(id => id !== o.id) })} />
+                            {o.name} · {formatVnd(o.delta ?? 0)}
+                          </label>;
+                        })}
+                      </div>
+                    </div>)}
+                    <div className="flex items-center justify-between gap-3 pt-1">
+                      <span className="text-xs font-medium text-slate-500">{l.quantity > 0 ? `Tạm tính ${formatVnd(amount(d, l.options) * l.quantity)}` : "Chạm Thêm để chọn món"}</span>
+                      <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-1">
+                        <button type="button" className="rounded-lg bg-white px-3 py-1 text-xs font-semibold text-slate-700 shadow-sm disabled:opacity-40" disabled={!l.quantity} onClick={() => update({ ...l, quantity: l.quantity - 1 })}>Giảm</button>
+                        <span className="min-w-[24px] text-center text-sm font-bold tabular-nums text-slate-900">{l.quantity}</span>
+                        <button type="button" className="rounded-lg bg-[#0070f4] px-3 py-1 text-xs font-semibold text-white shadow-sm disabled:opacity-40" disabled={l.quantity >= 99 || (!l.quantity && cart.length >= 30)}
+                          onClick={() => update({ ...l, quantity: l.quantity + 1 })}>Thêm</button>
+                      </div>
+                    </div>
+                  </fieldset>;
+                })}
+              </div>
+              <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 p-3 shadow-lg backdrop-blur">
+                <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
+                  <div className="text-xs text-slate-600">
+                    <span className="block font-semibold text-slate-900">{itemCount} món đã chọn</span>
+                    <span>{formatVnd(total)}</span>
+                  </div>
+                  <button type="button" className="rounded-xl bg-[#0070f4] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-50" disabled={!valid || busy} onClick={() => void submit(false)}>
+                    Gửi đơn · {formatVnd(total)}
+                  </button>
                 </div>
-              </fieldset>;
-            })}
-            <button disabled={!valid || busy} onClick={() => void submit(false)}>Gửi đơn · {formatVnd(total)}</button>
-          </> : <section role="status">
-            <h2>{view.state === "WAITING" ? "Đang chờ quầy nhận đơn" : view.state === "SENT" ? "Đã gửi bếp" :
-              view.state === "PAID" ? "Đã thanh toán" : "Vui lòng kiểm tra đơn với thu ngân"}</h2>
-            {view.state === "SENT" && <>
-              <p>Tổng tiền {formatVnd(view.total ?? 0)}</p>
-              {view.qr && payment ? <img src={payment} referrerPolicy="no-referrer" alt="VietQR thanh toán" /> :
-                <button disabled={busy} onClick={() => void submit(true)}>Thanh toán VietQR</button>}
-            </>}
-          </section>}
-        </>}
+              </div>
+            </> : <section role="status" className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+              <h2 className="m-0 text-lg font-bold text-slate-900">{view.state === "WAITING" ? "Đang chờ quầy nhận đơn" : view.state === "SENT" ? "Đã gửi bếp" :
+                view.state === "PAID" ? "Đã thanh toán" : "Vui lòng kiểm tra đơn với thu ngân"}</h2>
+              {view.state === "SENT" && <div className="space-y-3">
+                <p className="m-0 text-base font-bold text-blue-700">Tổng tiền {formatVnd(view.total ?? 0)}</p>
+                {view.qr && payment ? <div className="mx-auto inline-block rounded-2xl border border-slate-200 bg-white p-3 shadow-sm"><img src={payment} referrerPolicy="no-referrer" alt="VietQR thanh toán" className="h-auto w-56 max-w-full" /></div> :
+                  <button type="button" className="rounded-xl bg-[#0070f4] px-5 py-2.5 text-sm font-bold text-white shadow-sm" disabled={busy} onClick={() => void submit(true)}>Thanh toán VietQR</button>}
+              </div>}
+            </section>}
+          </>}
+      </div>
     </div>
   </main>;
 }

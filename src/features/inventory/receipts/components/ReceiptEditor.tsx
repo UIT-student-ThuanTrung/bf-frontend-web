@@ -120,6 +120,9 @@ export function ReceiptEditor({ initial, original, close, confirmed }: { initial
         <p className="inventory-meta !m-0 text-xs">Lượng quy đổi và thành tiền khi nhập là dự kiến, không phải giá vốn hay tiền đã ghi sổ. Khi xác nhận, hệ thống lưu lại đơn giá và lượng quy đổi tại thời điểm nhập. Nháp không làm thay đổi tồn.</p>
         <div className="flex flex-col gap-2">
           <button className="primary w-full" disabled={context.busy || !context.online || stale || !!pendingConfirm || !!pendingAdjustment || !form.lines.length} onClick={() => void action.run(prepareReview)}>Lưu và kiểm tra phiếu</button>
+          {!form.lines.length && (
+            <p className="m-0 text-xs text-amber-700">Cần thêm ít nhất 1 dòng nguyên liệu trước khi kiểm tra phiếu.</p>
+          )}
           <button className="w-full" disabled={context.busy || !context.online || stale || !!pendingConfirm || !!pendingAdjustment} onClick={() => void action.run(signal => persist(signal).then(() => undefined))}>{action.busy ? "Đang lưu…" : pendingSave ? "Thử lưu lại bản nháp" : "Lưu nháp"}</button>
           {snapshot && <button className="w-full" disabled={context.busy} onClick={() => void action.run(async signal => {
             const server = await getReceipt(snapshot.receipt.receiptId, signal);
