@@ -48,7 +48,7 @@ function RecipeWorkspace({ scope }: { scope: (string | number)[] }) {
       {products.isPending && <p role="status">Đang tải danh mục…</p>}{products.isError && <ReadError error={products.error} retry={() => void products.refetch()} busy={products.isFetching} />}
       {products.data && <>
         <label>Món<select value={productId} onChange={e => { setProductId(e.target.value); setVariantId(""); setToppingId(""); }}><option value="">Chọn món</option>{visible.slice(page * 20, (page + 1) * 20).map(row => <option key={row.id} value={row.id}>{row.productName} · {row.productCode}</option>)}</select></label>
-        <Pagination page={page} total={visible.length} last={(page + 1) * 20 >= visible.length} busy={false} change={next => { setPage(next); setProductId(""); setVariantId(""); setToppingId(""); }} />
+        <Pagination page={page} total={visible.length} totalPages={Math.max(1, Math.ceil(visible.length / 20))} last={(page + 1) * 20 >= visible.length} busy={false} change={next => { setPage(next); setProductId(""); setVariantId(""); setToppingId(""); }} />
         {!visible.length && <p style={{ color: "#64748b", fontSize: 13 }}>Chưa có món đang hoạt động phù hợp.</p>}
       </>}
       {selected && <label>Size<select value={variantId} onChange={e => { setVariantId(e.target.value); setToppingId(""); }}><option value="">Chọn Size</option>{selected.variants.filter(row => row.isActive).map(row => <option key={row.id} value={row.id}>{row.sizeName} · {row.sizeCode}</option>)}</select></label>}

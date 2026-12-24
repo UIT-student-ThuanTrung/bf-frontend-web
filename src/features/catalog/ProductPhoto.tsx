@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Upload, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/shared/api/client";
 import type { operations } from "@/shared/api/generated/schema";
@@ -54,29 +55,48 @@ function PrivatePhoto({ path }: { path: string }) {
 
 export function PhotoUpload({ file, change }: { file?: File; change: (file?: File) => void }) {
   const [error, warn] = useState("");
-  return <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
-    <label className="block text-sm font-medium">Tải ảnh từ máy
-      <input className="mt-2 block w-full text-sm file:mr-3 file:rounded-lg file:bg-blue-100 file:px-3 file:py-2 file:text-blue-800"
-        type="file" accept="image/jpeg,image/png" onChange={event => {
-          const selected = event.target.files?.[0];
-          event.target.value = "";
-          if (!selected) return;
-          if (!["image/jpeg", "image/png"].includes(selected.type) || !selected.size || selected.size > 5 * 1024 * 1024) {
-            warn("Chọn ảnh JPEG hoặc PNG không rỗng, tối đa 5 MB.");
-            return;
-          }
-          warn("");
-          change(selected);
-        }} />
-    </label>
-    <p className="text-xs text-slate-600">JPEG hoặc PNG, tối đa 5 MB và 20 megapixel. Ảnh mới chỉ được tải lên khi lưu món.</p>
-    {error && <p role="alert">{error}</p>}
-    {file && <div className="flex items-center gap-3 text-sm">
-      <Preview key={file.name + file.lastModified} blob={file} />
-      <span className="min-w-0 flex-1 break-all">{file.name}</span>
-      <button type="button" className="text-blue-700" onClick={() => { warn(""); change(); }}>Bỏ ảnh mới</button>
-    </div>}
-  </div>;
+  return (
+    <div className="space-y-3 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-4 transition hover:border-blue-400 hover:bg-blue-50/30">
+      <div className="flex flex-col items-center justify-center gap-1.5 text-center">
+        <Upload className="h-5 w-5 text-slate-400" aria-hidden="true" />
+        <label className="inline-flex cursor-pointer items-center justify-center text-sm font-semibold text-blue-700 hover:underline">
+          Tải ảnh từ máy
+          <input
+            className="sr-only"
+            type="file"
+            accept="image/jpeg,image/png"
+            onChange={event => {
+              const selected = event.target.files?.[0];
+              event.target.value = "";
+              if (!selected) return;
+              if (!["image/jpeg", "image/png"].includes(selected.type) || !selected.size || selected.size > 5 * 1024 * 1024) {
+                warn("Chọn ảnh JPEG hoặc PNG không rỗng, tối đa 5 MB.");
+                return;
+              }
+              warn("");
+              change(selected);
+            }}
+          />
+        </label>
+        <p className="m-0 text-xs text-slate-500">JPEG hoặc PNG, tối đa 5 MB và 20 megapixel. Ảnh mới chỉ được tải lên khi lưu món.</p>
+      </div>
+      {error && <p role="alert" className="m-0 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">{error}</p>}
+      {file && (
+        <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-2.5 text-sm shadow-sm">
+          <Preview key={file.name + file.lastModified} blob={file} />
+          <span className="min-w-0 flex-1 break-all text-xs font-medium text-slate-700">{file.name}</span>
+          <button
+            type="button"
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+            onClick={() => { warn(""); change(); }}
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+            Bỏ ảnh mới
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 

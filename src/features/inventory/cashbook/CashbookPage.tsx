@@ -1,4 +1,4 @@
-import { Landmark, Wallet } from "lucide-react";
+import { Landmark, Plus, RotateCcw, Search, Wallet } from "lucide-react";
 import { MessageBox } from "@/shared/ui/MessageBox";
 import { useShiftLabel } from "./useShiftLabel";
 import { shortCode } from "@/shared/auth/useStaffNames";
@@ -19,8 +19,11 @@ function amount(e: Entry) { return (e.direction === "IN" ? "+ " : "− ") + mone
 
 export function CashbookPage() {
   const scope = useInventoryScope();
-  return <div className="cp4-screen inventory-screen">
-    <h1>Sổ quỹ</h1>
+  return <div className="cp4-screen inventory-screen space-y-5">
+    <div>
+      <h1 className="!mb-1">Sổ quỹ</h1>
+      <p className="m-0 text-sm text-slate-500">Theo dõi dòng tiền thu chi tiền mặt và ngân hàng theo chi nhánh.</p>
+    </div>
     <InventoryProvider key={scope.epoch} compact branchInHeader><Workspace /></InventoryProvider>
   </div>;
 }
@@ -45,23 +48,52 @@ function Ledger({ zone }: { zone: string }) {
   const options = useQuery({ queryKey: [...key, "categories"], queryFn: ({ signal }) => categories(signal), retry: false });
   const page = query.data;
   return <>
-    <form className="cp4-actions" onSubmit={event => {
-      event.preventDefault();
-      const data = new FormData(event.currentTarget);
-      const value = (field: string) => String(data.get(field) ?? "").trim();
-      const from = value("from"), to = value("to");
-      warn(!!to && from > to);
-      if (to && from > to) return;
-      filter({ from: boundary(from, zone), until: boundary(to, zone, true), fund: value("fund") || undefined,
-        category: value("category") || undefined, page: 0, size: 20 });
-    }}>
-      <label>Quỹ<select name="fund"><option value="">Tất cả</option><option value="CASH">Tiền mặt</option><option value="BANK">Ngân hàng</option></select></label>
-      <label>Từ ngày<input name="from" type="date" /></label><label>Đến ngày<input name="to" type="date" /></label>
-      <label>Danh mục<input name="category" maxLength={40} list="cash-categories" /></label>
-      <datalist id="cash-categories">{options.data?.map(c => <option key={c} value={c} />)}</datalist>
-      <button>Lọc</button><button type="reset" onClick={() => { filter({ page: 0, size: 20 }); warn(false); }}>Bỏ lọc</button>
-      <button type="button" className="primary" disabled={!online || busy || !page || query.isError} onClick={() => { notify(""); create(true); }}>Tạo phiếu thu / chi</button>
-    </form>
+    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <form
+        className="!flex flex-wrap items-end gap-3"
+        onSubmit={event => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          const value = (field: string) => String(data.get(field) ?? "").trim();
+          const from = value("from"), to = value("to");
+          warn(!!to && from > to);
+          if (to && from > to) return;
+          filter({
+            from: boundary(from, zone),
+            until: boundary(to, zone, true),
+            fund: value("fund") || undefined,
+            category: value("category") || undefined,
+            page: 0,
+            size: 20,
+          });
+        }}
+      >
+        <label className="min-w-[140px] flex-1">Quỹ<select name="fund"><option value="">Tất cả</option><option value="CASH">Tiền mặt</option><option value="BANK">Ngân hàng</option></select></label>
+        <label className="min-w-[150px] flex-1">Từ ngày<input name="from" type="date" /></label>
+        <label className="min-w-[150px] flex-1">Đến ngày<input name="to" type="date" /></label>
+        <label className="min-w-[160px] flex-[1.2]">Danh mục<input name="category" maxLength={40} list="cash-categories" placeholder="Tất cả danh mục" /></label>
+        <datalist id="cash-categories">{options.data?.map(c => <option key={c} value={c} />)}</datalist>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button type="submit" className="!w-auto">
+            <Search className="h-4 w-4 text-slate-500" aria-hidden="true" />
+            Lọc
+          </button>
+          <button type="reset" className="!w-auto" onClick={() => { filter({ page: 0, size: 20 }); warn(false); }}>
+            <RotateCcw className="h-4 w-4 text-slate-500" aria-hidden="true" />
+            Bỏ lọc
+          </button>
+          <button
+            type="button"
+            className="primary !w-auto"
+            disabled={!online || busy || !page || query.isError}
+            onClick={() => { notify(""); create(true); }}
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Tạo phiếu thu / chi
+          </button>
+        </div>
+      </form>
+    </div>
     {invalid && <p role="alert">Ngày kết thúc phải từ ngày bắt đầu trở đi.</p>}
     {options.isError && <ReadError error={options.error} retry={() => void options.refetch()} />}
     {message && <MessageBox>{message}</MessageBox>}
@@ -143,7 +175,14 @@ function Ledger({ zone }: { zone: string }) {
           </table>
         </div>
       )}
-      <Pagination page={page.page} last={(page.page + 1) * page.size >= page.total} total={page.total} busy={query.isFetching} change={next => filter({ ...filters, page: next })} />
+      <Pagination
+        page={page.page}
+        last={(page.page + 1) * page.size >= page.total}
+        total={page.total}
+        totalPages={Math.max(1, Math.ceil(page.total / page.size))}
+        busy={query.isFetching}
+        change={next => filter({ ...filters, page: next })}
+      />
     </>}
     {selected && <EntryDetail key={selected} select={select} id={selected} zone={zone} close={() => select("")} />}
     {creating && <ManualDialog close={() => create(false)} saved={item => {
