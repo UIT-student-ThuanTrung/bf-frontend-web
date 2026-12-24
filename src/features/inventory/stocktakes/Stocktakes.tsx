@@ -3,7 +3,7 @@ import { MessageBox } from "@/shared/ui/MessageBox";
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/shared/api/client";
-import { ReadError } from "@/shared/ui/ReadFeedback";
+import { Pagination, ReadError } from "@/shared/ui/ReadFeedback";
 import { useInventoryScope } from "../api/use-inventory";
 import { useInventoryAction, useInventoryContext } from "../components/InventoryContext";
 import { change, loadPeriod, periods, type Change, type Period, type Transition } from "./api";
@@ -134,26 +134,36 @@ export function Stocktakes() {
       active.isLoading ? <p role="status">Đang tải kỳ…</p> :
       <fieldset disabled={context.busy || !context.online || stale || active.isFetching} className="min-w-0 space-y-3">
         {current ? query.data && <Details key={[current, query.data.version, revision].join(":")} period={query.data} write={write} /> : <>
-          <form className="cp4-actions stocktake-create" onSubmit={e => {
+          <form className="!flex flex-wrap items-end gap-3 stocktake-create" onSubmit={e => {
             e.preventDefault();
             const groupName = String(new FormData(e.currentTarget).get("group")).trim();
             write({ kind: "create", body: groupName ? { scope: "GROUP", groupName } : { scope: "ALL" } });
           }}>
-            <label>Nhóm nguyên liệu (để trống để đếm tất cả)<input name="group" maxLength={60} placeholder="Ví dụ: Rau củ" /></label>
-            <button className="primary">Bắt đầu kiểm kê</button>
+            <label className="min-w-[240px] flex-1 max-w-md">Nhóm nguyên liệu (để trống để đếm tất cả)<input name="group" maxLength={60} placeholder="Ví dụ: Rau củ" /></label>
+            <button className="primary !w-auto shrink-0">Bắt đầu kiểm kê</button>
           </form>
           <div className="stocktake-list">
             {!list.data?.rows.length && <p role="status">Chưa có kỳ kiểm kê.</p>}
-            {list.data?.rows.map(row => <button className="stocktake-row" key={row.stocktakeId} onClick={() => navigate(row.stocktakeId)}>
-              <strong>{row.groupName ?? "Tất cả"} · {states[row.status]}</strong>
-              <span>{new Date(row.snapshotAt).toLocaleString("vi-VN")}</span>
+            {list.data?.rows.map(row => <button className="stocktake-row !rounded-xl !border-slate-200 !bg-white !px-4 !py-3 hover:!border-blue-300 hover:!bg-blue-50/30" key={row.stocktakeId} onClick={() => navigate(row.stocktakeId)}>
+              <div className="flex items-center gap-2">
+                <strong className="text-slate-900">{row.groupName ?? "Tất cả"}</strong>
+                <span className={`inventory-pill ${row.status === "APPROVED" ? "is-active" : row.status === "CANCELLED" ? "is-inactive" : "is-warning"}`}>
+                  {states[row.status]}
+                </span>
+              </div>
+              <span className="text-xs text-slate-500">{new Date(row.snapshotAt).toLocaleString("vi-VN")}</span>
             </button>)}
           </div>
-          {list.data && (page > 0 || list.data.pages > 1) && <nav className="cp4-actions" aria-label="Phân trang kỳ kiểm kê">
-            <button disabled={!page} onClick={() => turn(page - 1)}>Trang trước</button>
-            <span>Trang {page + 1}</span>
-            <button disabled={page + 1 >= list.data.pages} onClick={() => turn(page + 1)}>Trang sau</button>
-          </nav>}
+          {list.data && (page > 0 || list.data.pages > 1) && (
+            <Pagination
+              page={page}
+              last={page + 1 >= list.data.pages}
+              total={list.data.rows.length}
+              totalPages={list.data.pages}
+              busy={active.isFetching}
+              change={turn}
+            />
+          )}
         </>}
       </fieldset>}
   </section>;
