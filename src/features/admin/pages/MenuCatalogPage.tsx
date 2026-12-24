@@ -508,7 +508,7 @@ export function MenuCatalogPage() {
             noValidate
             className="max-h-[78dvh] overflow-y-auto space-y-4 pr-1"
           >
-            <fieldset disabled={saveProductMut.isPending} className="min-w-0 space-y-4">
+            <fieldset disabled={saveProductMut.isPending} className="min-w-0 space-y-4 !border-0 !p-0 !shadow-none">
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input
@@ -533,8 +533,6 @@ export function MenuCatalogPage() {
               />
             </div>
 
-            {owner && <PhotoUpload file={file} change={setFile} />}
-            {!file && <PhotoPicker value={photo} original={editingProduct?.imageUrl} change={setPhoto} />}
             {pageError && <MessageBox tone="error">{pageError}</MessageBox>}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="space-y-1.5">
@@ -632,14 +630,25 @@ export function MenuCatalogPage() {
               Đánh dấu là Topping bán kèm
             </label>
 
+            <details open={Boolean(file || photo || editingProduct?.imageUrl)} className="rounded-xl border border-slate-200 bg-slate-50/50 p-3.5">
+              <summary className="cursor-pointer text-sm font-semibold text-slate-900">
+                Hình ảnh món ăn (Tùy chọn)
+              </summary>
+              <div className="mt-3 space-y-3">
+                {owner && <PhotoUpload file={file} change={setFile} />}
+                {!file && <PhotoPicker value={photo} original={editingProduct?.imageUrl} change={setPhoto} />}
+              </div>
+            </details>
+
             {/* Variants */}
-            <div className="space-y-2.5 pt-2 border-t border-slate-100">
-              <div>
-                <p className="text-sm font-semibold text-slate-900">Kích cỡ / Biến thể giá (Tùy chọn)</p>
+            <details open={formVariants.length > 0} className="rounded-xl border border-slate-200 bg-slate-50/50 p-3.5">
+              <summary className="cursor-pointer text-sm font-semibold text-slate-900">
+                Kích cỡ / Biến thể giá (Tùy chọn) {formVariants.length > 0 ? `· ${formVariants.length} kích cỡ` : ""}
+              </summary>
+              <div className="mt-3 space-y-2.5">
                 <p className="text-xs text-slate-500">
                   Chỉ cần thêm nếu món có nhiều kích cỡ với giá khác nhau (vd: Size M — 35.000đ, Size L — 45.000đ). Nếu món chỉ có 1 giá thì bỏ qua.
                 </p>
-              </div>
               {formVariants.map((v, idx) => (
                 <div
                   key={`${v.sizeCode}-${idx}`}
@@ -705,9 +714,10 @@ export function MenuCatalogPage() {
                   </Button>
                 </div>
               </div>
-            </div>
+              </div>
+            </details>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <div className="sticky bottom-0 z-10 -mx-1 flex justify-end gap-2 border-t border-slate-100 bg-white/95 px-1 pt-3 pb-1 backdrop-blur">
               <Button
                 variant="secondary"
                 onClick={() => {
