@@ -32,7 +32,7 @@ export function Pagination({
 }: {
   page: number;
   last: boolean;
-  total: number;
+  total?: number;
   totalPages?: number;
   busy: boolean;
   change: (page: number) => void;
@@ -43,7 +43,7 @@ export function Pagination({
   return (
     <nav aria-label="Phân trang" className="bf-pagination">
       <span className="bf-pagination-summary">
-        {`Trang ${page + 1} · Tổng ${total}`}
+        {total != null ? `Trang ${page + 1} · Tổng ${total}` : `Trang ${page + 1}`}
       </span>
       <div className="bf-pagination-controls">
         <button

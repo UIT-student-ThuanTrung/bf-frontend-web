@@ -7,7 +7,7 @@ import { useSession } from "@/shared/auth/useSession";
 import { getSessionEpoch } from "@/shared/auth/session";
 import { useAction } from "@/shared/lib/use-action";
 import { formatDateTime, vietnamLocalTimeToIso } from "@/shared/lib/date-time";
-import { ReadError } from "@/shared/ui/ReadFeedback";
+import { Pagination, ReadError } from "@/shared/ui/ReadFeedback";
 import { actions, posActions, authActions, priceActions, actionLabels, activity, display, downloadActivity, type Filters } from "./activity";
 import { CopyReference } from "@/shared/ui/CopyReference";
 import { useActivityStaff } from "./use-activity-staff";
@@ -128,11 +128,12 @@ function History({ prices, auth, pos }: { prices: boolean; auth: boolean; pos: b
             </div>
           </details>)}
         </div>
-        <div className="cp4-actions">
-          <button disabled={busy || !page} onClick={() => navigate(page - 1)}>Trang trước</button>
-          <span className="text-sm font-medium text-slate-600">Trang {page + 1}</span>
-          <button disabled={busy || !data.hasMore} onClick={() => navigate(page + 1)}>Trang sau</button>
-        </div>
+        <Pagination
+          page={page}
+          last={!data.hasMore}
+          busy={busy}
+          change={navigate}
+        />
       </>}
   </section>;
 }

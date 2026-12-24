@@ -74,10 +74,10 @@ export function CounterWorkspace({ device, disabled }: { device: string; disable
       state.isError ? <ReadError error={state.error} retry={() => void refresh()} /> : !row ? <p>Đang kiểm tra ca…</p> : <>
         {row.status === "IDLE" && (row.configured ? <>
           <p>{row.suggestedCash == null ? "Chưa có số đếm ca trước." : "Ca trước còn " + dong(row.suggestedCash)}</p>
-          <form className="cp4-actions" onSubmit={enter}>
-            <label><span>Tiền đầu ca (₫)<RequiredMark /></span><input required value={amount} onChange={e => setAmount(e.target.value)} inputMode="numeric" pattern="0|[1-9][0-9]{0,13}" maxLength={14} disabled={blocked} /></label>
-            <label><span>Ghi chú đầu ca{discrepancy && <RequiredMark />}</span><input name="note" required={discrepancy} maxLength={1000} disabled={blocked} /></label>
-            <button className="primary" disabled={blocked}>Mở ca</button>
+          <form className="!flex flex-wrap items-end gap-3" onSubmit={enter}>
+            <label className="min-w-[180px] flex-1"><span>Tiền đầu ca (₫)<RequiredMark /></span><input required value={amount} onChange={e => setAmount(e.target.value)} inputMode="numeric" pattern="0|[1-9][0-9]{0,13}" maxLength={14} disabled={blocked} /></label>
+            <label className="min-w-[220px] flex-[1.5]"><span>Ghi chú đầu ca{discrepancy && <RequiredMark />}</span><input name="note" required={discrepancy} maxLength={1000} disabled={blocked} /></label>
+            <button className="primary !w-auto shrink-0" disabled={blocked}>Mở ca</button>
           </form>
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3 text-sm text-slate-600">
             <p>Để bàn giao sau khi khóa ca, đăng xuất để người nhận đăng nhập và mở ca mới.</p>
@@ -97,10 +97,10 @@ export function CounterWorkspace({ device, disabled }: { device: string; disable
             {preview.isError ? <ReadError error={preview.error} retry={() => void preview.refetch()} /> : !preview.data ? <p>Đang kiểm tra đơn treo…</p> : <>
               <p>{preview.data.blind ? "Chốt mù · Nhập số đếm trước khi xem đối soát." : preview.data.expectedCash != null && "Kỳ vọng " + dong(preview.data.expectedCash)}</p>
               <form onSubmit={enter}>
-                <fieldset className="cp4-actions" disabled={blocked || preview.isFetching}>
-                  <CountField />
-                  <label>Giải trình chênh lệch<input name="note" maxLength={1000} /></label>
-                  <button className="primary">Xác nhận chốt ca</button>
+                <fieldset className="!flex flex-wrap items-end gap-3 !border-0 !p-0 !shadow-none" disabled={blocked || preview.isFetching}>
+                  <div className="min-w-[180px] flex-1"><CountField /></div>
+                  <label className="min-w-[220px] flex-[1.5]">Giải trình chênh lệch<input name="note" maxLength={1000} /></label>
+                  <button className="primary !w-auto shrink-0">Xác nhận chốt ca</button>
                 </fieldset>
               </form>
             </>}
