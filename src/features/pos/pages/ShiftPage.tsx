@@ -120,12 +120,12 @@ function Registers({ branch, manager, inAdmin }: { branch: string; manager: bool
           </div>)}
         </div>
         {manager && revokedDevices.length > 0 && <RevokedRegisters devices={revokedDevices} />}
-        {manager && <form className="cp4-actions" onSubmit={e => {
+        {manager && <form className="!flex flex-wrap items-end gap-3 mt-3 pt-3 border-t border-slate-100" onSubmit={e => {
           e.preventDefault();
           if (label.trim() && !blocked) void send({ kind: "register", body: { operationId: crypto.randomUUID(), label: label.trim() } });
         }}>
-          <label><span>Tên quầy<RequiredMark /></span><input required maxLength={80} placeholder="VD: Quầy thu ngân 01" value={label} disabled={blocked} onChange={e => setLabel(e.target.value)} /></label>
-          <button className="primary" disabled={blocked || !label.trim()}>Đăng ký quầy</button>
+          <label className="min-w-[240px] flex-1 max-w-md"><span>Tên quầy<RequiredMark /></span><input required maxLength={80} placeholder="VD: Quầy thu ngân 01" value={label} disabled={blocked} onChange={e => setLabel(e.target.value)} /></label>
+          <button className="primary !w-auto shrink-0" disabled={blocked || !label.trim()}>Đăng ký quầy</button>
         </form>}
       </section>}
     {current && !manager && !devices.isError && <CounterWorkspace key={current.deviceId} device={current.deviceId} disabled={blocked} />}
