@@ -11,7 +11,7 @@ import { getSessionEpoch, getSessionSignal } from "@/shared/auth/session";
 import { ApiError, errorMessage } from "@/shared/api/client";
 import { CurrencyInput } from "@/shared/ui/CurrencyInput";
 import { Dialog } from "@/shared/ui/Dialog";
-import { ReadError } from "@/shared/ui/ReadFeedback";
+import { Pagination, ReadError } from "@/shared/ui/ReadFeedback";
 import { RequiredMark } from "@/shared/ui/RequiredMark";
 import { BranchShifts } from "./ShiftReports";
 import { CounterWorkspace } from "./CounterWorkspace";
@@ -173,11 +173,7 @@ function RevokedRegisters({ devices }: { devices: Device[] }) {
         {devices.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map(device =>
           <li key={device.deviceId} className="py-2">{device.label}</li>)}
       </ul>
-      {pageCount > 1 && <nav className="cp4-actions" aria-label="Phân trang quầy đã thu hồi">
-        <button type="button" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Trang trước</button>
-        <span>Trang {currentPage + 1} / {pageCount}</span>
-        <button type="button" disabled={currentPage + 1 === pageCount} onClick={() => setPage(currentPage + 1)}>Trang sau</button>
-      </nav>}
+      {pageCount > 1 && <Pagination label="Phân trang quầy đã thu hồi" summary={`Trang ${currentPage + 1} / ${pageCount}`} page={currentPage} last={currentPage + 1 === pageCount} totalPages={pageCount} busy={false} change={setPage} />}
     </>}
   </div>;
 }

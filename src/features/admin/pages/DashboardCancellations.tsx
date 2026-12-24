@@ -5,6 +5,7 @@ import { getSessionEpoch } from "@/shared/auth/session";
 import { shortCode, useStaffNames } from "@/shared/auth/useStaffNames";
 import { formatDateTime } from "@/shared/lib/date-time";
 import { CopyReference } from "@/shared/ui/CopyReference";
+import { Pagination } from "@/shared/ui/ReadFeedback";
 import { cancellations, delivery, reasonText } from "./cancellations";
 
 type Entry = Awaited<ReturnType<typeof cancellations>>["entries"][number];
@@ -81,10 +82,6 @@ export function DashboardCancellations({ day, branch }: { day: string; branch: s
       <p>Lý do · {reasonText(row.reason)}</p>
       <p className="text-xs text-slate-600">{delivery(row.kitchenAcknowledged)}</p>
     </article>)}
-    {(page > 0 || next) && <div className="flex flex-wrap items-center justify-between gap-2">
-      <button className={button} disabled={!page} onClick={() => setPage(page - 1)}>Trang trước</button>
-      <span>Trang {page + 1}</span>
-      <button className={button} disabled={!next} onClick={() => setPage(page + 1)}>Trang sau</button>
-    </div>}
+    {(page > 0 || next) && <Pagination page={page} last={!next} busy={query.isFetching} change={setPage} />}
   </div>;
 }

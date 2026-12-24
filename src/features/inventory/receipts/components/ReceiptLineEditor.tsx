@@ -37,9 +37,16 @@ export function ReceiptLineEditor({ line, disabled, change, remove }: { line: Dr
       <label>Đơn giá mua (đ)<input required inputMode="decimal" value={line.price} onChange={event => change({ ...line, price: event.target.value })} /></label>
     </div>
     {line.price !== "" && Number(line.price) === 0 && <label>Lý do đơn giá bằng 0 đồng<input required maxLength={255} value={line.reason} onChange={event => change({ ...line, reason: event.target.value })} /></label>}
-    <label>Mã lô<input maxLength={80} required={!!line.expiryDate} value={line.lotCode ?? ""} onChange={event => change({ ...line, lotCode: event.target.value })} /></label>
-    <label>Hạn sử dụng<input type="date" required={!!line.lotCode?.trim()} value={line.expiryDate ?? ""} onChange={event => change({ ...line, expiryDate: event.target.value })} /></label>
-    <p className="inventory-meta">Mỗi lô nhập một dòng. Hạn dùng tính đến hết ngày đã chọn theo giờ Việt Nam. Bỏ trống cả hai ô nếu không theo dõi hạn.</p>
+    <details className="rounded-lg border border-slate-200 bg-slate-50/70 p-3" open={Boolean(line.lotCode?.trim() || line.expiryDate)}>
+      <summary className="cursor-pointer select-none text-sm font-semibold text-slate-800">
+        Mã lô &amp; Hạn sử dụng (Tùy chọn){line.lotCode || line.expiryDate ? " · Đã nhập" : ""}
+      </summary>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <label>Mã lô<input maxLength={80} required={!!line.expiryDate} value={line.lotCode ?? ""} onChange={event => change({ ...line, lotCode: event.target.value })} /></label>
+        <label>Hạn sử dụng<input type="date" required={!!line.lotCode?.trim()} value={line.expiryDate ?? ""} onChange={event => change({ ...line, expiryDate: event.target.value })} /></label>
+      </div>
+      <p className="inventory-meta mt-2">Mỗi lô nhập một dòng. Hạn dùng tính đến hết ngày đã chọn theo giờ Việt Nam. Bỏ trống cả hai ô nếu không theo dõi hạn.</p>
+    </details>
     <p className="inventory-number">{preview}</p><button type="button" onClick={remove}>Bỏ dòng {line.rawName}</button>
   </fieldset>;
 }
