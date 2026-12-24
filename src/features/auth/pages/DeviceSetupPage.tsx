@@ -10,6 +10,7 @@ import { defaultRouteForRole, deviceLoginPath, isDeviceArea } from "@/shared/aut
 import { useSession } from "@/shared/auth/useSession";
 import { AuthPanel, Feedback } from "@/shared/ui/AuthPanel";
 import { useAction } from "@/shared/lib/use-action";
+import { AlertTriangle, ArrowLeftRight } from "lucide-react";
 import { resolveTenant, type TenantInfoResponse } from "@/features/auth/api/auth-api";
 export function DeviceSetupPage() {
   const navigate = useNavigate(); const session = useSession(); const action = useAction(); const [code, setCode] = useState(() => getDeviceConfig()?.tenantCode ?? ""); const [info, setInfo] = useState<TenantInfoResponse | null>(null);
@@ -68,12 +69,48 @@ function SwitchDevice({ name, back, reset }: { name: string; back: string; reset
     });
   }
   return <AuthPanel title="Đổi gian hàng" device>
-    <p>Thiết bị đang dùng {name}. Sau khi được duyệt, bạn sẽ đăng xuất và xóa mã gian hàng trên thiết bị. Hãy đăng nhập lại ở gian hàng mới.</p>
-    {!open ? <button className="primary" onClick={() => setOpen(true)}>Yêu cầu phê duyệt</button> :
-      people.isError ? <button onClick={() => void people.refetch()}>Không tải được người duyệt. Thử lại</button> :
-      !people.data ? <p role="status">Đang tải người duyệt…</p> :
-      !people.data.length ? <p role="status">Chưa có người duyệt. Chủ quán hoặc quản lý chi nhánh cần đăng ký PIN phê duyệt trong hồ sơ.</p> :
-      <form onSubmit={approve}>
+    <div className="flex items-center gap-3 rounded-xl border border-blue-100 bg-blue-50/70 px-3.5 py-2.5">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-600">
+        <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
+      </span>
+      <div className="min-w-0">
+        <span className="block text-xs font-medium text-slate-500">Thiết bị đang kết nối</span>
+        <strong className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
+          <span className="h-2 w-2 rounded-full bg-emerald-500" />
+          {name}
+        </strong>
+      </div>
+    </div>
+    <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 text-sm text-amber-900">
+      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+      <p className="m-0 !text-sm leading-relaxed">
+        Thiết bị đang dùng {name}. Sau khi được duyệt, bạn sẽ đăng xuất và xóa mã gian hàng trên thiết bị. Hãy đăng nhập lại ở gian hàng mới.
+      </p>
+    </div>
+    {!open ? (
+      <div className="flex flex-wrap items-center gap-2.5 pt-1">
+        {!action.busy && (
+          <Link
+            to={back}
+            className="flex-1 rounded-lg border border-slate-300 bg-white !text-sm !font-semibold !text-slate-700 hover:!bg-slate-50"
+          >
+            Quay lại phiên làm việc
+          </Link>
+        )}
+        <button className="primary flex-1 !text-sm" onClick={() => setOpen(true)}>
+          Yêu cầu phê duyệt
+        </button>
+      </div>
+    ) : people.isError ? (
+      <button className="w-full" onClick={() => void people.refetch()}>Không tải được người duyệt. Thử lại</button>
+    ) : !people.data ? (
+      <p role="status" className="text-sm text-slate-500">Đang tải người duyệt…</p>
+    ) : !people.data.length ? (
+      <p role="status" className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
+        Chưa có người duyệt. Chủ quán hoặc quản lý chi nhánh cần đăng ký PIN phê duyệt trong hồ sơ.
+      </p>
+    ) : (
+      <form onSubmit={approve} className="space-y-3">
         <Feedback message={action.message} />
         <label>Người duyệt<select required disabled={action.busy} value={approver}
           onChange={e => { setApprover(e.target.value); setPin(""); }}>
@@ -82,8 +119,26 @@ function SwitchDevice({ name, back, reset }: { name: string; back: string; reset
         </select></label>
         <label>PIN phê duyệt<input type="password" inputMode="numeric" required pattern="[0-9]{4}"
           maxLength={4} autoComplete="off" disabled={action.busy} value={pin} onChange={e => setPin(e.target.value)} /></label>
-        <button className="primary" disabled={action.busy}>Duyệt và đăng xuất</button>
-      </form>}
-    {!action.busy && <Link to={back}>Quay lại phiên làm việc</Link>}
+        <div className="flex flex-wrap items-center gap-2.5 pt-1">
+          {!action.busy && (
+            <Link
+              to={back}
+              className="flex-1 rounded-lg border border-slate-300 bg-white !text-sm !font-semibold !text-slate-700 hover:!bg-slate-50"
+            >
+              Quay lại phiên làm việc
+            </Link>
+          )}
+          <button className="primary flex-1 !text-sm" disabled={action.busy}>Duyệt và đăng xuất</button>
+        </div>
+      </form>
+    )}
+    {open && !people.data?.length && !action.busy && (
+      <Link
+        to={back}
+        className="w-full rounded-lg border border-slate-300 bg-white !text-sm !font-semibold !text-slate-700 hover:!bg-slate-50"
+      >
+        Quay lại phiên làm việc
+      </Link>
+    )}
   </AuthPanel>;
 }
