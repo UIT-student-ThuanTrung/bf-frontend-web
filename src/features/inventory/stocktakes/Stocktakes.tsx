@@ -146,10 +146,8 @@ export function Stocktakes() {
             {!list.data?.rows.length && <p role="status">Chưa có kỳ kiểm kê.</p>}
             {list.data?.rows.map(row => <button className="stocktake-row !rounded-xl !border-slate-200 !bg-white !px-4 !py-3 hover:!border-blue-300 hover:!bg-blue-50/30" key={row.stocktakeId} onClick={() => navigate(row.stocktakeId)}>
               <div className="flex items-center gap-2">
-                <strong className="text-slate-900">{row.groupName ?? "Tất cả"}</strong>
-                <span className={`inventory-pill ${row.status === "APPROVED" ? "is-active" : row.status === "CANCELLED" ? "is-inactive" : "is-warning"}`}>
-                  {states[row.status]}
-                </span>
+                <span className={`h-2 w-2 rounded-full ${row.status === "APPROVED" ? "bg-emerald-500" : row.status === "CANCELLED" ? "bg-slate-400" : "bg-amber-500"}`} aria-hidden="true" />
+                <strong className="text-slate-900">{row.groupName ?? "Tất cả"} · {states[row.status]}</strong>
               </div>
               <span className="text-xs text-slate-500">{new Date(row.snapshotAt).toLocaleString("vi-VN")}</span>
             </button>)}

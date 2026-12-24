@@ -177,16 +177,12 @@ export function GuestInvite({ tables }: { tables: PosTable[] }) {
                     className="!flex !h-auto !flex-col !items-start !justify-between gap-1.5 rounded-xl border border-slate-200 bg-white !p-3.5 text-left transition hover:!border-blue-500 hover:!bg-blue-50/40"
                   >
                     <div className="flex w-full items-center justify-between gap-2">
-                      <span className="truncate text-[11px] font-semibold uppercase tracking-wide text-slate-500">{t.area}</span>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                      <span className="text-sm font-bold text-slate-900">{t.area} · {t.name}</span>
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                         Trống
                       </span>
                     </div>
-                    <span className="text-sm font-bold text-slate-900">
-                      <span className="sr-only">{t.area} · </span>
-                      {t.name}
-                    </span>
                   </button>
                 ))}
               </div>
