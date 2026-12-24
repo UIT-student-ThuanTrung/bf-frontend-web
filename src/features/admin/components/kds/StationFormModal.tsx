@@ -198,79 +198,89 @@ export function StationFormModal({
           </p>}
         </fieldset>}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label htmlFor="st-printer" className="mb-1 block text-sm text-slate-700">Máy in (tùy chọn)</label>
-            <select id="st-printer" value={printerChoice} onChange={(event) => setPrinterChoice(event.target.value)}
-              disabled={printersQuery.isPending || printersQuery.isError || isSubmitting}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
-              <option value="">{printersQuery.isPending ? "Đang tải máy in…" : "Không gán máy in riêng"}</option>
-              {originalPrinter && !printers.some((printer) => printer.id === originalPrinter) && (
-                <option value={originalPrinter}>{initial?.printerName || "Máy in đã lưu"} (cấu hình hiện tại)</option>
-              )}
-              {printers.map((printer) => <option key={printer.id} value={printer.id}>
-                {printer.name} — {printer.role === "BAR" ? "Bar" : "Bếp"} ({printer.connectionType})
-              </option>)}
-            </select>
-            {printersQuery.isError && <p role="alert" className="mt-1 text-xs text-red-700">Không tải được máy in của chi nhánh.</p>}
-            {printersQuery.isSuccess && printers.length === 0 && (
-              <p className="mt-1 text-xs text-slate-600">Thêm máy in Bếp hoặc Bar ở mục Máy in để chọn.</p>
-            )}
-          </div>
-          <Input
-            id="st-sort"
-            label="Thứ tự hiển thị"
-            type="number"
-            min={0}
-            value={sortOrder}
-            onChange={(e) => setSortOrder(e.target.value)}
-          />
-        </div>
-
-        <div className="grid gap-1">
-          <label htmlFor="st-device" className="text-sm font-medium">Màn hình bếp (không bắt buộc)</label>
-          <select id="st-device" className="w-full rounded-lg border border-slate-300 p-2" value={choice}
-            onChange={e => { setChoice(e.target.value); setFormError(null); }}>
-            <option value="">{initial?.kdsDeviceId ? "Giữ màn hình hiện tại · " + initial.areaName : "Chưa gán màn hình"}</option>
-            {registered.filter(row => row.id !== initial?.kdsDeviceId).map(row =>
-              <option key={row.id} value={row.id}>{row.displayName}{screens.has(row.id) ? " · " + screens.get(row.id)?.join(", ") : ""}</option>)}
-            {[...screens].filter(([id]) => id !== initial?.kdsDeviceId && !registered.some(row => row.id === id)).map(([id, names]) =>
-              <option key={id} value={id}>Dùng chung với {names.join(", ")}</option>)}
-          </select>
-          {directory.isError && <p role="alert">Không tải được danh bạ màn hình.</p>}
-          <button type="button" disabled={directory.isFetching || registration.busy}
-            className="text-sm text-blue-700" onClick={() => void directory.refetch()}>Tải lại danh bạ</button>
-          <details>
-            <summary className="cursor-pointer text-sm font-semibold">Đăng ký màn hình bếp</summary>
-            <p className="text-xs text-slate-600">Màn hình được lưu riêng tại chi nhánh này, kể cả khi hủy tạo trạm. Đăng ký tên không cấp quyền đăng nhập.</p>
-            <Input id="st-screen-name" label="Tên màn hình" maxLength={80} value={screenName}
-              onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); register(); } }}
-              onChange={e => setScreenName(e.target.value)} />
-            <button type="button" className="text-sm font-semibold text-blue-700"
-              disabled={!screenName.trim() || registration.busy || isSubmitting} onClick={register}>Đăng ký và chọn</button>
-            {registration.message && <p role="alert">{registration.message}</p>}
-          </details>
-        </div>
-
-        <div className="space-y-2 pt-1">
-          <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
-            <input type="checkbox" checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} />
-            Đặt làm trạm mặc định của chi nhánh
-          </label>
-          {mode === "edit" && (
-            <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isActive}
-                disabled={Boolean(initial?.isDefault)}
-                onChange={(e) => setIsActive(e.target.checked)}
+        <details
+          className="rounded-xl border border-slate-200 bg-slate-50/70 p-3"
+          open={mode === "edit" || Boolean(printerChoice || choice)}
+        >
+          <summary className="cursor-pointer select-none text-sm font-semibold text-slate-800">
+            Máy in, màn hình bếp &amp; cài đặt nâng cao (Tùy chọn)
+          </summary>
+          <div className="mt-3 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="st-printer" className="mb-1 block text-sm text-slate-700">Máy in (tùy chọn)</label>
+                <select id="st-printer" value={printerChoice} onChange={(event) => setPrinterChoice(event.target.value)}
+                  disabled={printersQuery.isPending || printersQuery.isError || isSubmitting}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                  <option value="">{printersQuery.isPending ? "Đang tải máy in…" : "Không gán máy in riêng"}</option>
+                  {originalPrinter && !printers.some((printer) => printer.id === originalPrinter) && (
+                    <option value={originalPrinter}>{initial?.printerName || "Máy in đã lưu"} (cấu hình hiện tại)</option>
+                  )}
+                  {printers.map((printer) => <option key={printer.id} value={printer.id}>
+                    {printer.name} — {printer.role === "BAR" ? "Bar" : "Bếp"} ({printer.connectionType})
+                  </option>)}
+                </select>
+                {printersQuery.isError && <p role="alert" className="mt-1 text-xs text-red-700">Không tải được máy in của chi nhánh.</p>}
+                {printersQuery.isSuccess && printers.length === 0 && (
+                  <p className="mt-1 text-xs text-slate-600">Thêm máy in Bếp hoặc Bar ở mục Máy in để chọn.</p>
+                )}
+              </div>
+              <Input
+                id="st-sort"
+                label="Thứ tự hiển thị"
+                type="number"
+                min={0}
+                value={sortOrder}
+                onChange={(e) => setSortOrder(e.target.value)}
               />
-              Trạm đang hoạt động {initial?.isDefault ? "(trạm mặc định luôn bật)" : ""}
-            </label>
-          )}
-        </div>
+            </div>
 
-        <div className="flex justify-end gap-2 pt-2">
+            <div className="grid gap-1">
+              <label htmlFor="st-device" className="text-sm font-medium">Màn hình bếp (không bắt buộc)</label>
+              <select id="st-device" className="w-full rounded-lg border border-slate-300 bg-white p-2" value={choice}
+                onChange={e => { setChoice(e.target.value); setFormError(null); }}>
+                <option value="">{initial?.kdsDeviceId ? "Giữ màn hình hiện tại · " + initial.areaName : "Chưa gán màn hình"}</option>
+                {registered.filter(row => row.id !== initial?.kdsDeviceId).map(row =>
+                  <option key={row.id} value={row.id}>{row.displayName}{screens.has(row.id) ? " · " + screens.get(row.id)?.join(", ") : ""}</option>)}
+                {[...screens].filter(([id]) => id !== initial?.kdsDeviceId && !registered.some(row => row.id === id)).map(([id, names]) =>
+                  <option key={id} value={id}>Dùng chung với {names.join(", ")}</option>)}
+              </select>
+              {directory.isError && <p role="alert">Không tải được danh bạ màn hình.</p>}
+              <button type="button" disabled={directory.isFetching || registration.busy}
+                className="justify-self-start text-sm text-blue-700" onClick={() => void directory.refetch()}>Tải lại danh bạ</button>
+              <details className="mt-1 rounded-lg border border-slate-200 bg-white p-2.5">
+                <summary className="cursor-pointer text-sm font-semibold">Đăng ký màn hình bếp</summary>
+                <p className="mt-1 text-xs text-slate-600">Màn hình được lưu riêng tại chi nhánh này, kể cả khi hủy tạo trạm. Đăng ký tên không cấp quyền đăng nhập.</p>
+                <Input id="st-screen-name" label="Tên màn hình" maxLength={80} value={screenName}
+                  onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); register(); } }}
+                  onChange={e => setScreenName(e.target.value)} />
+                <button type="button" className="mt-2 text-sm font-semibold text-blue-700"
+                  disabled={!screenName.trim() || registration.busy || isSubmitting} onClick={register}>Đăng ký và chọn</button>
+                {registration.message && <p role="alert">{registration.message}</p>}
+              </details>
+            </div>
+
+            <div className="space-y-2 pt-1">
+              <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                <input type="checkbox" checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} />
+                Đặt làm trạm mặc định của chi nhánh
+              </label>
+              {mode === "edit" && (
+                <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={isActive}
+                    disabled={Boolean(initial?.isDefault)}
+                    onChange={(e) => setIsActive(e.target.checked)}
+                  />
+                  Trạm đang hoạt động {initial?.isDefault ? "(trạm mặc định luôn bật)" : ""}
+                </label>
+              )}
+            </div>
+          </div>
+        </details>
+
+        <div className="sticky bottom-0 z-10 flex justify-end gap-2 border-t border-slate-100 bg-white/95 pt-3 pb-1">
           <Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>
             Hủy
           </Button>

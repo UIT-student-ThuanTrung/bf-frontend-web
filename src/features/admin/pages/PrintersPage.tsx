@@ -429,40 +429,6 @@ export function PrintersPage() {
                 </select>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label htmlFor="pr-paper" className="text-xs font-semibold text-slate-700">
-                  Khổ giấy
-                </label>
-                <select
-                  id="pr-paper"
-                  value={paperWidth}
-                  onChange={(e) => setPaperWidth(e.target.value as PaperWidth)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-                >
-                  <option value="MM_80">80mm (MM_80)</option>
-                  <option value="MM_58">58mm (MM_58)</option>
-                  <option value="LABEL_50X30">Tem 50x30mm</option>
-                  <option value="LABEL_40X30">Tem 40x30mm</option>
-                </select>
-              </div>
-              <div className="space-y-1">
-                <label htmlFor="pr-proto" className="text-xs font-semibold text-slate-700">
-                  Giao thức
-                </label>
-                <select
-                  id="pr-proto"
-                  value={commandProtocol}
-                  onChange={(e) => setCommandProtocol(e.target.value as PrinterProtocol)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-                >
-                  <option value="ESC_POS">ESC_POS</option>
-                  <option value="TSPL">TSPL</option>
-                  <option value="ZPL">ZPL</option>
-                  <option value="HTML">HTML</option>
-                </select>
-              </div>
-            </div>
             {connectionType === "LAN" && (
               <div className="grid grid-cols-3 gap-3">
                 <div className="col-span-2">
@@ -494,21 +460,62 @@ export function PrintersPage() {
                 />
               </div>
             )}
-            <div className="space-y-2 text-sm text-slate-700">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={cashDrawerEnabled}
-                  onChange={(e) => setCashDrawerEnabled(e.target.checked)}
-                />
-                Liên kết két tiền
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={autoFailover} onChange={(e) => setAutoFailover(e.target.checked)} />
-                Bật tự động chuyển hướng máy in dự phòng
-              </label>
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
+            <details className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+              <summary className="cursor-pointer select-none text-sm font-semibold text-slate-800">
+                Khổ giấy, giao thức &amp; tùy chọn nâng cao (Tùy chọn)
+              </summary>
+              <div className="mt-3 space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label htmlFor="pr-paper" className="text-xs font-semibold text-slate-700">
+                      Khổ giấy
+                    </label>
+                    <select
+                      id="pr-paper"
+                      value={paperWidth}
+                      onChange={(e) => setPaperWidth(e.target.value as PaperWidth)}
+                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                    >
+                      <option value="MM_80">80mm (MM_80)</option>
+                      <option value="MM_58">58mm (MM_58)</option>
+                      <option value="LABEL_50X30">Tem 50x30mm</option>
+                      <option value="LABEL_40X30">Tem 40x30mm</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="pr-proto" className="text-xs font-semibold text-slate-700">
+                      Giao thức
+                    </label>
+                    <select
+                      id="pr-proto"
+                      value={commandProtocol}
+                      onChange={(e) => setCommandProtocol(e.target.value as PrinterProtocol)}
+                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                    >
+                      <option value="ESC_POS">ESC_POS</option>
+                      <option value="TSPL">TSPL</option>
+                      <option value="ZPL">ZPL</option>
+                      <option value="HTML">HTML</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="space-y-2 text-sm text-slate-700">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={cashDrawerEnabled}
+                      onChange={(e) => setCashDrawerEnabled(e.target.checked)}
+                    />
+                    Liên kết két tiền
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" checked={autoFailover} onChange={(e) => setAutoFailover(e.target.checked)} />
+                    Bật tự động chuyển hướng máy in dự phòng
+                  </label>
+                </div>
+              </div>
+            </details>
+            <div className="sticky bottom-0 z-10 flex justify-end gap-2 border-t border-slate-100 bg-white/95 pt-3 pb-1">
               <Button
                 variant="secondary"
                 onClick={() => {
