@@ -415,9 +415,10 @@ function StaffOrPayment({ payment }: { payment: boolean }) {
       {payment && settingsQuery.isPending && <p role="status">Đang tải cấu hình thanh toán…</p>}
       {payment && settingsQuery.isError && <MessageBox tone="error">Không tải được cấu hình thanh toán. <button type="button" onClick={() => void settingsQuery.refetch()}>Thử lại</button></MessageBox>}
       {payment && (
+        <div className="grid items-start gap-6 lg:grid-cols-12">
         <form
           onSubmit={handleSavePaymentConfig}
-          className="bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-6 space-y-4"
+          className="bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-6 space-y-4 lg:col-span-8"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -563,6 +564,36 @@ function StaffOrPayment({ payment }: { payment: boolean }) {
             </Button>
           </div>
         </form>
+        <aside className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4 lg:col-span-4">
+          <div>
+            <h3 className="m-0 text-sm font-bold text-slate-900">Quy trình kích hoạt VietQR (3 bước)</h3>
+            <p className="mt-1 mb-0 text-xs text-slate-500">Hoàn thành theo đúng thứ tự để mở khóa nhận tiền QR trên POS.</p>
+          </div>
+          <ol className="space-y-3 text-xs">
+            <li className={`rounded-xl border p-3 ${accountSaved ? "border-emerald-200 bg-emerald-50/70" : "border-blue-200 bg-blue-50/60"}`}>
+              <div className="flex items-center justify-between gap-2 font-semibold text-slate-900">
+                <span>1. Lưu tài khoản thụ hưởng</span>
+                <span className={accountSaved ? "text-emerald-700" : "text-blue-700"}>{accountSaved ? "Hoàn tất" : "Bước hiện tại"}</span>
+              </div>
+              <p className="mt-1 mb-0 text-slate-600">Chọn ngân hàng, số tài khoản, tên chủ tài khoản rồi bấm Lưu cấu hình.</p>
+            </li>
+            <li className={`rounded-xl border p-3 ${verifiedAt ? "border-emerald-200 bg-emerald-50/70" : accountSaved ? "border-blue-200 bg-blue-50/60" : "border-slate-200 bg-slate-50"}`}>
+              <div className="flex items-center justify-between gap-2 font-semibold text-slate-900">
+                <span>2. Xác minh nhận tiền</span>
+                <span className={verifiedAt ? "text-emerald-700" : accountSaved ? "text-blue-700" : "text-slate-500"}>{verifiedAt ? "Hoàn tất" : accountSaved ? "Sẵn sàng" : "Chưa mở khóa"}</span>
+              </div>
+              <p className="mt-1 mb-0 text-slate-600">Bấm Tạo phiên xác minh và chuyển khoản đúng số tiền/nội dung để hệ thống đối soát.</p>
+            </li>
+            <li className={`rounded-xl border p-3 ${verifiedAt && vietQrEnabled ? "border-emerald-200 bg-emerald-50/70" : verifiedAt ? "border-blue-200 bg-blue-50/60" : "border-slate-200 bg-slate-50"}`}>
+              <div className="flex items-center justify-between gap-2 font-semibold text-slate-900">
+                <span>3. Bật VietQR trên POS</span>
+                <span className={verifiedAt && vietQrEnabled ? "text-emerald-700" : verifiedAt ? "text-blue-700" : "text-slate-500"}>{verifiedAt && vietQrEnabled ? "Đang bật" : verifiedAt ? "Sẵn sàng" : "Chưa mở khóa"}</span>
+              </div>
+              <p className="mt-1 mb-0 text-slate-600">Tích chọn &ldquo;Nhận tiền bằng mã QR&rdquo; và lưu lại sau khi Bước 2 xác minh thành công.</p>
+            </li>
+          </ol>
+        </aside>
+        </div>
       )}
 
       {/* Create Staff Modal */}
