@@ -1,3 +1,4 @@
+import { ClosingOrders, isOrderConflict } from "./ClosingOrders";
 import { LogoutConfirmation } from "@/shared/auth/StaffAccount";
 import { MessageBox } from "@/shared/ui/MessageBox";
 import { useRef, useState, type FormEvent } from "react";
@@ -25,7 +26,7 @@ export function CounterWorkspace({ device, disabled }: { device: string; disable
   const lock = useRef(false);
   const row = state.data;
   const preview = useQuery({ queryKey: [...key, "closing", checking], enabled: !!checking && row?.shiftId === checking && row.status === "OPEN",
-    queryFn: ({ signal }) => closing(checking, signal), retry: false, staleTime: 0 });
+    queryFn: ({ signal }) => closing(checking, signal), refetchOnWindowFocus: false, retry: false, staleTime: 0 });
   const blocked = disabled || busy || state.isFetching || state.isError || !row;
   const discrepancy = !!amount && row?.suggestedCash != null && row.suggestedCash !== amount;
   const last = history.data?.find(item => item.statement.shiftId === row?.shiftId)?.statement;
@@ -42,6 +43,11 @@ export function CounterWorkspace({ device, disabled }: { device: string; disable
       await refresh();
     } catch (error) {
       if (signal.aborted) return;
+      if ("shiftId" in body && checking === body.shiftId && isOrderConflict(error)) {
+        hold(undefined);
+        await preview.refetch();
+        return;
+      }
       warn(errorMessage(error));
       if (error instanceof ApiError && [400,403,409,422].includes(error.status)) {
         hold(undefined); await refresh();
@@ -94,7 +100,9 @@ export function CounterWorkspace({ device, disabled }: { device: string; disable
         {row.status === "OPEN" && row.shiftId && <>
           <p>Ca đang mở</p>
           {checking !== row.shiftId ? <button className="primary" disabled={blocked} onClick={() => { check(row.shiftId ?? ""); warn(""); notify(""); }}>Chốt ca / Bàn giao</button> : <>
-            {preview.isError ? <ReadError error={preview.error} retry={() => void preview.refetch()} /> : !preview.data ? <p>Đang kiểm tra đơn treo…</p> : <>
+            {preview.isError && isOrderConflict(preview.error) ?
+              <ClosingOrders key={preview.errorUpdatedAt} shift={checking} error={preview.error} disabled={blocked || preview.isFetching}
+                retry={() => void preview.refetch()} /> : preview.isError ? <ReadError error={preview.error} retry={() => void preview.refetch()} /> : !preview.data ? <p>Đang kiểm tra đơn treo…</p> : <>
               <p>{preview.data.blind ? "Chốt mù · Nhập số đếm trước khi xem đối soát." : preview.data.expectedCash != null && "Kỳ vọng " + dong(preview.data.expectedCash)}</p>
               <form onSubmit={enter}>
                 <fieldset className="!flex flex-wrap items-end gap-3 !border-0 !p-0 !shadow-none" disabled={blocked || preview.isFetching}>
