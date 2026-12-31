@@ -41,8 +41,8 @@ export function TableTransfer({ order, tables, waiter, disabled, submit }: {
     }
   }
   const unchanged = target && (review?.kind !== "merge" || target.orderId === review.body.targetOrderId);
-  return <details className="cp4-panel">
-    <summary>Thao tác bàn</summary>
+  return <section className="cp4-panel">
+    <h3>Chọn thao tác</h3>
     <div className="cp4-actions">{(["move-table","move-items","merge","split"] as const).filter(k =>
       !waiter || k === "move-table" || k === "move-items").map(k =>
       <button key={k} aria-pressed={mode === k} disabled={busy || (k !== "move-table" && !active.length)}
@@ -68,5 +68,5 @@ export function TableTransfer({ order, tables, waiter, disabled, submit }: {
           Xác nhận {actions[mode].toLowerCase()}</button>
         <button disabled={disabled} onClick={() => confirm(undefined)}>Chọn lại</button>
       </div>}
-  </details>;
+  </section>;
 }
