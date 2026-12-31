@@ -1,3 +1,4 @@
+import { ArrowLeftRight, ArrowLeft, RefreshCw, QrCode, Send, Utensils } from "lucide-react";
 import { MessageBox } from "@/shared/ui/MessageBox";
 import { ServiceProgress } from "./ServiceProgress";
 import { OrderMenu } from "./OrderMenu";
@@ -20,11 +21,13 @@ import { activeQr, commit, orderDrawers, readTableOrder, readTicket, SubstituteR
 import { change, type Device } from "../api/register";
 import type { PosTable } from "../types";
 import "./ticket.css";
+import "./order-desk.css";
 
 export function OrderModal({ table, reservationId, tables = [], onClose, onTableUpdate, onWaiterShift, paymentRequested }: { reservationId?: string; onWaiterShift?: (id: string) => void; paymentRequested?: boolean; tables?: PosTable[]; table: PosTable | {
   id: null; name: string; area: string; orderId?: string; status: "AVAILABLE" | "OCCUPIED"; locked: false;
 }; onClose: () => void; onTableUpdate: () => void }) {
-  const role = getSessionSnapshot()?.claims.role;
+  const session = getSessionSnapshot();
+  const role = session?.claims.role;
   const cashier = role === "CASHIER";
   const waiter = role === "WAITER";
   const substitute = role === "MANAGER" || role === "OWNER";
@@ -56,7 +59,7 @@ export function OrderModal({ table, reservationId, tables = [], onClose, onTable
   const [problem, warn] = useState("");
   const lock = useRef(false);
   const paymentSection = useRef<HTMLDivElement>(null);
-  const focusedPayment = useRef(false);
+  const [panel, setPanel] = useState<"menu" | "transfer" | "payment">(paymentRequested ? "payment" : "menu");
   const { refetch, ...query } = useQuery({
     queryKey: ["pos-ticket", epoch, table.id, orderId, shift], enabled: !!shift && !!orderId && retry?.kind !== "create",
     retry: false, staleTime: 0, gcTime: 0, refetchOnWindowFocus: true,
@@ -122,18 +125,26 @@ export function OrderModal({ table, reservationId, tables = [], onClose, onTable
   const order = query.data;
   const orderDisabled = disabled || (!!order && hasUnresolvedDiscount(order.orderId));
   const canShowPayment = !waiter && !!order?.items.length && !query.isError && !retry && !drawer.isError;
+  const qrOpen = !!order && !!activeQr(order.orderId);
+  const editable = order && ["DRAFT", "PENDING"].includes(order.status)
+    && !order.payments.some(p => p.status === "COMPLETED") && !qrOpen;
+  const transfer = !substitute && !!order?.tableId && order.holdsTable && !order.paidTotal && !qrOpen
+    && ["DRAFT","PENDING"].includes(order.status);
+  const moving = transfer && panel === "transfer";
+  const paying = canShowPayment && !moving && (panel === "payment" || !editable || substitute);
+  const draft = order?.items.filter(item => item.status === "DRAFT") ?? [];
+  const canStart = !!shift && !retry && !orderId && table.status === "AVAILABLE" && !table.locked;
+  const count = order?.items.reduce((sum, item) => sum + (item.status === "CANCELLED" ? 0 : item.quantity), 0);
   useEffect(() => {
-    if (!paymentRequested || !canShowPayment || focusedPayment.current || !paymentSection.current) return;
-    focusedPayment.current = true;
-    paymentSection.current.focus({ preventScroll: true });
-    paymentSection.current.scrollIntoView?.({ block: "nearest" });
-  }, [paymentRequested, canShowPayment]);
-  return <Dialog title={table.name + " · " + table.area} busy={busy} onClose={onClose}>
+    if (paying) paymentSection.current?.focus({ preventScroll: true });
+  }, [paying]);
+  return <Dialog title={table.name + " · " + table.area} busy={busy} onClose={onClose}
+    className="order-desk" hideCloseButton>
     <div className="sale-ticket">
       {!online && <p role="alert">Mất kết nối. Chưa gửi thao tác mới.</p>}
       {problem && <MessageBox tone="error">{problem}</MessageBox>}
       {busy ? <p role="status">Đang gửi…</p> : notice && <MessageBox tone="success">{notice}</MessageBox>}
-      {table.id !== null && <section className="cp4-panel" aria-label="Thông tin bàn">
+      {table.id !== null && !canStart && (!order || !shift || drawer.isError || query.isError) && <section className="cp4-panel" aria-label="Thông tin bàn">
         <p><strong>{table.billing ? "Đang thanh toán" : table.status === "SERVING" ? "Đang sử dụng" : table.status === "RESERVED" ? "Đã đặt" : "Bàn trống"}</strong>
           {table.orderCode && ` · Đơn ${table.orderCode}`}</p>
         {tableOrderId && !order && <>
@@ -143,7 +154,7 @@ export function OrderModal({ table, reservationId, tables = [], onClose, onTable
             {preview.isError && <ReadError error={preview.error} retry={() => void preview.refetch()} />}
           </>}
         </>}
-        {!tableOrderId && table.status === "AVAILABLE" && <p>Chưa có đơn tại bàn.</p>}
+        {!orderId && !tableOrderId && table.status === "AVAILABLE" && <p>Chưa có đơn tại bàn.</p>}
       </section>}
       {!cashier && !waiter && !substitute ? <p>Không có quyền thao tác.</p> :
         drawer.isError ? <>
@@ -156,46 +167,103 @@ export function OrderModal({ table, reservationId, tables = [], onClose, onTable
         </> :
         drawer.isPaused ? <p role="status">Đang chờ kết nối để kiểm tra ca.</p> :
         !drawer.data ? <p role="status">Đang kiểm tra ca…</p> : <>
-          {waiter && <label>Quầy và ca đang mở<select className="w-full min-h-12" value={selected} disabled={busy || !!retry && !!shift} onChange={e => {
+          {waiter && <label className="desk-shift">Quầy và ca đang mở<select className="w-full min-h-12" value={selected} disabled={busy || !!retry && !!shift} onChange={e => {
               select(e.target.value);
               onWaiterShift?.(e.target.value);
             }}>
             <option value="">{drawer.data.length ? "Chọn quầy" : "Chưa có quầy đang mở"}</option>
             {drawer.data.map(d => <option key={d.shiftId} value={d.shiftId}>{d.label}</option>)}
           </select></label>}
-          {origin && <p>{substitute && "Thu thay · Quầy gốc "}{origin.label} · Ca đang mở</p>}
+          {origin && !waiter && <div className="desk-counter">
+            <span>{substitute && "Thu thay · Quầy gốc "}{origin.label} · Ca đang mở</span>
+            {session?.profile?.fullName && <strong>{session.profile.fullName}</strong>}
+            {table.id !== null && <button type="button" disabled={busy} onClick={onClose}><ArrowLeft size={18} />Sơ đồ bàn</button>}
+          </div>}
           {!shift ? <p>Chọn đúng ca của đơn.</p> : retry ? retry.shiftId !== shift ? <p role="alert">Kiểm tra yêu cầu chưa rõ kết quả tại ca gốc.</p> :
             <button disabled={disabled} onClick={() => void send(retry)}>Gửi lại đúng yêu cầu</button> :
             !orderId ? table.status !== "AVAILABLE" || table.locked ? <p>Bàn chưa sẵn sàng. Hãy cập nhật sơ đồ.</p> :
-              <button className="primary" disabled={disabled} onClick={create}>{table.id === null ? "Mở đơn mang đi" : reservationId ? "Mở đơn từ đặt bàn" : "Mở đơn tại bàn"}</button> :
+              <div className="desk-grid">
+                <div className="desk-menu"><OrderMenu disabled readOnly submit={send} /></div>
+                <div className="desk-order desk-empty">
+                  <Utensils size={42} />
+                  <h2>{table.id === null ? "Đơn mang đi" : "Bàn trống"}</h2>
+                  <p>Mở đơn để bắt đầu chọn món cho khách.</p>
+                  <button className="primary" disabled={disabled} onClick={create}>
+                    {table.id === null ? "Mở đơn mang đi" : reservationId ? "Mở đơn từ đặt bàn" : "Mở đơn tại bàn"}
+                  </button>
+                </div>
+              </div> :
             query.isError ? <ReadError error={query.error} retry={refresh} /> : !order ? <p>Đang tải đơn…</p> : <>
-              {order.queueNo && <p><strong>#{order.queueNo}</strong> · Đơn mang đi</p>}
-              {!waiter && order.status === "PAID" && <CopyReference value={order.orderId} />}
-              <button disabled={disabled} onClick={refresh}>Cập nhật đơn</button>
-              {cashier && order.orderType === "TAKEAWAY" &&
-                <TakeawayContact key={"contact-" + order.version} order={order} disabled={orderDisabled} lock={setBusy} refresh={refresh} />}
-              {!substitute && order.tableId && order.holdsTable && !order.paidTotal && !activeQr(order.orderId) &&
-                ["DRAFT","PENDING"].includes(order.status) &&
-                <TableTransfer key={"transfer-" + order.version} tables={tables} order={order}
-                  waiter={waiter} disabled={orderDisabled} submit={send} />}
-              {!substitute && <Lines waiter={waiter} key={"lines-" + order.orderId} order={order} disabled={orderDisabled} submit={send} />}
-              {(cashier || role === "MANAGER") && order.status === "PENDING" && !activeQr(order.orderId)
-                && !order.payments.some(payment => payment.status !== "FAILED") &&
-                <SentLineChange key={"sent-" + order.orderId + "-" + order.version} order={order} disabled={orderDisabled}
-                  lock={setBusy} done={released => {
-                    onTableUpdate();
-                    if (released) onClose();
-                    else refresh();
-                  }} />}
-              {cashier && !!order.items.length && !activeQr(order.orderId) &&
-                <DemoDiscount key={order.orderId + "-" + order.version} order={order} disabled={disabled} lock={setBusy} refresh={refresh} />}
-              {canShowPayment && <div ref={paymentSection} tabIndex={-1} role="region" aria-label="Thanh toán đơn">
-                <Checkout tableName={order.tableId === table.id ? table.name : undefined} substitute={substitute} key={order.version} order={order} disabled={orderDisabled} submit={send} refresh={refresh} />
-              </div>}
-              {paymentRequested && !order.items.length && <p role="status">Đơn chưa có món để thanh toán.</p>}
-              {cashier && order.tableId && order.holdsTable && order.status === "PAID" && order.balanceDue === 0 &&
-                !order.items.some(item => item.status === "DRAFT") &&
-                <ReleaseTable key={order.orderId + order.version} order={order} disabled={orderDisabled} submit={send} />}
+              <div className="desk-grid" data-payment={paying} data-transfer={moving}>
+                {!substitute && (editable || qrOpen) && <div className="desk-menu">
+                  <OrderMenu key={order.orderId} order={order} disabled={orderDisabled || qrOpen || paying}
+                    readOnly={qrOpen || paying} submit={send} />
+                </div>}
+                {moving && <div className="desk-transfer">
+                  <button onClick={() => setPanel("menu")} disabled={busy}><ArrowLeft /> Thực đơn</button>
+                  <TableTransfer key={"transfer-" + order.version} tables={tables} order={order}
+                    waiter={waiter} disabled={orderDisabled} submit={send} />
+                </div>}
+                <div className="desk-order">
+                  <div className="desk-heading">
+                    <div className="mr-auto">
+                      <strong>{order.queueNo ? "#" + order.queueNo + " · Đơn mang đi" : "Đơn tại bàn"}</strong>
+                      {table.id !== null && table.orderCode && <p>{table.orderCode}</p>}
+                    </div>
+                    {transfer && <button disabled={orderDisabled} aria-pressed={moving}
+                      onClick={() => setPanel(moving ? "menu" : "transfer")}><ArrowLeftRight size={18} />Thao tác bàn</button>}
+                    <button disabled={disabled} onClick={refresh}><RefreshCw size={18} />Cập nhật đơn</button>
+                  </div>
+                  <div className="desk-lines">
+                    {!waiter && order.status === "PAID" && <CopyReference value={order.orderId} />}
+                    {cashier && order.orderType === "TAKEAWAY" &&
+                      <TakeawayContact key={"contact-" + order.version} order={order} disabled={orderDisabled} lock={setBusy} refresh={refresh} />}
+                    {!substitute ? <Lines editable={!!editable} waiter={waiter} key={order.orderId} order={order} disabled={orderDisabled} submit={send} />
+                      : <TableOrderPreview order={order} />}
+                    {(cashier || role === "MANAGER") && order.status === "PENDING" && !qrOpen
+                      && !order.payments.some(payment => payment.status !== "FAILED") &&
+                      <details className="desk-extra"><summary>Sửa hoặc hủy món đã gửi</summary><SentLineChange key={"sent-" + order.orderId + "-" + order.version} order={order} disabled={orderDisabled}
+                        lock={setBusy} done={released => {
+                          onTableUpdate();
+                          if (released) onClose();
+                          else refresh();
+                        }} /></details>}
+                    {cashier && !!order.items.length && !qrOpen &&
+                      <details className="desk-extra" open={hasUnresolvedDiscount(order.orderId) || undefined}>
+                        <summary>Giảm giá</summary>
+                        <DemoDiscount key={order.orderId + "-" + order.version} order={order} disabled={disabled} lock={setBusy} refresh={refresh} />
+                      </details>}
+                    {paymentRequested && !order.items.length && <p role="status">Đơn chưa có món để thanh toán.</p>}
+                  </div>
+                  <div className="desk-total">
+                    <div className="flex items-center justify-between gap-2">
+                      <strong>{count} món · {order.paidTotal || paying ? "Còn phải thu" : "Tạm tính"}</strong>
+                      <strong className="desk-money">{formatVnd(order.balanceDue)}</strong>
+                    </div>
+                    {!substitute && !!draft.length && !qrOpen && !moving &&
+                      <p>Trạm không có màn hình bếp sẽ trừ kho và khóa hủy khi gửi món.</p>}
+                    <div className="desk-actions">
+                      {!substitute && !!draft.length && !qrOpen && !moving &&
+                        <button className="primary" disabled={orderDisabled} onClick={() => void send({
+                          kind: "send-to-kitchen", tableId: order.tableId, orderId: order.orderId, version: order.version, shiftId: order.shiftId,
+                          key: crypto.randomUUID(), body: { orderItemIds: draft.slice(0,100).map(item => item.orderItemId) },
+                        })}><Send size={19} />Gửi bếp · {Math.min(draft.length, 100)} dòng nháp</button>}
+                      {canShowPayment && !paying && <button className={draft.length ? "desk-light" : "primary"}
+                        disabled={orderDisabled} onClick={() => setPanel("payment")}><QrCode size={20} />Thanh toán</button>}
+                      {(paying || moving) && editable && !substitute &&
+                        <button disabled={busy} onClick={() => setPanel("menu")}><Utensils size={18} />Thêm món</button>}
+                      {qrOpen && <p role="status">Đơn có phiên VietQR · Tạm khóa chỉnh sửa món</p>}
+                      {cashier && order.tableId && order.holdsTable && order.status === "PAID" && order.balanceDue === 0 &&
+                        !order.items.some(item => item.status === "DRAFT") &&
+                        <ReleaseTable key={order.orderId + order.version} order={order} disabled={orderDisabled} submit={send} />}
+                    </div>
+                  </div>
+                </div>
+                {canShowPayment && <div hidden={!paying} className="desk-payment" ref={paymentSection} tabIndex={-1} role="region" aria-label="Thanh toán đơn">
+                  <Checkout tableName={order.tableId === table.id ? table.name : undefined} substitute={substitute} key={order.version}
+                    order={order} disabled={orderDisabled} submit={send} refresh={refresh} />
+                </div>}
+              </div>
             </>}
         </>}
     </div>
@@ -246,7 +314,7 @@ function ReleaseTable({ order, disabled, submit }: TicketProps) {
   </>;
 }
 
-function Lines({ order, disabled, submit, waiter }: TicketProps & { waiter: boolean }) {
+function Lines({ order, disabled, submit, waiter, editable }: TicketProps & { waiter: boolean; editable: boolean }) {
   const [discardVersion, confirmDiscard] = useState<number>();
   const [choice, setChoice] = useState("");
   const [detail, setDetail] = useState("");
@@ -259,8 +327,6 @@ function Lines({ order, disabled, submit, waiter }: TicketProps & { waiter: bool
     queryFn: async ({ signal }) => lineDetails(order, await apiClient(
       "/api/v1/kitchen/orders/" + order.orderId + "/tickets", { signal, cache: "no-store" })),
   });
-  const draft = order.items.filter(item => item.status === "DRAFT");
-  const editable = ["DRAFT","PENDING"].includes(order.status) && !order.payments.some(p => p.status === "COMPLETED") && !activeQr(order.orderId);
   return <>
     <ServiceProgress order={order} disabled={disabled} lines={kitchen.data}
       unavailable={kitchen.isPaused || kitchen.isError} refresh={async () => { await kitchen.refetch(); }} />
@@ -290,12 +356,5 @@ function Lines({ order, disabled, submit, waiter }: TicketProps & { waiter: bool
       <button type="button" disabled={disabled} className="text-red-700" onClick={() => {
         setChoice(""); setDetail(""); confirmDiscard(order.version);
       }}>Bỏ đơn nháp</button>)}
-    {!!draft.length && !activeQr(order.orderId) && <div className="grid gap-2 rounded-xl bg-blue-50 p-3">
-      <p className="text-sm text-slate-700">Ở trạm không dùng màn hình bếp, gửi món sẽ ghi nhận tiêu hao kho và khóa hủy món.</p>
-      <button className="bg-blue-700 text-white" disabled={disabled} onClick={() => submit({
-      kind: "send-to-kitchen", tableId: order.tableId, orderId: order.orderId, version: order.version, shiftId: order.shiftId,
-      key: crypto.randomUUID(), body: { orderItemIds: draft.slice(0,100).map(item => item.orderItemId) },
-    })}>Gửi bếp · {Math.min(draft.length, 100)} dòng nháp</button></div>}
-    {editable && <OrderMenu order={order} disabled={disabled} submit={submit} />}
   </>;
 }

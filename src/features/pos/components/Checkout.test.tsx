@@ -312,8 +312,11 @@ it("opens an available table on the verified shift, adds the selected variant an
   });
   inventoryView(<TablesPage />);
   fireEvent.click(await screen.findByText("Bàn A"));
+  expect(await screen.findByRole("button", { name: "Trà M · 10.000 đ" })).toBeDisabled();
   await click("Mở đơn tại bàn");
-  await click("Trà · M · 10.000 đ");
+  const tea = () => screen.getByRole("button", { name: "Trà M · 10.000 đ" });
+  await waitFor(() => expect(tea()).toBeEnabled());
+  fireEvent.click(tea());
   expect(await screen.findByText("Thêm vào đơn")).toBeDisabled();
   fireEvent.click(screen.getByLabelText(/Ít đá/));
   expect(screen.getByLabelText(/Nhiều đá/)).toBeDisabled();
@@ -629,4 +632,22 @@ it("requires an explicit reason and confirmation to discard an unsent draft", as
   await waitFor(() => expect(writes).toHaveLength(1));
   expect(writes[0].body).toEqual({ reason: "Khách về" });
   expect(writes[0].version).toBe('"3"');
+});
+
+it("switches between menu, transfer and checkout without writing or losing the search", async () => {
+  const { writes } = setup("photos");
+  fireEvent.click(await screen.findByText("Bàn A"));
+  const search = await screen.findByLabelText("Tìm món");
+  expect(search.closest("dialog")).toHaveClass("order-desk");
+  fireEvent.change(search, { target: { value: "sữa" } });
+  await click("Thao tác bàn");
+  expect(screen.getByText("Chuyển bàn")).toBeVisible();
+  await click("Thao tác bàn");
+  await click("Thanh toán");
+  expect(await screen.findByRole("region", { name: "Thanh toán đơn" })).toHaveFocus();
+  expect(screen.getByRole("button", { name: /Trà sữa/ })).toBeDisabled();
+  await click("Thêm món");
+  expect(search).toHaveValue("sữa");
+  expect(screen.getByRole("button", { name: /Trà sữa/ })).toBeEnabled();
+  expect(writes).toHaveLength(0);
 });

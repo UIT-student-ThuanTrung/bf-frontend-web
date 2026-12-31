@@ -1,3 +1,4 @@
+import { Plus, ImageOff, Image, Utensils } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ProductPhoto } from "@/features/catalog/ProductPhoto";
@@ -15,13 +16,13 @@ function unavailable(reason?: string) {
   return reason === "OUT_OF_STOCK" ? "Hết món" : reason === "OUT_OF_HOURS" ? "Ngoài giờ bán" : "Tạm ngưng";
 }
 
-export function OrderMenu({ order, disabled, submit }: Props) {
+export function OrderMenu({ order, disabled, submit, readOnly }: Omit<Props, "order"> & { order?: Ticket; readOnly?: boolean }) {
   const query = useQuery({ queryKey: ["pos-menu", getSessionEpoch()], queryFn: ({ signal }) => menu(signal), retry: false, staleTime: 0 });
   const [search, setSearch] = useState("");
   const [category, filter] = useState("");
   const [photos, showPhotos] = useState(true);
-  const [choice, setChoice] = useState(() => ({ version: order.version, product: "", draft: readItem(order) }));
-  const [expanded, expand] = useState(!order.items.length || !!choice.draft);
+  const [choice, setChoice] = useState(() => ({ version: order?.version, product: "", draft: order && readItem(order) }));
+
   const [dirty, mark] = useState(false);
   const grid = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -30,19 +31,20 @@ export function OrderMenu({ order, disabled, submit }: Props) {
   const selected = products.find(p => choice.product ? p.id === choice.product :
     p.variants.some(v => v.isActive && v.id === choice.draft?.variantId));
   const selectedId = selected?.id;
-  if (choice.version !== order.version) {
-    setChoice({ version: order.version, product: "", draft: readItem(order) });
+  if (choice.version !== order?.version) {
+    setChoice({ version: order?.version, product: "", draft: order && readItem(order) });
     mark(false);
   }
   useEffect(() => {
-    if (!expanded) return;
+    if (readOnly) return;
     const target = selectedId ? panel.current : grid.current;
     if (!target) return;
     target.scrollIntoView?.({ block: "nearest" });
     if (selectedId) { target.scrollTop = 0; target.focus({ preventScroll: true }); }
     else last.current?.focus({ preventScroll: true });
-  }, [selectedId, expanded]);
+  }, [selectedId, readOnly]);
   function pick(product?: Product, button?: HTMLButtonElement) {
+    if (!order || readOnly) return;
     if (product && product.id === selectedId) {
       panel.current?.scrollIntoView?.({ block: "nearest" });
       return;
@@ -60,29 +62,34 @@ export function OrderMenu({ order, disabled, submit }: Props) {
   const categories = new Map(products.filter(p => p.categoryId).map(p => [p.categoryId, p.categoryName]));
   const items = products.filter(p => (!category || p.categoryId === category) &&
     p.productName.toLocaleLowerCase("vi").includes(search.toLocaleLowerCase("vi").trim()));
-  return <details className="order-picker" open={expanded} onToggle={e => expand(e.currentTarget.open)}>
-    <summary>Thêm món <span>{expanded ? "Thu gọn" : "Mở thực đơn"}</span></summary>
-    <div className="picker-layout" data-detail={!!selected}>
+  return <div className="order-picker">
+    <div className="picker-layout" data-detail={!!selected && !readOnly}>
       <div className="picker-list" ref={grid}>
         <div className="picker-tools">
+          <h3>Thực đơn</h3>
           <input type="search" aria-label="Tìm món" placeholder="Tìm món…" value={search} onChange={e => setSearch(e.target.value)} />
-          {!!categories.size && <select aria-label="Nhóm món" value={category} onChange={e => filter(e.target.value)}>
-            <option value="">Tất cả nhóm</option>
-            {Array.from(categories, ([id, name]) => <option key={id} value={id}>{name || "Khác"}</option>)}
-          </select>}
-          <button type="button" onClick={() => showPhotos(!photos)}>{photos ? "Ẩn ảnh" : "Hiện ảnh"}</button>
+          <button type="button" onClick={() => showPhotos(!photos)}>
+            {photos ? <ImageOff size={18} /> : <Image size={18} />}{photos ? "Ẩn ảnh" : "Hiện ảnh"}
+          </button>
         </div>
+        {!!categories.size && <div className="desk-categories" role="group" aria-label="Nhóm món">
+          <button aria-pressed={!category} onClick={() => filter("")}>Tất cả</button>
+          {Array.from(categories, ([id, name]) => <button type="button" key={id}
+            aria-pressed={category === id} onClick={() => filter(id ?? "")}>{name || "Khác"}</button>)}
+        </div>}
+        {readOnly && <strong>Thực đơn chỉ xem</strong>}
         <div className="picker-grid">
           {!items.length && <p>Không có món phù hợp.</p>}
           {items.map(p => {
             const sizes = p.variants.filter(v => v.isActive);
             const active = p.isAvailable && p.status === "ACTIVE" && sizes.length > 0;
-            return <button key={p.id} type="button" disabled={disabled || query.isFetching || !active}
+            return <button key={p.id} type="button" disabled={!order || readOnly || disabled || query.isFetching || !active}
               aria-pressed={p.id === selectedId} onClick={e => pick(p, e.currentTarget)}>
-              {photos && <ProductPhoto url={p.imageUrl} />}
-              <span>{p.productName}
+              {photos && <span className="desk-photo"><Utensils aria-hidden="true" /><ProductPhoto url={p.imageUrl} /></span>}
+              {active && !readOnly && <Plus className="desk-plus" aria-hidden="true" />}
+              <span className="desk-label">{p.productName}
                 {!active ? <small>{unavailable(p.unavailableReason || p.status)}</small> :
-                  sizes.length === 1 ? " · " + sizes[0].sizeName + " · " + formatVnd(sizes[0].basePrice) :
+                  sizes.length === 1 ? <small>{sizes[0].sizeName} · {formatVnd(sizes[0].basePrice)}</small> :
                   <small>Từ {formatVnd(Math.min(...sizes.map(v => v.basePrice)))} · {sizes.length} cỡ</small>}
               </span>
             </button>;
@@ -90,7 +97,7 @@ export function OrderMenu({ order, disabled, submit }: Props) {
         </div>
       </div>
       <div className="picker-panel" ref={panel} tabIndex={-1} role="region" aria-label="Tùy chỉnh món">
-        {selected ? <>
+        {selected && order ? <>
           <div className="picker-title">
             {photos && <ProductPhoto url={selected.imageUrl} />}
             <strong>{selected.productName}</strong>
@@ -100,12 +107,12 @@ export function OrderMenu({ order, disabled, submit }: Props) {
             <button type="button" disabled={disabled} onClick={() => pick()}>Bỏ lựa chọn</button></p>}
           {selected.isAvailable && selected.status === "ACTIVE" ?
             <Customize key={selected.id + order.version} product={selected} order={order} submit={submit}
-              disabled={disabled || query.isFetching} changed={() => mark(true)} /> :
+              disabled={!!readOnly || disabled || query.isFetching} changed={() => mark(true)} /> :
             <p role="status">{unavailable(selected.unavailableReason || selected.status)}</p>}
         </> : <p className="picker-empty">Chọn món để xem kích cỡ, topping và ghi chú.</p>}
       </div>
     </div>
-  </details>;
+  </div>;
 }
 
 function Customize({ product, order, disabled, submit, changed }: Props & { product: Product; changed: () => void }) {
