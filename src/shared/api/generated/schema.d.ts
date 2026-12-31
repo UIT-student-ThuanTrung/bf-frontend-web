@@ -9126,6 +9126,32 @@ export interface components {
             /** Format: date-time */
             timestamp?: string;
         };
+        Cashflow_ClosingConflict: {
+            success?: boolean;
+            /** Format: int32 */
+            code?: number;
+            message?: string;
+            data?: components["schemas"]["Cashflow_Blockers"];
+            errors?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        Cashflow_Blockers: {
+            /** Format: uuid */
+            shiftId?: string;
+            orders?: components["schemas"]["Cashflow_Blocker"][];
+            more?: boolean;
+        };
+        Cashflow_Blocker: {
+            /** Format: uuid */
+            orderId?: string;
+            /** Format: uuid */
+            tableId?: string;
+            queueNo?: string;
+            reason?: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -16258,13 +16284,13 @@ export interface operations {
                     "*/*": components["schemas"]["Cashflow_ApiResponse"];
                 };
             };
-            /** @description Counter occupied, configuration missing or drawer pending */
+            /** @description Counter conflict. For errors.code SHIFT_ORDERS_PENDING, data lists up to 50 orders in the active shift. DRAFT and PENDING require review. POSTING must not be collected again. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["Cashflow_ApiResponse"];
+                    "*/*": components["schemas"]["Cashflow_ClosingConflict"];
                 };
             };
             /** @description Counter provider unavailable */

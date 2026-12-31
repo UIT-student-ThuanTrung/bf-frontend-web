@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { endSession, startSession } from "@/shared/auth/session";
-import { bodyOf, branchA, branchB, failure, inventoryView, json, mockInventory, otherId, receiptId, token } from "@/test/inventory-fixtures";
+import { bodyOf, tenantId, branchA, branchB, failure, inventoryView, json, mockInventory, otherId, receiptId, token } from "@/test/inventory-fixtures";
 import { CounterWorkspace } from "./CounterWorkspace";
 import { BranchShifts, ShiftReport } from "./ShiftReports";
 
@@ -21,12 +21,27 @@ it("shows order counts on printed reports, preserving zero and missing historica
   expect(screen.getByText("Giao hàng · Chưa hỗ trợ")).toBeTruthy();
   expect(screen.queryByText("Chưa có dữ liệu phân loại")).toBeNull();
 });
-function cashier(status: string, blocked = false) {
+function cashier(status: string, blocked: boolean | (() => Response) = false) {
   startSession(token({ role: "CASHIER", sub: otherId, branch_id: branchA }));
   const posts: Record<string, unknown>[] = [];
   const current = { status, deviceId: receiptId, configured: true, suggestedCash: "1000", shiftId: branchB, openingCash: "900", openingNote: "Thiếu" };
   mockInventory(async (url, options) => {
     if (url.endsWith("/reports")) return json(current.status === "VARIANCE_REVIEW" ? [{ status: current.status, statement: { ...statement, dineInOrders: 1, takeawayOrders: 3 } }] : []);
+    if (url.endsWith("/takeaway-queue")) return json([{ orderId: branchA, queueNo: "032" }]);
+    if (url.endsWith("/orders/" + otherId) || url.endsWith("/orders/" + branchA)) {
+      const dine = url.endsWith(otherId);
+      return json({ tenantId, branchId: branchA, orderId: dine ? otherId : branchA, tableId: dine ? receiptId : null,
+        holdsTable: dine, orderType: dine ? "DINE_IN" : "TAKEAWAY", queueNo: dine ? null : "032",
+        shiftId: dine ? branchB : receiptId, version: 1, status: "PENDING", finalPayable: 99000,
+        balanceDue: 99000, paidTotal: 0, items: [], payments: [] });
+    }
+    if (url.includes("/tables/overview")) {
+      const scope = { tenantId, branchId: branchA };
+      return json({ ...scope, areas: [{ ...scope, tables: [
+        { ...scope, id: receiptId, tableName: "Bàn 11", areaName: "Sân vườn", currentOrderId: otherId },
+      ] }] });
+    }
+    if (url.endsWith("/closing") && typeof blocked === "function") return blocked();
     if (url.endsWith("/closing")) return blocked ? failure("Còn đơn treo", 409) : json({ shiftId: branchB, blind: true, expectedCash: null });
     if (options?.method === "POST") {
       const body = bodyOf(options); posts.push(body);
@@ -118,4 +133,53 @@ it.each(["OPEN", "VARIANCE_REVIEW"])("requires independent PIN and reason for %s
   await screen.findByText(/Quầy 1 · Đã khóa/);
   expect(posts).toEqual([{ shiftId: branchB, reason: "Đã kiểm tra", pin: "1234", path: force ? "force-close" : "approve", ...(force ? { counted: "1000" } : {}) }]);
   expect(screen.queryByLabelText(/PIN đã đăng ký/)).toBeNull();
+});
+
+function pending(shiftId = branchB, orderId = otherId) {
+  return Response.json({ success: false, errors: { code: "SHIFT_ORDERS_PENDING" }, requestId: receiptId,
+    data: { shiftId, more: false, orders: [
+      { orderId, tableId: receiptId, reason: "DRAFT" },
+      { orderId: branchA, queueNo: "012", reason: "POSTING" },
+      { orderId: branchB, queueNo: "031", reason: "PENDING" },
+    ] } }, { status: 409, headers: { "X-Request-Id": receiptId } });
+}
+
+it("names the table and queue, hides support IDs and prevents collecting a posting twice", async () => {
+  let resolved = false;
+  const posts = cashier("OPEN", () => resolved ? json({ shiftId: branchB, blind: true, expectedCash: null }) : pending());
+  fireEvent.click(await screen.findByText("Chốt ca / Bàn giao"));
+  await screen.findByRole("button", { name: "Mở đơn Bàn 11 · Sân vườn" });
+  expect(screen.getByRole("button", { name: "Mở đơn Mang đi #031" })).toBeTruthy();
+  expect(screen.getByText("Mang đi #012")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Mở đơn.*012/ })).toBeNull();
+  expect(document.body.textContent).not.toContain(receiptId);
+  expect(screen.queryByText("Xác nhận chốt ca")).toBeNull();
+  resolved = true;
+  fireEvent.click(screen.getByText("Kiểm tra lại"));
+  await screen.findByText("Xác nhận chốt ca");
+  expect(posts).toHaveLength(0);
+});
+
+it("does not open a new occupant's ticket", async () => {
+  cashier("OPEN", () => pending(branchB, receiptId));
+  fireEvent.click(await screen.findByText("Chốt ca / Bàn giao"));
+  await screen.findByText("Kiểm tra lại sơ đồ bàn");
+  expect(screen.queryByRole("button", { name: /Mở đơn Bàn 11/ })).toBeNull();
+});
+
+it("rejects references from another drawer", async () => {
+  cashier("OPEN", () => pending(branchA));
+  fireEvent.click(await screen.findByText("Chốt ca / Bàn giao"));
+  await screen.findByText(/Chưa xác định được đơn/);
+  expect(screen.queryByText("Mang đi #012")).toBeNull();
+  expect(screen.queryByText("Xác nhận chốt ca")).toBeNull();
+});
+
+it("checks individual tickets on legacy servers and omits other shifts and amounts", async () => {
+  cashier("OPEN", () => failure("Còn đơn chưa thanh toán hoặc đang ghi sổ.", 409));
+  fireEvent.click(await screen.findByText("Chốt ca / Bàn giao"));
+  await screen.findByRole("button", { name: "Mở đơn Bàn 11 · Sân vườn" });
+  expect(screen.queryByText(/Mang đi #032/)).toBeNull();
+  expect(screen.queryByText(/99[.,]?000/)).toBeNull();
+  expect(screen.queryByText("Thông tin hỗ trợ")).toBeNull();
 });

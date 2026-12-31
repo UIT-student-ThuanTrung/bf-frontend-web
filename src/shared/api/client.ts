@@ -22,7 +22,7 @@ export class ApiError extends Error {
   readonly fieldErrors?: Record<string, string[]>;
   readonly retryAfter?: string;
   readonly requestId?: string;
-  constructor(message: string, status: number, code?: string, fieldErrors?: Record<string, string[]>, retryAfter?: string, requestId?: string, readonly authorityUnavailable = false) {
+  constructor(message: string, status: number, code?: string, fieldErrors?: Record<string, string[]>, retryAfter?: string, requestId?: string, readonly authorityUnavailable = false, readonly shiftBlockers?: unknown) {
     super(message); this.name = "ApiError"; this.status = status; this.code = code;
     this.fieldErrors = fieldErrors; this.retryAfter = retryAfter; this.requestId = requestId;
   }
@@ -99,6 +99,7 @@ export function bootstrapSession(): Promise<void> {
 }
 
 const errorSchema = z.object({
+  data: z.unknown().optional(),
   message: z.string().optional(), errorCode: z.string().optional(), requestId: z.string().optional(),
   errors: z.record(z.string(), z.union([z.string(), z.array(z.string())])).optional(),
 });
@@ -156,7 +157,8 @@ export async function apiClient(endpoint: string, options: RequestOptions = {}):
     const data = parsed.success ? parsed.data : undefined;
     const fields = data?.errors ? Object.fromEntries(Object.entries(data.errors).map(([k, v]) => [k, typeof v === "string" ? [v] : v])) : undefined;
     if (response.status === 401 && !noRefresh && token && token === getSessionSnapshot()?.accessToken) unauthorized?.();
-    throw new ApiError(displayMessage(data?.message, response.status, init.method), response.status, data?.errorCode ?? fields?.code?.[0] ?? fields?.reason?.[0] ?? data?.message?.trim().match(/^[A-Z][A-Z0-9_]+$/)?.[0], fields, response.headers.get("Retry-After") ?? undefined, data?.requestId ?? response.headers.get("X-Request-Id") ?? undefined, response.status === 503 && data?.message?.trim() === "Access authority unavailable");
+    throw new ApiError(displayMessage(data?.message, response.status, init.method), response.status, data?.errorCode ?? fields?.code?.[0] ?? fields?.reason?.[0] ?? data?.message?.trim().match(/^[A-Z][A-Z0-9_]+$/)?.[0], fields, response.headers.get("Retry-After") ?? undefined, data?.requestId ?? response.headers.get("X-Request-Id") ?? undefined, response.status === 503 && data?.message?.trim() === "Access authority unavailable",
+      endpoint === "/api/v1/cashbook/counter/closing" && response.status === 409 ? data?.data : undefined);
   }
   if (responseMode === "blob") {
     const blob = await response.blob();
