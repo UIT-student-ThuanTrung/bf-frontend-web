@@ -37,7 +37,7 @@ import {
   type KitchenTicketItemResponse,
   type KitchenTicketResponse,
 } from "@/features/kds/api/kds-api";
-import { KdsDishAvailabilityModal } from "@/features/kds/components/KdsDishAvailabilityModal";
+import { KdsDishAvailabilityModal, type KdsDishToggleParams } from "@/features/kds/components/KdsDishAvailabilityModal";
 import type { KdsLayoutContext } from "@/features/kds/KdsLayout";
 import { ChangeNotice } from "@/features/kds/ChangeNotice";
 import { ApiError } from "@/shared/api/client";
@@ -368,23 +368,38 @@ export function KitchenPage() {
     onSuccess: invalidateTickets,
   });
 
+  const [dishModalFeedback, setDishModalFeedback] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [updatingDishId, setUpdatingDishId] = useState<string | null>(null);
+
   const toggleDishMut = useMutation({
-    mutationFn: ({
-      productId,
-      available,
-      reasonCode,
-      reasonDetail,
-    }: {
-      productId: string;
-      available: boolean;
-      reasonCode: "OUT_OF_STOCK" | "EQUIPMENT" | "OVERLOAD" | "OTHER";
-      reasonDetail: string;
-    }) => (available ? markDishOutOfStock(productId, reasonDetail, reasonCode) : resumeDish(productId)),
-    onSuccess: (_, vars) => {
-      void queryClient.invalidateQueries({ queryKey: ["kitchen", "dishes-status"] });
-      flashNotice(vars.available ? "Đã báo tạm hết món và đồng bộ sang POS." : "Đã mở bán lại món.");
+    mutationFn: (params: KdsDishToggleParams) => {
+      setUpdatingDishId(params.productId);
+      setDishModalFeedback(null);
+      return params.available
+        ? markDishOutOfStock(params.productId, params.reasonDetail, params.reasonCode, {
+            autoResumeOnNewDay: params.autoResumeOnNewDay,
+            customResumeTime: params.customResumeTime,
+          })
+        : resumeDish(params.productId);
     },
-    onError: (err) => flashNotice(err instanceof ApiError ? err.message : "Không thể cập nhật trạng thái món."),
+    onSuccess: (result, vars) => {
+      setUpdatingDishId(null);
+      void queryClient.invalidateQueries({ queryKey: ["kitchen", "dishes-status"] });
+      const affected = result?.affectedDraftOrdersCount;
+      const msg = vars.available
+        ? affected && affected > 0
+          ? `Đã báo tạm hết món và đồng bộ sang POS (${affected} đơn nháp bị ảnh hưởng).`
+          : "Đã báo tạm hết món và đồng bộ sang POS."
+        : "Đã mở bán lại món và đồng bộ sang POS.";
+      setDishModalFeedback({ tone: "success", text: msg });
+      flashNotice(msg);
+    },
+    onError: (err) => {
+      setUpdatingDishId(null);
+      const msg = err instanceof ApiError ? err.message : "Không thể cập nhật trạng thái món.";
+      setDishModalFeedback({ tone: "error", text: msg });
+      flashNotice(msg);
+    },
   });
 
   async function handleSyncFifo() {
@@ -420,15 +435,29 @@ export function KitchenPage() {
             </p>
           </div>
 
-          {!stationsQuery.isError && stations.length > 0 && (
-            <div role="group" aria-label="Trạm chế biến" className="flex w-full min-w-0 items-center gap-1 overflow-x-auto rounded-lg bg-slate-800 p-1 sm:w-auto sm:flex-1">
+          {!stationsQuery.isError && stations.length === 1 && (
+            <button
+              type="button"
+              aria-pressed="true"
+              aria-label={stations[0].areaName}
+              onClick={() => setSelectedStationId(stations[0].id)}
+              title={`Trạm chế biến hiện tại: ${stations[0].areaName}`}
+              className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-amber-300/35 bg-amber-100/15 px-3 py-1.5 text-sm font-semibold text-amber-100"
+            >
+              <span className="text-xs font-medium text-amber-200/80" aria-hidden="true">Trạm:</span>
+              <span>{stations[0].areaName}</span>
+            </button>
+          )}
+
+          {!stationsQuery.isError && stations.length > 1 && (
+            <div role="group" aria-label="Trạm chế biến" className="flex w-fit max-w-full min-w-0 items-center gap-1 overflow-x-auto rounded-lg bg-slate-800 p-1">
               {stations.map((st) => (
                 <button
                   key={st.id}
                   type="button"
                   aria-pressed={st.id === activeStation?.id}
                   onClick={() => setSelectedStationId(st.id)}
-                  className={`min-h-11 shrink-0 rounded-md px-3 text-sm font-semibold transition-colors ${
+                  className={`min-h-10 shrink-0 rounded-md px-3 text-sm font-semibold transition-colors ${
                     st.id === activeStation?.id
                       ? "bg-amber-100 text-amber-950"
                       : "text-slate-100 hover:bg-white/10"
@@ -909,9 +938,18 @@ export function KitchenPage() {
           stationName={activeStation.areaName}
           dishes={dishes}
           isLoading={dishesStatusQuery.isLoading}
+          isError={dishesStatusQuery.isError}
+          errorMessage={dishesStatusQuery.error instanceof ApiError ? dishesStatusQuery.error.message : null}
           isUpdating={toggleDishMut.isPending}
+          updatingProductId={updatingDishId}
+          feedback={dishModalFeedback}
+          canConfigureStations={isManagerOrOwner}
+          onRetry={() => void dishesStatusQuery.refetch()}
           onToggle={(params) => toggleDishMut.mutate(params)}
-          onClose={() => setShowOutOfStockModal(false)}
+          onClose={() => {
+            setDishModalFeedback(null);
+            setShowOutOfStockModal(false);
+          }}
         />
       )}
 

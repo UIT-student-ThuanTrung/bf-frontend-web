@@ -67,3 +67,68 @@ it("previews locally and persists the returned photo reference only on save", as
   fireEvent.click(screen.getByText("Lưu thay đổi"));
   await waitFor(() => expect(writes).toEqual([file, imageUrl, imageUrl]));
 });
+
+it("filters via category tree, switches grid/table views, edits category, and confirms delete", async () => {
+  startSession(token({ role: "OWNER", branch_id: branchA, sub: otherId }));
+  const catA = { id: otherId, tenantId, categoryCode: "DM-1", categoryName: "Cà phê", displayOrder: 1, status: "ACTIVE" };
+  const catB = { id: receiptId, tenantId, categoryCode: "DM-2", categoryName: "Trà trống", displayOrder: 2, status: "ACTIVE" };
+  const productA = {
+    id: "11111111-1111-4111-8111-111111111111",
+    tenantId,
+    categoryId: catA.id,
+    categoryName: catA.categoryName,
+    productCode: "CF-01",
+    productName: "Cà phê muối",
+    price: 39000,
+    unit: "Ly",
+    variants: [],
+    status: "ACTIVE",
+    isTopping: false,
+    imageUrl: "/menu-cafe.jpg#coffee",
+  };
+  const calls: Array<{ method: string; path: string; body?: Record<string, unknown> }> = [];
+  mockInventory(async (url, opts) => {
+    const path = new URL(url).pathname;
+    const method = opts?.method ?? "GET";
+    if (method !== "GET") {
+      calls.push({ method, path, body: opts?.body ? bodyOf(opts) : undefined });
+    }
+    if (path.endsWith("/categories") && method === "GET") return json([catA, catB]);
+    if (path.includes("/categories/") && method === "PUT") return json({ ...catA, categoryName: "Cà phê đặc sản" });
+    if (path.includes("/categories/") && method === "DELETE") return json(null);
+    return json([productA]);
+  });
+
+  inventoryView(<MenuCatalogPage />);
+  expect(await screen.findByText("Cà phê muối")).toBeInTheDocument();
+
+  // Chuyển sang Bảng gọn và quay lại Thẻ ảnh
+  fireEvent.click(screen.getByRole("button", { name: /Bảng gọn/ }));
+  expect(screen.getByRole("table")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /Thẻ ảnh/ }));
+  expect(screen.queryByRole("table")).not.toBeInTheDocument();
+
+  // Mở rộng nhánh cây danh mục Cà phê để thấy món con
+  fireEvent.click(screen.getByRole("button", { name: /Mở rộng danh mục Cà phê/ }));
+  expect(screen.getAllByText("Cà phê muối").length).toBeGreaterThanOrEqual(2);
+
+  // Chọn danh mục Cà phê và sửa tên qua PUT /api/v1/categories/{id}
+  fireEvent.click(screen.getByRole("button", { name: /Cà phê\s*1/ }));
+  const tree = screen.getByRole("complementary", { name: /Cây danh mục thực đơn/ });
+  const editCatBtn = Array.from(tree.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Sửa");
+  expect(editCatBtn).toBeDefined();
+  fireEvent.click(editCatBtn!);
+  fireEvent.change(screen.getByLabelText(/Tên danh mục/), { target: { value: "Cà phê đặc sản" } });
+  fireEvent.click(screen.getByRole("button", { name: "Lưu danh mục" }));
+  await waitFor(() =>
+    expect(calls.some((c) => c.method === "PUT" && c.path.endsWith(`/categories/${catA.id}`))).toBe(true),
+  );
+
+  // Chọn danh mục rỗng và xóa có xác nhận
+  fireEvent.click(screen.getByRole("button", { name: /Trà trống\s*0/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Xóa danh mục Trà trống/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Xác nhận xóa" }));
+  await waitFor(() =>
+    expect(calls.some((c) => c.method === "DELETE" && c.path.endsWith(`/categories/${catB.id}`))).toBe(true),
+  );
+});

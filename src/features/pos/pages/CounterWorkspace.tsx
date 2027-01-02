@@ -7,7 +7,7 @@ import { closing, counter, reports, settle, type Opening, type Count } from "@/f
 import { ApiError, errorMessage } from "@/shared/api/client";
 import { useLogout } from "@/shared/auth/useLogout";
 import { getSessionEpoch, getSessionSignal, getSessionSnapshot } from "@/shared/auth/session";
-import { ReadError } from "@/shared/ui/ReadFeedback";
+import { Pagination, ReadError } from "@/shared/ui/ReadFeedback";
 import { RequiredMark } from "@/shared/ui/RequiredMark";
 import { CountField, dong, ShiftReport, statusName } from "./ShiftReports";
 
@@ -23,6 +23,8 @@ export function CounterWorkspace({ device, disabled }: { device: string; disable
   const [problem, warn] = useState("");
   const [busy, setBusy] = useState(false);
   const [retry, hold] = useState<Opening | Count>();
+  const [showOlderReports, setShowOlderReports] = useState(false);
+  const [olderPage, setOlderPage] = useState(0);
   const lock = useRef(false);
   const row = state.data;
   const preview = useQuery({ queryKey: [...key, "closing", checking], enabled: !!checking && row?.shiftId === checking && row.status === "OPEN",
@@ -116,9 +118,69 @@ export function CounterWorkspace({ device, disabled }: { device: string; disable
           </>}
         </>}
       </>}
-    <h3>Biên bản của tôi tại quầy</h3>
-    {history.isError ? (!state.isError && <ReadError error={history.error} retry={() => void history.refetch()} />) :
-      !history.data ? <p>Đang tải biên bản…</p> : !history.data.length ? <p>Chưa có biên bản.</p> :
-      history.data.map(item => <ShiftReport key={item.statement.shiftId} data={item.statement} status={item.status} />)}
+    <div className="mt-6 border-t border-slate-200 pt-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="!m-0">Biên bản của tôi tại quầy</h3>
+        {history.data && history.data.length > 0 && (
+          <span className="text-xs font-medium text-slate-500">
+            {history.data.length} biên bản
+          </span>
+        )}
+      </div>
+      {history.isError ? (!state.isError && <ReadError error={history.error} retry={() => void history.refetch()} />) :
+        !history.data ? <p>Đang tải biên bản…</p> : !history.data.length ? <p className="text-sm text-slate-500">Chưa có biên bản.</p> : (() => {
+          // Ưu tiên biên bản chưa khóa (chờ duyệt / chờ khóa) lên trên, tối đa 3 biên bản gần nhất hiển thị mặc định
+          const ordered = [
+            ...history.data.filter(item => item.status !== "LOCKED"),
+            ...history.data.filter(item => item.status === "LOCKED"),
+          ];
+          const recentLimit = 3;
+          const recent = ordered.slice(0, recentLimit);
+          const older = ordered.slice(recentLimit);
+          const pageSize = 10;
+          const pageCount = Math.max(1, Math.ceil(older.length / pageSize));
+          const currentPage = Math.min(olderPage, pageCount - 1);
+          const pagedOlder = older.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
+
+          return (
+            <div className="space-y-2.5">
+              {recent.map(item => (
+                <ShiftReport key={item.statement.shiftId} data={item.statement} status={item.status} />
+              ))}
+              {older.length > 0 && (
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    aria-expanded={showOlderReports}
+                    onClick={() => setShowOlderReports(prev => !prev)}
+                  >
+                    {showOlderReports
+                      ? `Ẩn lịch sử biên bản cũ (${older.length})`
+                      : `Xem lịch sử biên bản cũ (${older.length})`}
+                  </button>
+                  {showOlderReports && (
+                    <div className="mt-3 space-y-2.5">
+                      {pagedOlder.map(item => (
+                        <ShiftReport key={item.statement.shiftId} data={item.statement} status={item.status} />
+                      ))}
+                      {pageCount > 1 && (
+                        <Pagination
+                          label="Phân trang lịch sử biên bản cũ"
+                          summary={`Trang ${currentPage + 1} / ${pageCount}`}
+                          page={currentPage}
+                          last={currentPage + 1 === pageCount}
+                          totalPages={pageCount}
+                          busy={false}
+                          change={setOlderPage}
+                        />
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })()}
+    </div>
   </section>;
 }

@@ -25,6 +25,8 @@ export function statusName(status: string) {
 const time = (date: string) => new Date(date).toLocaleString("vi-VN");
 export function ShiftReport({ data: s, status }: { data: Statement; status: string }) {
   const ref = useRef<HTMLDivElement>(null);
+  const varianceAmount = BigInt(s.variance);
+  const isMatched = varianceAmount === 0n;
   function print() {
     const report = ref.current;
     if (!report) return;
@@ -32,7 +34,15 @@ export function ShiftReport({ data: s, status }: { data: Statement; status: stri
     try { window.print(); } finally { report.classList.remove("print-shift"); }
   }
   return <details>
-    <summary>Biên bản · {s.label} · {time(s.countedAt)} · {statusName(status)}</summary>
+    <summary className="shift-report-summary">
+      <span>Biên bản · {s.label} · {time(s.countedAt)} · {statusName(status)}</span>
+      <span className="shift-report-meta">
+        <span className="shift-pill is-locked">Thực đếm {dong(s.counted)}</span>
+        <span className={isMatched ? "shift-pill is-open" : "shift-pill is-warning"}>
+          {isMatched ? "Khớp 0 ₫" : "Lệch " + dong(s.variance)}
+        </span>
+      </span>
+    </summary>
     <div ref={ref} className="shift-report">
       <h3>{s.label} · {statusName(status)}</h3>
       <p>Mở ca {time(s.openedAt)} · Chốt ca {time(s.countedAt)}</p>

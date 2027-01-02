@@ -16,17 +16,17 @@ export async function uploadPhoto(file: File) {
   return photo.imageUrl;
 }
 
-function Preview({ blob }: { blob: Blob }) {
+function Preview({ blob, className = "size-14 shrink-0 rounded-xl" }: { blob: Blob; className?: string }) {
   const [source, setSource] = useState("");
   useEffect(() => {
     const url = URL.createObjectURL(blob);
     setSource(url);
     return () => URL.revokeObjectURL(url);
   }, [blob]);
-  return source ? <img src={source} className="size-14 shrink-0 rounded-xl object-cover" alt="Ảnh món" /> : null;
+  return source ? <img src={source} className={`${className} object-cover`} alt="Ảnh món" /> : null;
 }
 
-function PrivatePhoto({ path }: { path: string }) {
+function PrivatePhoto({ path, className = "size-14 shrink-0 rounded-xl" }: { path: string; className?: string }) {
   const slot = useRef<HTMLSpanElement>(null);
   const [visible, show] = useState(typeof IntersectionObserver === "undefined");
   useEffect(() => {
@@ -48,8 +48,8 @@ function PrivatePhoto({ path }: { path: string }) {
     retry: false, staleTime: 300000, gcTime: 60000,
   });
   if (query.isError) return null;
-  return <span ref={slot} className="inline-block size-14 shrink-0 rounded-xl bg-slate-100">
-    {query.data && <Preview blob={query.data} />}
+  return <span ref={slot} className={`block overflow-hidden bg-slate-100 ${className}`}>
+    {query.data && <Preview blob={query.data} className="h-full w-full" />}
   </span>;
 }
 
@@ -106,16 +106,16 @@ const pictures = [
   ["milk-tea", "Trà sữa trân châu"], ["matcha", "Matcha latte"], ["cheesecake", "Bánh phô mai"],
 ].map(([key, label]) => ({ url: "/menu-cafe.jpg#" + key, label }));
 
-export function ProductPhoto({ url }: { url?: string | null }) {
+export function ProductPhoto({ url, className = "size-14 shrink-0 rounded-xl" }: { url?: string | null; className?: string }) {
   const [failed, fail] = useState("");
   if (!url || failed === url) return null;
-  if (privatePath.test(url)) return <PrivatePhoto key={url} path={url} />;
+  if (privatePath.test(url)) return <PrivatePhoto key={url} path={url} className={className} />;
   const tile = pictures.findIndex(p => p.url === url);
-  if (tile >= 0) return <span aria-hidden="true" className="inline-block size-14 shrink-0 rounded-xl"
+  if (tile >= 0) return <span aria-hidden="true" className={`inline-block ${className}`}
     style={{ backgroundImage: "url(/menu-cafe.jpg)", backgroundSize: "303% 303%",
       backgroundPosition: (tile % 3) * 50 + "% " + Math.floor(tile / 3) * 50 + "%" }} />;
   if (!/^https:\/\//i.test(url) && !/^\/[a-z0-9_-]/i.test(url)) return null;
-  return <img alt="" loading="lazy" referrerPolicy="no-referrer" className="size-14 shrink-0 rounded-xl object-cover"
+  return <img alt="" loading="lazy" referrerPolicy="no-referrer" className={`${className} object-cover`}
     src={url} onError={() => fail(url)} />;
 }
 

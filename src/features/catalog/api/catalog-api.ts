@@ -38,6 +38,14 @@ export interface CreateCategoryRequest {
   displayOrder?: number;
 }
 
+export interface UpdateCategoryRequest {
+  categoryCode?: string;
+  categoryName: string;
+  description?: string;
+  displayOrder?: number;
+  status?: CategoryStatus;
+}
+
 export interface ProductResponse {
   id: string;
   tenantId: string;
@@ -94,6 +102,10 @@ export function listCategories(status?: CategoryStatus): Promise<CategoryRespons
 
 export function createCategory(body: CreateCategoryRequest): Promise<CategoryResponse> {
   return apiClient<CategoryResponse>("/api/v1/categories", { method: "POST", body });
+}
+
+export function updateCategory(id: string, body: UpdateCategoryRequest): Promise<CategoryResponse> {
+  return apiClient<CategoryResponse>(`/api/v1/categories/${id}`, { method: "PUT", body });
 }
 
 export function deleteCategory(id: string): Promise<void> {

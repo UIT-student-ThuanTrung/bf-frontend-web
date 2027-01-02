@@ -91,13 +91,20 @@ function Registers({ branch, manager, inAdmin }: { branch: string; manager: bool
     {notice && <MessageBox tone="success">{notice}</MessageBox>}
     {!revoking && (problem || retry) && <div className="shift-feedback">{feedback}</div>}
     {devices.isError ? <ReadError error={devices.error} busy={devices.isFetching} retry={() => void devices.refetch()} /> : !devices.data ? <p role="status">Đang xác minh quầy…</p> :
+      current && !manager ? (
+        <section className="cp4-panel shift-bound-bar" aria-label="Quầy của phiên">
+          <div className="shift-bound-info">
+            <h3>{"Quầy của phiên · " + current.label}</h3>
+            <p className="shift-bound-hint">Đăng nhập lại để sử dụng quầy khác.</p>
+          </div>
+          <span className="shift-pill is-info">Đã gắn quầy</span>
+        </section>
+      ) : (
       <section className="cp4-panel">
         <div className="shift-panel-head">
           <div>
-            <h3>{manager ? "Quầy hoạt động tại chi nhánh" : current ? "Quầy của phiên · " + current.label : "Chọn quầy cho phiên này"}</h3>
-            {current && <p style={{ margin: "4px 0 0", color: "#64748b", fontSize: 13 }}>Đăng nhập lại để sử dụng quầy khác.</p>}
+            <h3>{manager ? "Quầy hoạt động tại chi nhánh" : "Chọn quầy cho phiên này"}</h3>
           </div>
-          {current && <span className="shift-pill is-info">Đã gắn quầy</span>}
         </div>
         {!activeDevices.length ? (
           <div className="grid justify-items-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center">
@@ -106,15 +113,15 @@ function Registers({ branch, manager, inAdmin }: { branch: string; manager: bool
               {manager ? "Chưa có quầy hoạt động. Đăng ký quầy bên dưới để thu ngân mở ca." : "Chưa có quầy hoạt động. Nhờ quản lý đăng ký quầy để mở ca."}
             </p>
           </div>
-        ) : !current && !manager && <p className="text-sm text-slate-600">Chọn một quầy bên dưới để mở ca.</p>}
+        ) : !manager && <p className="text-sm text-slate-600">Chọn một quầy bên dưới để mở ca.</p>}
         <div className="shift-register-grid">
-          {activeDevices.map(d => <div className={current?.deviceId === d.deviceId ? "shift-register-card is-current" : "shift-register-card"} key={d.deviceId}>
+          {activeDevices.map(d => <div className="shift-register-card" key={d.deviceId}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
               <strong>{d.label}</strong>
               <span className="shift-pill is-open">Hoạt động</span>
             </div>
             <div className="cp4-actions" style={{ margin: 0 }}>
-              {!manager && !current && <button className="primary" disabled={blocked} onClick={() => void send({ kind: "bind", id: d.deviceId })}>Gắn quầy {d.label}</button>}
+              {!manager && <button className="primary" disabled={blocked} onClick={() => void send({ kind: "bind", id: d.deviceId })}>Gắn quầy {d.label}</button>}
               {manager && <button disabled={blocked} onClick={() => { setProblem(""); setRevoking(d); }}>Thu hồi {d.label}</button>}
             </div>
           </div>)}
@@ -127,7 +134,7 @@ function Registers({ branch, manager, inAdmin }: { branch: string; manager: bool
           <label className="min-w-[240px] flex-1 max-w-md"><span>Tên quầy<RequiredMark /></span><input required maxLength={80} placeholder="VD: Quầy thu ngân 01" value={label} disabled={blocked} onChange={e => setLabel(e.target.value)} /></label>
           <button className="primary !w-auto shrink-0" disabled={blocked || !label.trim()}>Đăng ký quầy</button>
         </form>}
-      </section>}
+      </section>)}
     {current && !manager && !devices.isError && <CounterWorkspace key={current.deviceId} device={current.deviceId} disabled={blocked} />}
     {manager ? (
       <div className="grid items-start gap-5 lg:grid-cols-12">

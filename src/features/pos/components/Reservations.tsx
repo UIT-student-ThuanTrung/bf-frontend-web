@@ -1,5 +1,6 @@
 import { MessageBox } from "@/shared/ui/MessageBox";
 import { useState, useRef } from "react";
+import { CalendarClock } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { ApiError, apiClient } from "@/shared/api/client";
@@ -77,11 +78,18 @@ export function Reservations({ tables, rows, update, arrive }: {
     } });
   const table = tables.find(t => t.id === current?.tableId);
   function close() { toggle(false); choose(""); action.setMessage(""); attempt.current = ""; }
-  return <div className="flex shrink-0 items-center gap-2 overflow-x-auto">
-    <button className="min-h-12 shrink-0 font-semibold" onClick={() => toggle(true)}>Đặt bàn</button>
+  return <div className="inline-flex shrink-0 flex-wrap items-center gap-2">
+    <button
+      type="button"
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+      onClick={() => toggle(true)}
+    >
+      <CalendarClock className="h-4 w-4 text-blue-600" aria-hidden="true" />
+      Đặt bàn
+    </button>
     {rows.map(r => {
       const t = tables.find(t => t.id === r.tableId);
-      return t && <button className="min-h-12 shrink-0 rounded-lg border px-3" key={r.reservationId}
+      return t && <button type="button" className="inline-flex shrink-0 items-center rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-1.5 text-xs font-semibold text-blue-900 hover:bg-blue-100" key={r.reservationId}
         onClick={() => { choose(r.reservationId); toggle(true); }}>
         {t.tableName} · {new Date(r.appointment).toLocaleString("vi-VN")} · {r.holding ? r.occupied || t.status !== "AVAILABLE" ? "Đang có khách" : "Đang giữ" : "Sắp tới"}
       </button>;

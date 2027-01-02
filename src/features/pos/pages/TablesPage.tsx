@@ -105,17 +105,34 @@ function Tables() {
   const canQueue = !!user?.branchId && ["OWNER", "MANAGER", "CASHIER"].includes(user.role);
   if (canQueue && queue) return <TakeawayQueue back={() => showQueue(false)} />;
 
+  const posTables = allTables.map(toPosTable);
+
   return (
-    <div className="pos-tables flex h-full flex-col space-y-4 overflow-y-auto p-3 sm:p-5">
-      <h1 className="shrink-0 text-2xl font-bold tracking-tight text-slate-900">Sơ đồ bàn</h1>
+    <div className="pos-tables flex h-full flex-col space-y-3 overflow-y-auto p-3 sm:p-5">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5">
+        <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">Sơ đồ bàn</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          {book && overviewQuery.isSuccess && (
+            <Reservations
+              tables={allTables}
+              rows={holds.data ?? []}
+              update={async () => { await holds.refetch(); }}
+              arrive={r => {
+                const table = allTables.find(t => t.id === r.tableId);
+                if (table) { setArrival(r.reservationId); setActiveTable(toPosTable(table)); }
+              }}
+            />
+          )}
+          {user?.role === "CASHIER" && user.branchId && (
+            <>
+              <GuestInvite tables={posTables} />
+              <OfflineCash tables={posTables} />
+            </>
+          )}
+        </div>
+      </div>
       <TableSync />
-      {user?.role === "CASHIER" && user.branchId && <><OfflineCash tables={allTables.map(toPosTable)} /><GuestInvite tables={allTables.map(toPosTable)} /></>}
-      {book && overviewQuery.isSuccess && <Reservations tables={allTables} rows={holds.data ?? []}
-        update={async () => { await holds.refetch(); }} arrive={r => {
-          const table = allTables.find(t => t.id === r.tableId);
-          if (table) { setArrival(r.reservationId); setActiveTable(toPosTable(table)); }
-        }} />}
-      {book && holds.isError && <p role="status">Không tải được lịch đặt bàn.</p>}
+      {book && holds.isError && <p role="status" className="text-xs text-amber-700">Không tải được lịch đặt bàn.</p>}
       {user?.role === "WAITER" && waiterShift && !overviewQuery.isError && !overviewQuery.isPaused &&
         <WaiterReady shift={waiterShift} tables={allTables} open={table => setActiveTable(toPosTable(table))} />}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2">

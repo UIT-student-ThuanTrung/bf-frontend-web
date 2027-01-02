@@ -354,21 +354,28 @@ export function listPrepAreaDishesStatus(prepAreaId: string): Promise<PrepAreaDi
   return apiClient<PrepAreaDishStatusResponse[]>(`/api/v1/kitchen/prep-areas/${prepAreaId}/dishes-status`);
 }
 
+export interface DishAvailabilityResult {
+  productName?: string;
+  affectedDraftOrdersCount?: number;
+}
+
 export function markDishOutOfStock(
   productId: string,
   reasonDetail: string,
   reason: "OUT_OF_STOCK" | "EQUIPMENT" | "OVERLOAD" | "OTHER" = "OUT_OF_STOCK",
-): Promise<unknown> {
-  return apiClient(`/api/v1/kitchen/dishes/${productId}/out-of-stock`, {
+  options?: { autoResumeOnNewDay?: boolean; customResumeTime?: string | null },
+): Promise<DishAvailabilityResult> {
+  return apiClient<DishAvailabilityResult>(`/api/v1/kitchen/dishes/${productId}/out-of-stock`, {
     method: "POST",
     body: {
       reason,
       reasonDetail,
-      autoResumeOnNewDay: true,
+      autoResumeOnNewDay: options?.autoResumeOnNewDay ?? true,
+      ...(options?.customResumeTime ? { customResumeTime: options.customResumeTime } : {}),
     },
   });
 }
 
-export function resumeDish(productId: string): Promise<unknown> {
-  return apiClient(`/api/v1/kitchen/dishes/${productId}/resume`, { method: "POST" });
+export function resumeDish(productId: string): Promise<DishAvailabilityResult> {
+  return apiClient<DishAvailabilityResult>(`/api/v1/kitchen/dishes/${productId}/resume`, { method: "POST" });
 }

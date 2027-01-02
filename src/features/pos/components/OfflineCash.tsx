@@ -1,5 +1,6 @@
 import { MessageBox } from "@/shared/ui/MessageBox";
 import { useEffect, useRef, useState } from "react";
+import { WifiOff } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, errorMessage } from "@/shared/api/client";
 import { getSessionSignal } from "@/shared/auth/session";
@@ -120,9 +121,21 @@ export function OfflineCash({ tables }: { tables: PosTable[] }) {
 
   const status = !online ? "Offline · Chỉ tiền mặt" : busy ? "Đang đồng bộ" :
     pending.some(r => r.conflict) ? "Cần đối soát" : "Bán ngoại tuyến";
+  const needsAttention = !online || pending.length > 0;
   return <>
-    <div className="flex flex-wrap items-center gap-2">
-      <button className="rounded-lg border px-3" onClick={() => show(true)}>{status} · {pending.length} đơn chờ</button>
+    <div className="inline-flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition ${
+          needsAttention
+            ? "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+            : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+        }`}
+        onClick={() => show(true)}
+      >
+        <WifiOff className={`h-4 w-4 ${needsAttention ? "text-amber-600" : "text-slate-400"}`} aria-hidden="true" />
+        {status} · {pending.length} đơn chờ
+      </button>
       {!open && message && <MessageBox>{message}</MessageBox>}
     </div>
     {open && <Dialog title={status} onClose={() => show(false)} busy={loading}>

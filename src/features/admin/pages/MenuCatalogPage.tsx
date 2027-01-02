@@ -1,9 +1,12 @@
-import { MenuOptions } from "@/features/catalog/MenuOptions";
-import { useSession } from "@/shared/auth/useSession";
-import { PhotoPicker, ProductPhoto, PhotoUpload, uploadPhoto } from "@/features/catalog/ProductPhoto";
-import { MessageBox } from "@/shared/ui/MessageBox";
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
+import { LayoutGrid, List, Search, SlidersHorizontal } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CategoryFormModal, type CategoryFormValues } from "@/features/admin/components/menu/CategoryFormModal";
+import { CategoryTreePanel } from "@/features/admin/components/menu/CategoryTreePanel";
+import { ProductCardGrid } from "@/features/admin/components/menu/ProductCardGrid";
+import { ProductCompactTable } from "@/features/admin/components/menu/ProductCompactTable";
+import { MenuOptions } from "@/features/catalog/MenuOptions";
+import { PhotoPicker, PhotoUpload, uploadPhoto } from "@/features/catalog/ProductPhoto";
 import {
   createCategory,
   createProduct,
@@ -11,6 +14,7 @@ import {
   deleteProduct,
   listCategories,
   listProducts,
+  updateCategory,
   updateProduct,
   updateProductStatus,
   type CategoryResponse,
@@ -19,11 +23,12 @@ import {
   type VariantRequest,
 } from "@/features/catalog/api/catalog-api";
 import { ApiError } from "@/shared/api/client";
+import { useSession } from "@/shared/auth/useSession";
 import { formatVnd } from "@/shared/lib/format";
-import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { CurrencyInput } from "@/shared/ui/CurrencyInput";
 import { Input } from "@/shared/ui/Input";
+import { MessageBox } from "@/shared/ui/MessageBox";
 import { ModalShell } from "@/shared/ui/ModalShell";
 
 const FNB_UNIT_SUGGESTIONS = [
@@ -44,8 +49,10 @@ const FNB_UNIT_SUGGESTIONS = [
   "Gram",
 ] as const;
 
+type ViewMode = "grid" | "table";
+
 /**
- * Figma WEB-01 & CRUD-01 — Quản lý Thực đơn, Danh mục & Biến thể (Catalog US-05), nối dữ liệu thật từ catalog-service.
+ * Quản lý Thực đơn, Cây Danh mục & Biến thể (Catalog US-05), nối dữ liệu thật từ catalog-service.
  */
 export function MenuCatalogPage() {
   const queryClient = useQueryClient();
@@ -53,10 +60,16 @@ export function MenuCatalogPage() {
   const [keyword, setKeyword] = useState("");
   const [selectedCat, setSelectedCat] = useState<string>("ALL");
   const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
+  const [viewMode, setViewMode] = useState<ViewMode>("grid");
 
-  const [newCatName, setNewCatName] = useState("");
-  const [catError, setCatError] = useState<string | undefined>();
   const [pageError, setPageError] = useState<string | null>(null);
+  const [categoryModalState, setCategoryModalState] = useState<{
+    open: boolean;
+    category: CategoryResponse | null;
+  }>({ open: false, category: null });
+  const [categoryModalError, setCategoryModalError] = useState<string | null>(null);
+  const [confirmDeleteCategory, setConfirmDeleteCategory] = useState<CategoryResponse | null>(null);
+
   const [productFieldErrors, setProductFieldErrors] = useState<{
     name?: string;
     categoryId?: string;
@@ -64,14 +77,14 @@ export function MenuCatalogPage() {
     unit?: string;
   }>({});
 
-  // Product modal state
+  // Trạng thái modal thêm / sửa món ăn
   const [editingProduct, setEditingProduct] = useState<ProductResponse | null>(null);
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
   const [formCode, setFormCode] = useState("");
   const role = useSession()?.claims.role;
   const owner = role === "OWNER";
-  const manageOptions = owner || role === "MANAGER";
-  const [options, setOptions] = useState<{product?: ProductResponse}>();
+  const manageCatalog = owner || role === "MANAGER";
+  const [options, setOptions] = useState<{ product?: ProductResponse }>();
   const [file, setFile] = useState<File>();
   const [photo, setPhoto] = useState("");
   const [formName, setFormName] = useState("");
@@ -91,44 +104,111 @@ export function MenuCatalogPage() {
     queryFn: () => listCategories(),
   });
 
+  // Tải toàn bộ danh sách món của quán để cây danh mục luôn có số đếm chính xác và chuyển nhóm tức thì
   const productsQuery = useQuery({
-    queryKey: ["catalog", "products", selectedCat, selectedStatus],
-    queryFn: () =>
-      listProducts({
-        categoryId: selectedCat === "ALL" ? undefined : selectedCat,
-        status: selectedStatus === "ALL" ? undefined : (selectedStatus as ProductStatus),
-      }),
+    queryKey: ["catalog", "products"],
+    queryFn: () => listProducts(),
   });
 
-  const categories = categoriesQuery.data ?? [];
-  const products = productsQuery.data ?? [];
+  const categories = useMemo(() => {
+    const list = categoriesQuery.data ?? [];
+    return [...list].sort(
+      (a, b) => a.displayOrder - b.displayOrder || a.categoryName.localeCompare(b.categoryName, "vi"),
+    );
+  }, [categoriesQuery.data]);
 
-  const createCategoryMut = useMutation({
-    mutationFn: createCategory,
+  const products = useMemo(() => productsQuery.data ?? [], [productsQuery.data]);
+
+  const activeCategory = useMemo(
+    () => (selectedCat === "ALL" ? null : categories.find((c) => c.id === selectedCat) ?? null),
+    [categories, selectedCat],
+  );
+
+  const saveCategoryMut = useMutation({
+    mutationFn: async (values: CategoryFormValues) => {
+      if (categoryModalState.category) {
+        return updateCategory(categoryModalState.category.id, {
+          categoryCode: categoryModalState.category.categoryCode,
+          categoryName: values.categoryName,
+          description: values.description || undefined,
+          displayOrder: values.displayOrder,
+          status: values.status,
+        });
+      }
+      return createCategory({
+        categoryName: values.categoryName,
+        description: values.description || undefined,
+        displayOrder: values.displayOrder,
+      });
+    },
+    onSuccess: (saved) => {
+      setCategoryModalState({ open: false, category: null });
+      setCategoryModalError(null);
+      setPageError(null);
+      if (!categoryModalState.category && saved?.id) {
+        setSelectedCat(saved.id);
+      }
+      void queryClient.invalidateQueries({ queryKey: ["catalog", "categories"] });
+    },
+    onError: (err) => {
+      setCategoryModalError(err instanceof ApiError ? err.message : "Không thể lưu danh mục.");
+    },
+  });
+
+  const reorderCategoryMut = useMutation({
+    mutationFn: async ({ cat, direction }: { cat: CategoryResponse; direction: -1 | 1 }) => {
+      const idx = categories.findIndex((c) => c.id === cat.id);
+      const targetIdx = idx + direction;
+      if (idx < 0 || targetIdx < 0 || targetIdx >= categories.length) return;
+      const other = categories[targetIdx];
+      const nextCurrentOrder = other.displayOrder === cat.displayOrder ? targetIdx + 1 : other.displayOrder;
+      const nextOtherOrder = other.displayOrder === cat.displayOrder ? idx + 1 : cat.displayOrder;
+      await Promise.all([
+        updateCategory(cat.id, {
+          categoryCode: cat.categoryCode,
+          categoryName: cat.categoryName,
+          description: cat.description ?? undefined,
+          displayOrder: nextCurrentOrder,
+          status: cat.status,
+        }),
+        updateCategory(other.id, {
+          categoryCode: other.categoryCode,
+          categoryName: other.categoryName,
+          description: other.description ?? undefined,
+          displayOrder: nextOtherOrder,
+          status: other.status,
+        }),
+      ]);
+    },
     onSuccess: () => {
-      setNewCatName("");
       setPageError(null);
       void queryClient.invalidateQueries({ queryKey: ["catalog", "categories"] });
     },
-    onError: (err) => setPageError(err instanceof ApiError ? err.message : "Không thể tạo danh mục."),
+    onError: (err) => {
+      setPageError(err instanceof ApiError ? err.message : "Không thể sắp xếp lại thứ tự danh mục.");
+    },
   });
 
   const deleteCategoryMut = useMutation({
     mutationFn: deleteCategory,
     onSuccess: (_, deletedId) => {
+      setConfirmDeleteCategory(null);
       if (selectedCat === deletedId) setSelectedCat("ALL");
       setPageError(null);
       void queryClient.invalidateQueries({ queryKey: ["catalog", "categories"] });
     },
-    onError: (err) => setPageError(err instanceof ApiError ? err.message : "Không thể xóa danh mục."),
+    onError: (err) => {
+      setConfirmDeleteCategory(null);
+      setPageError(err instanceof ApiError ? err.message : "Không thể xóa danh mục.");
+    },
   });
 
   const saveProductMut = useMutation({
     mutationFn: async () => {
       const price = Math.max(0, Number(formPrice) || 0);
-      const variants = formVariants.map((variant) => variant.sizeCode.toUpperCase() === "DEFAULT"
-        ? { ...variant, basePrice: price }
-        : variant);
+      const variants = formVariants.map((variant) =>
+        variant.sizeCode.toUpperCase() === "DEFAULT" ? { ...variant, basePrice: price } : variant,
+      );
       let imageUrl = photo || undefined;
       if (owner && file) {
         setPageError(null);
@@ -191,24 +271,35 @@ export function MenuCatalogPage() {
     },
   });
 
-  const filteredProducts = products.filter((p) => {
-    if (!keyword.trim()) return true;
-    const q = keyword.toLowerCase();
-    return p.productName.toLowerCase().includes(q) || p.productCode.toLowerCase().includes(q);
-  });
+  const filteredProducts = useMemo(() => {
+    const q = keyword.trim().toLowerCase();
+    return products.filter((p) => {
+      if (selectedCat !== "ALL" && p.categoryId !== selectedCat) return false;
+      if (selectedStatus !== "ALL" && p.status !== selectedStatus) return false;
+      if (!q) return true;
+      return (
+        p.productName.toLowerCase().includes(q) ||
+        p.productCode.toLowerCase().includes(q) ||
+        p.categoryName.toLowerCase().includes(q)
+      );
+    });
+  }, [products, selectedCat, selectedStatus, keyword]);
 
-  function openCreateProduct() {
+  function openCreateProduct(preferredCategoryId?: string) {
     if (categories.length === 0) {
       setPageError("Bạn cần tạo ít nhất 1 danh mục trước khi thêm món mới.");
       return;
     }
     setPageError(null);
+    setProductFieldErrors({});
     setEditingProduct(null);
     setFormCode("");
     setFile(undefined);
     setPhoto("");
     setFormName("");
-    setFormCatId(selectedCat !== "ALL" ? selectedCat : categories[0].id);
+    setFormCatId(
+      preferredCategoryId ?? (selectedCat !== "ALL" ? selectedCat : categories[0].id),
+    );
     setFormPrice("35000");
     setFormUnit("Phần");
     setFormIsTopping(false);
@@ -218,6 +309,7 @@ export function MenuCatalogPage() {
 
   function openEditProduct(p: ProductResponse) {
     setPageError(null);
+    setProductFieldErrors({});
     setEditingProduct(p);
     setFormCode(p.productCode);
     setFile(undefined);
@@ -255,19 +347,6 @@ export function MenuCatalogPage() {
     setNewVariantPrice("");
   }
 
-  function handleAddCategory(e: FormEvent) {
-    e.preventDefault();
-    if (!newCatName.trim()) {
-      setCatError("Vui lòng nhập tên danh mục mới.");
-      return;
-    }
-    setCatError(undefined);
-    createCategoryMut.mutate({
-      categoryName: newCatName.trim(),
-      displayOrder: categories.length + 1,
-    });
-  }
-
   function handleSaveProduct(e: FormEvent) {
     e.preventDefault();
     if (saveProductMut.isPending) return;
@@ -293,206 +372,234 @@ export function MenuCatalogPage() {
     saveProductMut.mutate();
   }
 
-  return (
-    <div className="space-y-6">
-      {!isProductModalOpen && pageError && <MessageBox tone="error">{pageError}</MessageBox>}
+  const productsInDeleteCategory = confirmDeleteCategory
+    ? products.filter((p) => p.categoryId === confirmDeleteCategory.id).length
+    : 0;
 
-      {/* Category Management Strip */}
-      <div className="bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">Danh mục Thực đơn</h2>
-            <p className="text-xs text-slate-500">Phân nhóm món ăn và đồ uống để hiển thị trên màn hình bán hàng POS</p>
-          </div>
-          <form onSubmit={handleAddCategory} noValidate className="flex flex-col items-end gap-1">
-            <div className="flex items-center gap-2">
-              <input
-                placeholder="Tên danh mục mới..."
-                value={newCatName}
-                onChange={(e) => {
-                  setNewCatName(e.target.value);
-                  if (catError) setCatError(undefined);
-                }}
-                aria-invalid={Boolean(catError)}
-                className={`px-3 py-1.5 text-sm border rounded-lg outline-none focus:border-[var(--color-bg-primary,#0070f4)] ${
-                  catError ? "border-red-500" : "border-slate-300"
-                }`}
-              />
-              <Button size="sm" type="submit" disabled={createCategoryMut.isPending}>
-                {createCategoryMut.isPending ? "Đang tạo..." : "+ Thêm danh mục"}
+  return (
+    <div className="space-y-4 pb-24">
+      {!isProductModalOpen && !categoryModalState.open && pageError && (
+        <MessageBox tone="error">{pageError}</MessageBox>
+      )}
+
+      {/* Bố cục Master–Detail: Cây danh mục bên trái + Thực đơn trực quan bên phải */}
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[296px_minmax(0,1fr)]">
+        <CategoryTreePanel
+          categories={categories}
+          products={products}
+          selectedCategoryId={selectedCat}
+          selectedStatus={selectedStatus}
+          isLoadingCategories={categoriesQuery.isLoading}
+          canDeleteCategory={owner}
+          canManageCategories={manageCatalog}
+          reordering={reorderCategoryMut.isPending}
+          onSelectCategory={setSelectedCat}
+          onSelectStatus={setSelectedStatus}
+          onCreateCategory={() => {
+            setCategoryModalError(null);
+            setCategoryModalState({ open: true, category: null });
+          }}
+          onEditCategory={(cat) => {
+            setCategoryModalError(null);
+            setCategoryModalState({ open: true, category: cat });
+          }}
+          onDeleteCategory={(cat) => setConfirmDeleteCategory(cat)}
+          onMoveCategory={(cat, direction) => reorderCategoryMut.mutate({ cat, direction })}
+          onQuickAddProduct={(catId) => openCreateProduct(catId)}
+          onQuickEditProduct={(p) => openEditProduct(p)}
+        />
+
+        {/* Khu vực hiển thị & quản lý món bên phải */}
+        <section
+          aria-label="Danh sách món theo danh mục"
+          className="min-w-0 space-y-4 rounded-[var(--radius-xl,16px)] border border-[var(--color-border-default,#e2e8f0)] bg-white p-5 shadow-sm"
+        >
+          {/* Header ngữ cảnh + nút hành động */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-slate-500">
+                Thực đơn /{" "}
+                <span className="text-slate-700">
+                  {activeCategory ? activeCategory.categoryName : "Tất cả danh mục"}
+                </span>
+              </p>
+              <h1 className="mt-0.5 truncate text-lg font-bold text-slate-900">
+                {activeCategory ? activeCategory.categoryName : "Tất cả Thực đơn & Biến thể"}
+                <span className="ml-2 text-sm font-medium text-slate-500">
+                  ({filteredProducts.length} món)
+                </span>
+              </h1>
+              {activeCategory?.description && (
+                <p className="mt-0.5 text-xs text-slate-500">{activeCategory.description}</p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {manageCatalog && (
+                <Button variant="secondary" onClick={() => setOptions({})}>
+                  <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                  Nhóm tùy chọn
+                </Button>
+              )}
+              {options && <MenuOptions product={options.product} close={() => setOptions(undefined)} />}
+              <Button onClick={() => openCreateProduct()}>
+                {activeCategory ? `+ Thêm món vào ${activeCategory.categoryName}` : "+ Thêm món mới"}
               </Button>
             </div>
-            {catError && (
-              <p role="alert" className="text-xs text-red-600">
-                {catError}
-              </p>
-            )}
-          </form>
-        </div>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setSelectedCat("ALL")}
-            className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
-              selectedCat === "ALL"
-                ? "bg-[var(--color-bg-primary,#0070f4)] text-white"
-                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-            }`}
-          >
-            Tất cả ({products.length})
-          </button>
-          {categories.map((cat: CategoryResponse) => {
-            const active = selectedCat === cat.id;
-            return (
-              <div
-                key={cat.id}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold ${
-                  active ? "bg-[var(--color-bg-primary,#0070f4)] text-white" : "bg-slate-100 text-slate-700"
+          {/* Thanh tìm kiếm, lọc trạng thái và chuyển chế độ Thẻ / Bảng */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative min-w-[220px] flex-1">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                placeholder="Tìm theo tên món, mã món..."
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-[var(--color-bg-primary,#0070f4)]"
+              />
+            </div>
+
+            <select
+              aria-label="Lọc theo trạng thái"
+              value={selectedStatus}
+              onChange={(e) => setSelectedStatus(e.target.value)}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-[var(--color-bg-primary,#0070f4)]"
+            >
+              <option value="ALL">Mọi trạng thái</option>
+              <option value="ACTIVE">Đang bán</option>
+              <option value="OUT_OF_STOCK">Hết món</option>
+              <option value="INACTIVE">Ngừng kinh doanh</option>
+            </select>
+
+            <div
+              role="group"
+              aria-label="Chế độ hiển thị thực đơn"
+              className="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5"
+            >
+              <button
+                type="button"
+                aria-pressed={viewMode === "grid"}
+                onClick={() => setViewMode("grid")}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                  viewMode === "grid"
+                    ? "bg-white text-[var(--color-bg-primary,#0070f4)] shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                <button type="button" onClick={() => setSelectedCat(cat.id)}>
-                  {cat.categoryName}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => deleteCategoryMut.mutate(cat.id)}
-                  className={`ml-1 text-[10px] hover:underline ${active ? "text-blue-100" : "text-red-500"}`}
-                  title="Xóa danh mục"
-                >
-                  ×
-                </button>
-              </div>
-            );
-          })}
-          {!categoriesQuery.isLoading && categories.length === 0 && (
-            <span className="text-xs text-slate-400">Chưa có danh mục nào. Hãy thêm danh mục đầu tiên cho quán.</span>
+                <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+                Thẻ ảnh
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewMode === "table"}
+                onClick={() => setViewMode("table")}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                  viewMode === "table"
+                    ? "bg-white text-[var(--color-bg-primary,#0070f4)] shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <List className="h-3.5 w-3.5" aria-hidden="true" />
+                Bảng gọn
+              </button>
+            </div>
+          </div>
+
+          {/* Nội dung danh sách món */}
+          {productsQuery.isLoading ? (
+            <p className="py-12 text-center text-sm text-slate-500">Đang tải danh sách thực đơn...</p>
+          ) : filteredProducts.length === 0 ? (
+            <div className="space-y-2 rounded-xl border border-dashed border-slate-200 py-12 text-center">
+              <p className="text-sm font-medium text-slate-700">
+                {products.length === 0
+                  ? "Chưa có món ăn nào trong thực đơn của quán."
+                  : "Không có món ăn nào phù hợp với bộ lọc hiện tại."}
+              </p>
+              <p className="text-xs text-slate-500">
+                {products.length === 0
+                  ? "Hãy chọn hoặc tạo danh mục ở cột bên trái rồi bấm “+ Thêm món mới”."
+                  : "Thử đổi danh mục ở cây bên trái, xóa từ khóa tìm kiếm hoặc chọn Mọi trạng thái."}
+              </p>
+            </div>
+          ) : viewMode === "grid" ? (
+            <ProductCardGrid
+              products={filteredProducts}
+              manageOptions={manageCatalog}
+              togglePending={toggleStatusMut.isPending}
+              onToggleStatus={(id, status) => toggleStatusMut.mutate({ id, status })}
+              onOpenOptions={(product) => setOptions({ product })}
+              onEdit={openEditProduct}
+              onRequestStop={setConfirmDelete}
+            />
+          ) : (
+            <ProductCompactTable
+              products={filteredProducts}
+              manageOptions={manageCatalog}
+              togglePending={toggleStatusMut.isPending}
+              onToggleStatus={(id, status) => toggleStatusMut.mutate({ id, status })}
+              onOpenOptions={(product) => setOptions({ product })}
+              onEdit={openEditProduct}
+              onRequestStop={setConfirmDelete}
+            />
           )}
-        </div>
+        </section>
       </div>
 
-      {/* Product Table */}
-      <div className="bg-white border border-[var(--color-border-default,#e2e8f0)] rounded-[var(--radius-xl,16px)] shadow-sm p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold text-slate-900">Danh sách Thực đơn &amp; Biến thể</h2>
-          {manageOptions && <Button variant="secondary" onClick={() => setOptions({})}>Nhóm tùy chọn</Button>}
-          {options && <MenuOptions product={options.product} close={() => setOptions(undefined)} />}
-          <Button onClick={openCreateProduct}>+ Thêm món mới</Button>
-        </div>
+      {/* Modal Thêm / Sửa Danh mục */}
+      {categoryModalState.open && (
+        <CategoryFormModal
+          category={categoryModalState.category}
+          defaultOrder={categories.length + 1}
+          busy={saveCategoryMut.isPending}
+          error={categoryModalError}
+          onClose={() => {
+            setCategoryModalError(null);
+            setCategoryModalState({ open: false, category: null });
+          }}
+          onSubmit={(values) => saveCategoryMut.mutate(values)}
+        />
+      )}
 
-        <div className="flex flex-wrap items-center gap-3">
-          <input
-            placeholder="Tìm theo mã món hoặc tên món..."
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
-            className="flex-1 min-w-[220px] px-3.5 py-2 text-sm border border-slate-300 rounded-lg outline-none focus:border-[var(--color-bg-primary,#0070f4)]"
-          />
-          <select
-            aria-label="Lọc theo trạng thái"
-            value={selectedStatus}
-            onChange={(e) => setSelectedStatus(e.target.value)}
-            className="px-3.5 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-          >
-            <option value="ALL">Mọi trạng thái</option>
-            <option value="ACTIVE">Đang bán</option>
-            <option value="OUT_OF_STOCK">Hết món</option>
-            <option value="INACTIVE">Ngừng kinh doanh</option>
-          </select>
-        </div>
-
-        {productsQuery.isLoading ? (
-          <p className="text-sm text-slate-500 py-8 text-center">Đang tải danh sách thực đơn...</p>
-        ) : filteredProducts.length === 0 ? (
-          <div className="py-12 text-center border border-dashed border-slate-200 rounded-xl space-y-2">
-            <p className="text-sm font-medium text-slate-700">Chưa có món ăn nào trong thực đơn của quán.</p>
-            <p className="text-xs text-slate-500">Hãy tạo danh mục ở trên rồi bấm &ldquo;+ Thêm món mới&rdquo;.</p>
+      {/* Modal xác nhận xóa Danh mục */}
+      {confirmDeleteCategory && (
+        <ModalShell
+          title="Xóa danh mục thực đơn"
+          size="md"
+          danger
+          busy={deleteCategoryMut.isPending}
+          onClose={() => setConfirmDeleteCategory(null)}
+        >
+          <div className="space-y-4">
+            <p className="text-sm text-slate-600">
+              Bạn có chắc muốn xóa danh mục <strong>{confirmDeleteCategory.categoryName}</strong>?
+            </p>
+            {productsInDeleteCategory > 0 && (
+              <MessageBox tone="error">
+                Danh mục này đang có {productsInDeleteCategory} món. Bạn cần chuyển các món sang danh mục khác trước khi xóa.
+              </MessageBox>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setConfirmDeleteCategory(null)}>
+                Hủy
+              </Button>
+              <Button
+                variant="danger"
+                disabled={deleteCategoryMut.isPending || productsInDeleteCategory > 0}
+                onClick={() => deleteCategoryMut.mutate(confirmDeleteCategory.id)}
+              >
+                Xác nhận xóa
+              </Button>
+            </div>
           </div>
-        ) : (
-          <div className="max-h-[62vh] overflow-auto rounded-lg border border-slate-100">
-            <table className="w-full text-left border-collapse">
-              <thead className="sticky top-0 z-10">
-                <tr className="bg-[var(--color-bg-subtle,#f1f5f9)] text-xs font-semibold text-slate-600">
-                  <th className="py-2.5 px-3 rounded-l-lg">Mã / Tên món</th>
-                  <th className="py-2.5 px-3">Danh mục</th>
-                  <th className="py-2.5 px-3">Giá &amp; Biến thể</th>
-                  <th className="py-2.5 px-3">Loại / ĐVT</th>
-                  <th className="py-2.5 px-3">Trạng thái nhanh</th>
-                  <th className="py-2.5 px-3 rounded-r-lg text-right">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
-                {filteredProducts.map((p) => (
-                  <tr key={p.id} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-3">
-                      <ProductPhoto url={p.imageUrl} />
-                      <p className="font-semibold text-slate-900">{p.productName}</p>
-                      <p className="text-xs text-slate-500">{p.productCode}</p>
-                    </td>
-                    <td className="py-3 px-3 text-slate-700">{p.categoryName}</td>
-                    <td className="py-3 px-3">
-                      <p className="font-semibold text-[var(--color-bg-primary,#0070f4)]">{formatVnd(p.price)}</p>
-                      {p.variants && p.variants.length > 0 && (
-                        <div className="space-y-0.5 mt-0.5">
-                          {p.variants.map((v) => (
-                            <p key={v.id} className="text-xs text-slate-600">
-                              {v.sizeName} ({v.sizeCode}): {formatVnd(v.basePrice)}
-                            </p>
-                          ))}
-                        </div>
-                      )}
-                    </td>
-                    <td className="py-3 px-3">
-                      <div className="flex items-center gap-1.5">
-                        <Badge status="neutral">{p.unit}</Badge>
-                        {p.isTopping && <Badge status="info">Topping</Badge>}
-                      </div>
-                    </td>
-                    <td className="py-3 px-3">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          toggleStatusMut.mutate({
-                            id: p.id,
-                            status: p.status === "ACTIVE" ? "OUT_OF_STOCK" : "ACTIVE",
-                          })
-                        }
-                        title="Bấm để đổi trạng thái bán của món"
-                      >
-                        <Badge status={p.status === "ACTIVE" ? "success" : "danger"}>
-                          {p.status === "ACTIVE" ? "Đang bán" : p.status === "OUT_OF_STOCK" ? "Hết món" : "Ngừng kinh doanh"}
-                        </Badge>
-                      </button>
-                    </td>
-                    <td className="py-3 px-3 text-right space-x-2">
-                      {manageOptions && <Button size="sm" variant="secondary" onClick={() => setOptions({product:p})}>Tùy chọn</Button>}
-                      <Button size="sm" variant="secondary" onClick={() => openEditProduct(p)}>
-                        Sửa
-                      </Button>
-                      {p.status === "INACTIVE" ? (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={toggleStatusMut.isPending}
-                          onClick={() => toggleStatusMut.mutate({ id: p.id, status: "ACTIVE" })}
-                          className="!border-emerald-200 !bg-emerald-50 !text-emerald-700 hover:!bg-emerald-100"
-                        >
-                          Mở bán lại
-                        </Button>
-                      ) : (
-                        <Button size="sm" variant="danger" onClick={() => setConfirmDelete(p)}>
-                          Ngừng bán
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+        </ModalShell>
+      )}
 
-      {/* Create / Edit Product Modal */}
+      {/* Modal Thêm / Sửa Món ăn */}
       {isProductModalOpen && (
         <ModalShell
           title={editingProduct ? `Chỉnh sửa Món ăn (${editingProduct.productCode})` : "Thêm Món ăn mới"}
@@ -506,237 +613,240 @@ export function MenuCatalogPage() {
           <form
             onSubmit={handleSaveProduct}
             noValidate
-            className="max-h-[78dvh] overflow-y-auto space-y-4 pr-1"
+            className="max-h-[78dvh] space-y-4 overflow-y-auto pr-1"
           >
             <fieldset disabled={saveProductMut.isPending} className="min-w-0 space-y-4 !border-0 !p-0 !shadow-none">
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Input
-                id="prod-code"
-                label="Mã món"
-                placeholder="Hệ thống tự động sinh (VD: SP-001)"
-                value={editingProduct ? formCode : ""}
-                readOnly
-                className="bg-slate-100 text-slate-500 cursor-not-allowed"
-              />
-              <Input
-                id="prod-name"
-                label="Tên món ăn"
-                placeholder="Ví dụ: Phở bò tái nạm"
-                value={formName}
-                error={productFieldErrors.name}
-                onChange={(e) => {
-                  setFormName(e.target.value);
-                  if (productFieldErrors.name) setProductFieldErrors((prev) => ({ ...prev, name: undefined }));
-                }}
-                required
-              />
-            </div>
-
-            {pageError && <MessageBox tone="error">{pageError}</MessageBox>}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="space-y-1.5">
-                <label htmlFor="prod-cat" className="block text-sm font-medium text-slate-900">
-                  Danh mục
-                </label>
-                <select
-                  id="prod-cat"
-                  value={formCatId}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Input
+                  id="prod-code"
+                  label="Mã món"
+                  placeholder="Hệ thống tự động sinh (VD: SP-001)"
+                  value={editingProduct ? formCode : ""}
+                  readOnly
+                  className="cursor-not-allowed bg-slate-100 text-slate-500"
+                />
+                <Input
+                  id="prod-name"
+                  label="Tên món ăn"
+                  placeholder="Ví dụ: Phở bò tái nạm"
+                  value={formName}
+                  error={productFieldErrors.name}
                   onChange={(e) => {
-                    setFormCatId(e.target.value);
-                    if (productFieldErrors.categoryId) {
-                      setProductFieldErrors((prev) => ({ ...prev, categoryId: undefined }));
-                    }
+                    setFormName(e.target.value);
+                    if (productFieldErrors.name) setProductFieldErrors((prev) => ({ ...prev, name: undefined }));
                   }}
-                  aria-invalid={Boolean(productFieldErrors.categoryId)}
-                  className={`w-full px-3.5 py-2.5 text-sm border rounded-lg bg-white ${
-                    productFieldErrors.categoryId ? "border-red-500" : "border-slate-300"
-                  }`}
-                  required
-                >
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.categoryName}
-                    </option>
-                  ))}
-                </select>
-                {productFieldErrors.categoryId && (
-                  <p role="alert" className="text-xs text-red-600">
-                    {productFieldErrors.categoryId}
-                  </p>
-                )}
-              </div>
-              <div className="space-y-1.5">
-                <label htmlFor="prod-price" className="block text-sm font-medium text-slate-900">
-                  Giá bán niêm yết (VNĐ) <span className="text-red-500">*</span>
-                </label>
-                <CurrencyInput
-                  id="prod-price"
-                  value={formPrice}
-                  allowEmpty
-                  aria-invalid={Boolean(productFieldErrors.price)}
-                  onTextChange={(digits) => {
-                    setFormPrice(digits);
-                    if (productFieldErrors.price) setProductFieldErrors((prev) => ({ ...prev, price: undefined }));
-                  }}
-                  onValueChange={() => undefined}
-                  className={productFieldErrors.price ? "!border-red-500" : ""}
                   required
                 />
-                {productFieldErrors.price && (
-                  <p role="alert" className="text-xs text-red-600">
-                    {productFieldErrors.price}
-                  </p>
-                )}
               </div>
-              <div className="space-y-1.5">
-                <label htmlFor="prod-unit" className="block text-sm font-medium text-slate-900">
-                  Đơn vị tính
-                </label>
-                <input
-                  id="prod-unit"
-                  list="fnb-unit-options"
-                  placeholder="Chọn hoặc nhập ĐVT..."
-                  value={formUnit}
-                  onChange={(e) => {
-                    setFormUnit(e.target.value);
-                    if (productFieldErrors.unit) setProductFieldErrors((prev) => ({ ...prev, unit: undefined }));
-                  }}
-                  aria-invalid={Boolean(productFieldErrors.unit)}
-                  className={`w-full px-3.5 py-2.5 text-sm bg-white rounded-lg border focus:border-[var(--color-bg-primary,#0070f4)] outline-none ${
-                    productFieldErrors.unit ? "border-red-500" : "border-slate-300"
-                  }`}
-                  required
-                />
-                {productFieldErrors.unit && (
-                  <p role="alert" className="text-xs text-red-600">
-                    {productFieldErrors.unit}
-                  </p>
-                )}
-                <datalist id="fnb-unit-options">
-                  {FNB_UNIT_SUGGESTIONS.map((u) => (
-                    <option key={u} value={u} />
-                  ))}
-                </datalist>
-              </div>
-            </div>
 
-            <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={formIsTopping}
-                onChange={(e) => setFormIsTopping(e.target.checked)}
-              />
-              Đánh dấu là Topping bán kèm
-            </label>
-
-            <details open={Boolean(file || photo || editingProduct?.imageUrl)} className="rounded-xl border border-slate-200 bg-slate-50/50 p-3.5">
-              <summary className="cursor-pointer text-sm font-semibold text-slate-900">
-                Hình ảnh món ăn (Tùy chọn)
-              </summary>
-              <div className="mt-3 space-y-3">
-                {owner && <PhotoUpload file={file} change={setFile} />}
-                {!file && <PhotoPicker value={photo} original={editingProduct?.imageUrl} change={setPhoto} />}
-              </div>
-            </details>
-
-            {/* Variants */}
-            <details open={formVariants.length > 0} className="rounded-xl border border-slate-200 bg-slate-50/50 p-3.5">
-              <summary className="cursor-pointer text-sm font-semibold text-slate-900">
-                Kích cỡ / Biến thể giá (Tùy chọn) {formVariants.length > 0 ? `· ${formVariants.length} kích cỡ` : ""}
-              </summary>
-              <div className="mt-3 space-y-2.5">
-                <p className="text-xs text-slate-500">
-                  Chỉ cần thêm nếu món có nhiều kích cỡ với giá khác nhau (vd: Size M — 35.000đ, Size L — 45.000đ). Nếu món chỉ có 1 giá thì bỏ qua.
-                </p>
-              {formVariants.map((v, idx) => (
-                <div
-                  key={`${v.sizeCode}-${idx}`}
-                  className="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm"
-                >
-                  <span className="font-medium text-slate-900">
-                    {v.sizeName} <span className="text-xs text-slate-500">({v.sizeCode})</span>
-                  </span>
-                  <span className="font-semibold text-[var(--color-bg-primary,#0070f4)]">
-                    {formatVnd(v.sizeCode.toUpperCase() === "DEFAULT" ? Math.max(0, Number(formPrice) || 0) : v.basePrice)}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setFormVariants((prev) => prev.filter((_, i) => i !== idx))}
-                    className="text-xs font-semibold text-red-600 hover:underline"
+              {pageError && <MessageBox tone="error">{pageError}</MessageBox>}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="space-y-1.5">
+                  <label htmlFor="prod-cat" className="block text-sm font-medium text-slate-900">
+                    Danh mục
+                  </label>
+                  <select
+                    id="prod-cat"
+                    value={formCatId}
+                    onChange={(e) => {
+                      setFormCatId(e.target.value);
+                      if (productFieldErrors.categoryId) {
+                        setProductFieldErrors((prev) => ({ ...prev, categoryId: undefined }));
+                      }
+                    }}
+                    aria-invalid={Boolean(productFieldErrors.categoryId)}
+                    className={`w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm ${
+                      productFieldErrors.categoryId ? "border-red-500" : "border-slate-300"
+                    }`}
+                    required
                   >
-                    Xóa
-                  </button>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.categoryName}
+                      </option>
+                    ))}
+                  </select>
+                  {productFieldErrors.categoryId && (
+                    <p role="alert" className="text-xs text-red-600">
+                      {productFieldErrors.categoryId}
+                    </p>
+                  )}
                 </div>
-              ))}
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end pt-1">
-                <div className="sm:col-span-3 space-y-1">
-                  <label htmlFor="var-code" className="text-xs font-medium text-slate-600">
-                    Mã size
-                  </label>
-                  <input
-                    id="var-code"
-                    placeholder="VD: M, L"
-                    value={newVariantCode}
-                    onChange={(e) => setNewVariantCode(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-                  />
-                </div>
-                <div className="sm:col-span-4 space-y-1">
-                  <label htmlFor="var-name" className="text-xs font-medium text-slate-600">
-                    Tên kích cỡ
-                  </label>
-                  <input
-                    id="var-name"
-                    placeholder="VD: Tô lớn"
-                    value={newVariantName}
-                    onChange={(e) => setNewVariantName(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-                  />
-                </div>
-                <div className="sm:col-span-3 space-y-1">
-                  <label htmlFor="var-price" className="text-xs font-medium text-slate-600">
-                    Giá bán (VNĐ)
+                <div className="space-y-1.5">
+                  <label htmlFor="prod-price" className="block text-sm font-medium text-slate-900">
+                    Giá bán niêm yết (VNĐ) <span className="text-red-500">*</span>
                   </label>
                   <CurrencyInput
-                    id="var-price"
-                    placeholder="45.000"
-                    value={newVariantPrice}
+                    id="prod-price"
+                    value={formPrice}
                     allowEmpty
-                    onTextChange={(digits) => setNewVariantPrice(digits)}
+                    aria-invalid={Boolean(productFieldErrors.price)}
+                    onTextChange={(digits) => {
+                      setFormPrice(digits);
+                      if (productFieldErrors.price) setProductFieldErrors((prev) => ({ ...prev, price: undefined }));
+                    }}
                     onValueChange={() => undefined}
-                    className="!py-2 !text-sm"
+                    className={productFieldErrors.price ? "!border-red-500" : ""}
+                    required
                   />
+                  {productFieldErrors.price && (
+                    <p role="alert" className="text-xs text-red-600">
+                      {productFieldErrors.price}
+                    </p>
+                  )}
                 </div>
-                <div className="sm:col-span-2">
-                  <Button size="sm" variant="ghost" onClick={handleAddVariant} className="w-full py-2">
-                    + Thêm
-                  </Button>
+                <div className="space-y-1.5">
+                  <label htmlFor="prod-unit" className="block text-sm font-medium text-slate-900">
+                    Đơn vị tính
+                  </label>
+                  <input
+                    id="prod-unit"
+                    list="fnb-unit-options"
+                    placeholder="Chọn hoặc nhập ĐVT..."
+                    value={formUnit}
+                    onChange={(e) => {
+                      setFormUnit(e.target.value);
+                      if (productFieldErrors.unit) setProductFieldErrors((prev) => ({ ...prev, unit: undefined }));
+                    }}
+                    aria-invalid={Boolean(productFieldErrors.unit)}
+                    className={`w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[var(--color-bg-primary,#0070f4)] ${
+                      productFieldErrors.unit ? "border-red-500" : "border-slate-300"
+                    }`}
+                    required
+                  />
+                  {productFieldErrors.unit && (
+                    <p role="alert" className="text-xs text-red-600">
+                      {productFieldErrors.unit}
+                    </p>
+                  )}
+                  <datalist id="fnb-unit-options">
+                    {FNB_UNIT_SUGGESTIONS.map((u) => (
+                      <option key={u} value={u} />
+                    ))}
+                  </datalist>
                 </div>
               </div>
-              </div>
-            </details>
 
-            <div className="sticky bottom-0 z-10 -mx-1 flex justify-end gap-2 border-t border-slate-100 bg-white/95 px-1 pt-3 pb-1 backdrop-blur">
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setProductFieldErrors({});
-                  setIsProductModalOpen(false);
-                }}
-              >
-                Hủy bỏ
-              </Button>
-              <Button type="submit" disabled={saveProductMut.isPending}>
-                {saveProductMut.isPending ? "Đang lưu..." : "Lưu thay đổi"}
-              </Button>
-            </div>
+              <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={formIsTopping}
+                  onChange={(e) => setFormIsTopping(e.target.checked)}
+                />
+                Đánh dấu là Topping bán kèm
+              </label>
+
+              <details open={Boolean(file || photo || editingProduct?.imageUrl)} className="rounded-xl border border-slate-200 bg-slate-50/50 p-3.5">
+                <summary className="cursor-pointer text-sm font-semibold text-slate-900">
+                  Hình ảnh món ăn (Tùy chọn)
+                </summary>
+                <div className="mt-3 space-y-3">
+                  {owner && <PhotoUpload file={file} change={setFile} />}
+                  {!file && <PhotoPicker value={photo} original={editingProduct?.imageUrl} change={setPhoto} />}
+                </div>
+              </details>
+
+              {/* Biến thể kích cỡ */}
+              <details open={formVariants.length > 0} className="rounded-xl border border-slate-200 bg-slate-50/50 p-3.5">
+                <summary className="cursor-pointer text-sm font-semibold text-slate-900">
+                  Kích cỡ / Biến thể giá (Tùy chọn) {formVariants.length > 0 ? `· ${formVariants.length} kích cỡ` : ""}
+                </summary>
+                <div className="mt-3 space-y-2.5">
+                  <p className="text-xs text-slate-500">
+                    Chỉ cần thêm nếu món có nhiều kích cỡ với giá khác nhau (vd: Size M — 35.000đ, Size L — 45.000đ). Nếu món chỉ có 1 giá thì bỏ qua.
+                  </p>
+                  {formVariants.map((v, idx) => (
+                    <div
+                      key={`${v.sizeCode}-${idx}`}
+                      className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
+                    >
+                      <span className="font-medium text-slate-900">
+                        {v.sizeName} <span className="text-xs text-slate-500">({v.sizeCode})</span>
+                      </span>
+                      <span className="font-semibold text-[var(--color-bg-primary,#0070f4)]">
+                        {formatVnd(
+                          v.sizeCode.toUpperCase() === "DEFAULT"
+                            ? Math.max(0, Number(formPrice) || 0)
+                            : v.basePrice,
+                        )}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setFormVariants((prev) => prev.filter((_, i) => i !== idx))}
+                        className="text-xs font-semibold text-red-600 hover:underline"
+                      >
+                        Xóa
+                      </button>
+                    </div>
+                  ))}
+                  <div className="grid grid-cols-1 items-end gap-2 pt-1 sm:grid-cols-12">
+                    <div className="space-y-1 sm:col-span-3">
+                      <label htmlFor="var-code" className="text-xs font-medium text-slate-600">
+                        Mã size
+                      </label>
+                      <input
+                        id="var-code"
+                        placeholder="VD: M, L"
+                        value={newVariantCode}
+                        onChange={(e) => setNewVariantCode(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1 sm:col-span-4">
+                      <label htmlFor="var-name" className="text-xs font-medium text-slate-600">
+                        Tên kích cỡ
+                      </label>
+                      <input
+                        id="var-name"
+                        placeholder="VD: Tô lớn"
+                        value={newVariantName}
+                        onChange={(e) => setNewVariantName(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1 sm:col-span-3">
+                      <label htmlFor="var-price" className="text-xs font-medium text-slate-600">
+                        Giá bán (VNĐ)
+                      </label>
+                      <CurrencyInput
+                        id="var-price"
+                        placeholder="45.000"
+                        value={newVariantPrice}
+                        allowEmpty
+                        onTextChange={(digits) => setNewVariantPrice(digits)}
+                        onValueChange={() => undefined}
+                        className="!py-2 !text-sm"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <Button size="sm" variant="ghost" onClick={handleAddVariant} className="w-full py-2">
+                        + Thêm
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </details>
+
+              <div className="sticky bottom-0 z-10 -mx-1 flex justify-end gap-2 border-t border-slate-100 bg-white/95 px-1 pb-1 pt-3 backdrop-blur">
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setProductFieldErrors({});
+                    setIsProductModalOpen(false);
+                  }}
+                >
+                  Hủy bỏ
+                </Button>
+                <Button type="submit" disabled={saveProductMut.isPending}>
+                  {saveProductMut.isPending ? "Đang lưu..." : "Lưu thay đổi"}
+                </Button>
+              </div>
             </fieldset>
           </form>
         </ModalShell>
       )}
 
-      {/* Delete Confirmation Modal */}
+      {/* Modal xác nhận ngừng bán món */}
       {confirmDelete && (
         <ModalShell
           title="Ngừng kinh doanh món"
@@ -747,7 +857,8 @@ export function MenuCatalogPage() {
         >
           <div className="space-y-4">
             <p className="text-sm text-slate-600">
-              Lịch sử đơn hàng sẽ được giữ lại. Ngừng bán món <strong>{confirmDelete.productName}</strong> ({confirmDelete.productCode})?
+              Lịch sử đơn hàng sẽ được giữ lại. Ngừng bán món <strong>{confirmDelete.productName}</strong> (
+              {confirmDelete.productCode})?
             </p>
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={() => setConfirmDelete(null)}>

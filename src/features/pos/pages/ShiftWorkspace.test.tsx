@@ -183,3 +183,37 @@ it("checks individual tickets on legacy servers and omits other shifts and amoun
   expect(screen.queryByText(/99[.,]?000/)).toBeNull();
   expect(screen.queryByText("Thông tin hỗ trợ")).toBeNull();
 });
+
+it("shows 3 recent shift reports by default with summary pills and paginates older history", async () => {
+  startSession(token({ role: "CASHIER", sub: otherId, branch_id: branchA }));
+  const items = Array.from({ length: 15 }, (_, index) => ({
+    status: "LOCKED",
+    statement: {
+      ...statement,
+      shiftId: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+      label: `Quầy #${index + 1}`,
+      variance: index === 0 ? "0" : "-50",
+    },
+  }));
+  mockInventory(async (url) => {
+    if (url.endsWith("/reports")) return json(items);
+    return json({ status: "OPEN", deviceId: receiptId, configured: true, shiftId: branchB });
+  });
+  inventoryView(<CounterWorkspace disabled={false} device={receiptId} />);
+
+  expect(await screen.findByText(/Biên bản · Quầy #1 ·/)).toBeInTheDocument();
+  expect(screen.getByText(/Biên bản · Quầy #3 ·/)).toBeInTheDocument();
+  expect(screen.getByText("Khớp 0 ₫")).toBeInTheDocument();
+  expect(screen.queryByText(/Biên bản · Quầy #4 ·/)).toBeNull();
+
+  const toggle = screen.getByRole("button", { name: "Xem lịch sử biên bản cũ (12)" });
+  fireEvent.click(toggle);
+  expect(screen.getByText(/Biên bản · Quầy #4 ·/)).toBeInTheDocument();
+  expect(screen.getByText(/Biên bản · Quầy #13 ·/)).toBeInTheDocument();
+  expect(screen.queryByText(/Biên bản · Quầy #14 ·/)).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+  expect(screen.getByText(/Biên bản · Quầy #14 ·/)).toBeInTheDocument();
+  expect(screen.getByText(/Biên bản · Quầy #15 ·/)).toBeInTheDocument();
+  expect(screen.getByText("Trang 2 / 2")).toBeInTheDocument();
+});

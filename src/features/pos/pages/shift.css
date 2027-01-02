@@ -238,6 +238,33 @@
   background: #ffffff;
 }
 
+.shift-workspace .cp4-panel.shift-bound-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 14px 20px;
+}
+
+.shift-bound-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.shift-bound-info h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.shift-bound-hint {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
 .shift-workspace summary {
   cursor: pointer;
   min-height: 36px;
@@ -245,6 +272,19 @@
   align-items: center;
   font-weight: 600;
   color: #0f172a;
+}
+
+.shift-workspace summary.shift-report-summary {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.shift-report-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }
 
 .shift-workspace fieldset {
